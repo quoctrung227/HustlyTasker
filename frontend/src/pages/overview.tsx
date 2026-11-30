@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowRightIcon, BuildingsIcon, ShieldCheckIcon, CalendarDotsIcon, ArrowUpRightIcon } from '@phosphor-icons/react'
 import { Badge, Card, ErrorState, PageSkeleton } from '../components/ui'
-import { PageHeader } from '../components/page'
+import { PageHeader, dateLabel } from '../components/page'
 import { useAuth } from '../features/auth/AuthProvider'
 import { queryKeys, tenantApi } from '../services/api/queries'
 import { ProfileOnboarding } from '../features/profiles/ProfileOnboarding'
@@ -11,8 +11,9 @@ export function DashboardPage() {
   const { user } = useAuth()
   const profiles = useQuery({ queryKey: queryKeys.profiles(), queryFn: ({ signal }) => tenantApi.profiles(1, signal) })
   const name = user?.first_name || user?.username || 'bạn'
+  const now = new Date().toISOString()
   return <>
-    <PageHeader eyebrow="KHÔNG GIAN CỦA BẠN" title={`Xin chào, ${name}.`} description="Một ngày mới. Một nơi để cả nhóm cùng tiến về phía trước." action={<time className="today" dateTime={new Date().toISOString().slice(0, 10)}><CalendarDotsIcon aria-hidden="true" />{new Intl.DateTimeFormat('vi-VN', { weekday: 'short', day: 'numeric', month: 'long' }).format(new Date())}</time>} />
+    <PageHeader eyebrow="KHÔNG GIAN CỦA BẠN" title={`Xin chào, ${name}.`} description="Một ngày mới. Một nơi để cả nhóm cùng tiến về phía trước." action={<time className="today" dateTime={now}><CalendarDotsIcon aria-hidden="true" />{dateLabel(now)}</time>} />
     <section className="welcome-grid" aria-label="Bắt đầu cùng nhóm">
       <div className="welcome-card"><span className="welcome-card__tag"><span aria-hidden="true" />CÙNG NHAU LÀM NÊN ĐIỀU TỐT HƠN</span><h2>Không gian tốt.<br />Cộng tác <em>hiệu quả.</em></h2><p>Tìm tổ chức của bạn, chọn không gian theo tháng<br className="desktop-break" /> và bắt đầu từ đúng nơi cả nhóm đang làm việc.</p><Link className="button button--light" to="/profiles">Khám phá tổ chức<ArrowUpRightIcon aria-hidden="true" /></Link><div className="welcome-shapes" aria-hidden="true"><span /><span /><span /></div></div>
       <Card className="focus-card"><div className="focus-card__icon"><ShieldCheckIcon aria-hidden="true" /></div><p className="eyebrow">ĐÚNG NHÓM, ĐÚNG NGỮ CẢNH</p><h2>Mỗi nhóm có<br />không gian riêng.</h2><p>Bạn chỉ nhìn thấy các tổ chức và không gian mình được cấp quyền truy cập.</p><span className="text-note">Tập trung vào điều quan trọng.</span></Card>

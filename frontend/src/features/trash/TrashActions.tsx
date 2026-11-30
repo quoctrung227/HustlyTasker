@@ -13,7 +13,7 @@ export async function resetPrivateAfterTrash(cache: QueryClient) {
   await cache.cancelQueries()
   await cache.resetQueries({ predicate: (query) => query.queryKey[0] !== 'auth' }, { cancelRefetch: true })
 }
-export const trashTypeLabels: Record<TrashObjectType, string> = { TASK: 'Công việc', WORKSPACE: 'Không gian', PROFILE: 'Tổ chức' }
+export const trashTypeLabels: Record<TrashObjectType, string> = { TASK: 'Công việc', WORKSPACE: 'Không gian làm việc', PROFILE: 'Tổ chức' }
 
 export function TrashDeleteAction({ objectType, objectId, title, canDelete, onDenied }: {
   objectType: TrashObjectType; objectId: string; title: string; canDelete: boolean; onDenied?: () => void

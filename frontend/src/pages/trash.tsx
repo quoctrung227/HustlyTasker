@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router'
 import { ArrowCounterClockwiseIcon, TrashIcon } from '@phosphor-icons/react'
 import { Alert, Button, Card, Dialog, EmptyState, ErrorState, FormField, Input, PageSkeleton, Pagination } from '../components/ui'
-import { PageHeader } from '../components/page'
+import { PageHeader, dateTimeLabel } from '../components/page'
 import { useAuth } from '../features/auth/AuthProvider'
 import { resetPrivateAfterTrash, trashTypeLabels } from '../features/trash/TrashActions'
 import { isApiError } from '../services/api/client'
@@ -12,7 +12,7 @@ import type { TrashFilters, TrashItem, TrashObjectType } from '../services/api/t
 import './trash.css'
 
 const countLabels: Record<string, string> = {
-  tasks: 'công việc', workspaces: 'không gian', assignments: 'phân công', deliverables: 'sản phẩm', reviews: 'đánh giá',
+  tasks: 'công việc', workspaces: 'không gian làm việc', assignments: 'phân công', deliverables: 'sản phẩm bàn giao', reviews: 'đánh giá',
   comments: 'bình luận', notifications: 'thông báo', invitations: 'lời mời', memberships: 'tư cách thành viên',
 }
 const reasonLabels: Record<string, string> = {
@@ -34,8 +34,7 @@ const reasonLabels: Record<string, string> = {
   OWNER_REQUIRED: 'Chỉ chủ sở hữu tổ chức được xóa vĩnh viễn.',
   FORBIDDEN: 'Quyền hiện tại không cho phép thao tác này.',
 }
-function reason(value: string) { return reasonLabels[value] || value }
-function moment(value: string) { return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
+function reason(value: string) { return reasonLabels[value] || 'Mục này chưa đủ điều kiện thực hiện thao tác.' }
 function actorLabel(item: TrashItem) {
   const label = item.deleted_by.display_name?.trim()
   return label && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(label) ? label : 'Người dùng không còn khả dụng'
@@ -122,7 +121,7 @@ export function TrashPage() {
     {notice && <Alert kind="success">{notice}</Alert>}
     <div className="trash-toolbar">
       <fieldset className="trash-type-filters"><legend className="sr-only">Lọc loại dữ liệu</legend>
-        {([{ type: undefined, label: 'Tất cả' }, { type: 'TASK', label: 'Task' }, { type: 'WORKSPACE', label: 'Workspace' }, { type: 'PROFILE', label: 'Tổ chức' }] as const).map(({ type, label }) =>
+        {([{ type: undefined, label: 'Tất cả' }, { type: 'TASK', label: trashTypeLabels.TASK }, { type: 'WORKSPACE', label: trashTypeLabels.WORKSPACE }, { type: 'PROFILE', label: trashTypeLabels.PROFILE }] as const).map(({ type, label }) =>
           <Button key={label} variant={filters.object_type === type ? 'primary' : 'secondary'} aria-pressed={filters.object_type === type} disabled={pending} onClick={() => setType(type)}>{label}</Button>)}
       </fieldset>
       <FormField id="trash-search" label="Tìm trong Thùng rác" hint="Tìm kiếm trên máy chủ, tối đa 100 ký tự."><Input type="search" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={pending} /></FormField>
@@ -132,8 +131,8 @@ export function TrashPage() {
       <Card><EmptyState title={filtered ? 'Không tìm thấy mục phù hợp' : 'Thùng rác trống'} description={filtered ? 'Thử thay đổi từ khóa hoặc bỏ bộ lọc để xem các mục bạn được phép quản lý.' : 'Các mục được chuyển vào Thùng rác sẽ hiển thị tại đây theo quyền hiện tại.'} action={filtered ? <Button variant="secondary" onClick={() => { setDraft(''); setParams({}) }}>Bỏ bộ lọc</Button> : undefined} /></Card> : <>
         <p className="subtle-label">{query.data.count.toLocaleString('vi-VN')} mục trong phạm vi quản lý của bạn</p>
         <ul className="trash-list" aria-label="Các mục trong Thùng rác">{query.data.results.map((item) => <li key={`${item.object_type}:${item.id}`}>
-          <Card className="trash-card"><div className="trash-card__heading"><div><p className="eyebrow">{trashTypeLabels[item.object_type]}</p><h2>{item.title}</h2></div><span className="trash-countdown">{item.days_remaining > 0 ? `Còn ${item.days_remaining} ngày` : 'Đã đến hạn'}</span></div>
-            <dl className="trash-metadata"><div><dt>Người xóa</dt><dd>{actorLabel(item)}</dd></div><div><dt>Thời điểm xóa</dt><dd><time dateTime={item.deleted_at}>{moment(item.deleted_at)}</time></dd></div><div><dt>Ngày đến hạn xóa</dt><dd><time dateTime={item.purge_after}>{moment(item.purge_after)}</time></dd></div></dl>
+          <Card className="trash-card"><div className="trash-card__heading"><div><p className="eyebrow">{trashTypeLabels[item.object_type]}</p><h2>{item.title}</h2></div><span className="trash-countdown">{item.days_remaining > 0 ? `Còn ${item.days_remaining.toLocaleString('vi-VN')} ngày` : 'Đã đến hạn'}</span></div>
+            <dl className="trash-metadata"><div><dt>Người xóa</dt><dd>{actorLabel(item)}</dd></div><div><dt>Thời điểm xóa</dt><dd><time dateTime={item.deleted_at}>{dateTimeLabel(item.deleted_at)}</time></dd></div><div><dt>Ngày đến hạn xóa</dt><dd><time dateTime={item.purge_after}>{dateTimeLabel(item.purge_after)}</time></dd></div></dl>
             <ImpactCounts item={item} />
             {item.parent_deleted && <p className="read-note">Đối tượng cha đang ở trong Thùng rác. Cần khôi phục đối tượng cha trước.</p>}
             {item.restore_blocker && <p className="field__hint">Khôi phục: {reason(item.restore_blocker)}</p>}

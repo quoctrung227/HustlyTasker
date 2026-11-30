@@ -1,5 +1,630 @@
 # HUSTLYTASKER HANDOVER
 
+## HT-AI-MVP first-frame recovery resume — 2026-11-30
+
+**OFFLINE VERIFIED — AWAITING OWNER APPROVAL FOR A NEW LIVE WINDOW.**
+
+The first-frame recovery source and focused test results below were already
+in place at resume. The retained paced fake-partial run
+`08ca32b4cd084dba8286e994f541cbd0` exited 0 with cleanup PASS. It rejected
+the recorded F1 empty array, retained F2/F3, required partial consent,
+reserved 18,944 tokens across four fake attempts and confirmed/replayed one
+flat Task at 3.25 hours with zero assignments. Its runner, guard and launcher
+hashes match the current files. The paced full fake run
+`9d9b70214dc94583864c86cbbf0d264f` exited 0 with cleanup PASS. All three
+frames and one synthesis validated, with 18,944 tokens reserved and
+dispatch gaps of 61.306, 61.242 and 61.299 seconds. Confirmation and replay
+left one Task with 3.25 hours. Both fake receipts use the same runner,
+guard, launcher and input hashes. No runtime edits were needed at resume.
+
+The shared concurrent confirmation regression passed 1/1, exit 0, on a
+disposable PostgreSQL cluster `87bacab74d19406db6c272bac21d4f03`. Two
+requests with the same idempotency key committed one Task batch. Django
+check, migration graph/model drift and owned cleanup passed.
+
+Current development stayed at 48 migrations. The runner's before/after
+fingerprint matched `1f6000a432c111039c242625a4372be650b6a6b2449c4cedd0d8de0e032b7e96`.
+Some business data already differed at resume from the November 28 snapshot.
+The migration history, columns, constraints, indexes and sequences matched
+both snapshots. The resumed fake runner observed no change to development
+data or schema. Its temporary database, network and decoder jobs were removed.
+
+The previous real window `7ae4325771774a63a9c7211945afedd5` remains closed
+after one rejected F1 request. The new stage has no live latch or Owner
+approval, so this resume has sent zero real requests. Preserve both fake
+receipts and all older evidence. Fresh approval must confirm Free tier,
+both models, current quota and no concurrent Groq calls. Write the approval
+once as `owner-frame-retest-approval.json`, using the validation fields in
+`.local_backups/HT-AI-MVP-VIDEO-FRAME-RETEST/run.ps1`. Run that launcher
+with `-Scenario live` once, with 3 Qwen plus 1 synthesis, 18,944 tokens,
+6,000 TPM, 61 seconds minimum between requests and 0 USD. The launcher
+claims `frame-retest-live-once.json`. At the review gate compare selected
+observations with the synthetic ground truth and require separate consent
+if the result is partial. Website video remains off. The SMTP and earlier
+Groq-key risks remain open.
+
+## HT-AI-MVP first-frame failure recovery — 2026-11-28
+
+The previous live window returned an empty F1 observation array with HTTP
+200. The existing validator correctly rejected it, but the service stopped
+before F2/F3.
+This change preserves local rejection of empty/blank content and carries an
+internal classification only for those errors after matching frame identity.
+The service can advance to the next frame only after governance commits the
+failed call as reconciled with valid reported usage. Other failure classes
+retain the previous stop behavior.
+
+Successful frames can be noncontiguous. Partial results retain their original
+first-failure field and optionally list all recorded failures. The manager
+still needs a direct selected observation and explicit partial consent. The
+prompt asks for a few concrete observations and allows the model to state an
+honest limitation. Neither validation nor the schema has been relaxed.
+
+Changed surfaces are the AI video service, adapter, governance and prompt,
+the video client/review, and the isolated replay runner and fixtures. No
+change to `.env`, development or the 48-migration graph is in scope. The
+previous live latch and receipts stay closed and intact. Any new live test
+requires a separate Owner approval after offline verification.
+
+The current frontend passed 43/43 focused Vitest checks, lint, TypeScript
+and Vite build. Isolated Playwright run `d7cbfd4466434858899c23812b5683ea`
+passed 2/2 with cleanup. It replayed the recorded empty F1, preserved F2 and
+F3 across reload with F1's safe error, rejected synthesis before consent,
+and confirmed/replayed one Task with 3.25 hours. Its F2 used the recorded
+verify-only content and its successful F3 was a synthetic fixture. Guard
+tests passed 29/29. The focused PostgreSQL backend suite passed 81/81,
+including F1/F2/F3 failures, all-failed, consent, quota and clock-independent
+ledger safety, provenance, rollback and idempotent 3.25-hour confirmation.
+A fresh read-only preflight verified 48 migrations, an empty plan and the
+unchanged development fingerprint. Two paced fake runner gates are still
+in progress on the final runtime source.
+
+## HT-AI-MVP final video live retest — 2026-11-28
+
+**LIVE RETEST FAIL — F1 RETURNED NO OBSERVATIONS.**
+Both paced fake proofs in the checkpoint below match the current guard,
+runner, launcher, application inputs and pinned clip hashes. Both had four
+fake dispatches, a zero exit code and successful cleanup. The read-only
+development preflight exited 0. PostgreSQL still has 48 migrations, an
+empty plan and fingerprint `97f2a2d41b439bdf2ef7b64dc5fd470b83126384683fef4d827bfeb0ddcd14af`.
+Groq key presence and the prior window latches were verified. The Owner
+confirmed Free tier, both model permissions, current quota for all four
+reserved attempts and no concurrent calls. The new live latch is bound to
+run `7ae4325771774a63a9c7211945afedd5` and is closed. No runtime source,
+configuration or schema changes were made for this retest.
+
+The single Qwen request received Groq HTTP 200 in 481 ms. It correctly
+returned the F1 ID and timestamp, with an empty `observations` array. It
+provided no evidence of the visible MỞ ĐẦU text, teal background, gold
+underline or right-side square. The wire schema requires the array and
+defines item shape. Django's semantic validator requires at least one
+item and returned HTTP 502 `INVALID_PROVIDER_RESPONSE`. Zero valid frames
+meant no partial result or manager review. F2, F3 and GPT-OSS were not
+dispatched, and there was no proposal, confirmation or Task readback.
+Partial recovery and 3.25-hour replay therefore remain offline proofs.
+
+The only attempt was reconciled with 886 input and 21 completion tokens
+(907 total), reserving 4,608 tokens. The recorded reference estimate was
+0.00079280 USD. Free-tier usage accounted for 0 USD locally, with billed
+cost unknown (`NULL`). The guard sealed `workflow_failed`. The wrapper
+exited 1, Django worker exited 2 and cleanup passed. Development still has
+48 migrations and the same fingerprint. The temporary database, container,
+network, decoder jobs and live worker are gone. Prior latches, receipts and
+`.env` were preserved. Video on the development website remains off.
+
+The receipt directory is `.local_backups/HT-AI-MVP-VIDEO-PARTIAL-RETEST/live-7ae4325771774a63a9c7211945afedd5/`.
+The window is spent. Keep its latch and stop at Owner Review. The existing
+[local one-frame configuration](AI_MVP.md#live-single-frame-retest-result)
+is a reference only and this run does not establish website acceptance.
+
+## HT-AI-MVP video partial result resilience and final retest — 2026-11-28
+
+**OFFLINE VERIFIED — AWAITING OWNER APPROVAL FOR THE NEW GROQ LIVE WINDOW.**
+
+The previous window stopped on F3. The published strict schema allowed an
+empty string and the application correctly rejected it. The prompt now
+requires concrete, nonempty Vietnamese findings and separates observable
+details from intent, motion and editing inferences. Groq documents strict
+Qwen support and a JSON Schema subset. Its public documentation does not
+confirm `minLength` for this model and route, so the strict wire schema
+keeps the existing portable shape and the local validator remains mandatory.
+
+The existing `ai.0005` JSON result stores a reviewable subset without a
+schema change. API `PARTIAL` exposes only validated frames/findings and
+bounded metadata for the failed frame. The UI shows the count and reason
+and requires explicit consent and an observed finding before it sends a
+partial synthesis. Unknown findings stay outside the required brief.
+The text generator is available when the video has insufficient evidence.
+
+The three synthetic completions are retained as an offline fixture. Focused
+backend verification passed 53/53 with PostgreSQL, Django check and the
+unchanged 48-migration graph. Frontend Vitest passed 41/41, Biome and Vite
+build/typecheck passed. Playwright passed 2/2 in isolated PostgreSQL with
+fake transport. It verified coverage, reload, keyboard consent, axe at 375px
+for the partial flow, one Task at 3.25 hours and idempotent confirm. The
+shared and multi-frame dispatch guards passed 26/26 offline checks.
+
+Paced capture replay `79787dead7f0430f93ab8aabca412663` passed with a
+`PARTIAL` worker outcome. It returned upload 201 with two of three frames,
+refused synthesis without consent (400), then synthesized and confirmed
+one 3.25-hour Task (201 + idempotent replay). The four fake attempts reserved
+18,944 tokens, including the rejected F3. All three dispatch gaps exceeded
+61 seconds. Cleanup and development fingerprint preservation passed.
+The matching full runner `7f05708255c446f4ac6915267437e32a` also exited 0
+with all three frames and one synthesis, 18,944 tokens reserved, and
+cleaned all isolated resources. Both result receipts use the same source,
+guard and launcher hashes. No real request was sent by either run.
+
+The independent read-only preflight exited 0. `hustlytasker_db` has 48
+migrations, a clean plan and fingerprint
+`97f2a2d41b439bdf2ef7b64dc5fd470b83126384683fef4d827bfeb0ddcd14af`.
+Groq key presence, video off, and the earlier latches were verified. The
+legacy SMTP and Groq key risks remain open.
+
+Changed surfaces are `backend/apps/ai/{video_services,video_vision,governance}.py`,
+the video contract and review UI, the targeted replay/guard/browser fixtures
+and the related documentation. The separate live latch remains unclaimed.
+After fresh Owner approval, capture the boolean Free-tier, model and quota
+confirmation in an exclusive `owner-partial-retest-approval.json` using the
+launcher validation fields. The limit is three Qwen plus one GPT-OSS, up to
+18,944 tokens, 6,000 TPM, at least 61 seconds between dispatches and 0 USD.
+Run the ignored launcher `.local_backups/HT-AI-MVP-VIDEO-PARTIAL-RETEST/run.ps1`
+with `-Scenario live` once. Preserve the two fake proofs and older receipts.
+Review `review-ready.json` against synthetic ground truth when it appears.
+Approve only unchanged observed rows, with explicit partial consent if needed.
+No provider request has been sent in this task.
+
+## HT-AI-MVP final multi-frame live acceptance — 2026-11-28
+
+**HT-AI-MVP — FINAL MULTI-FRAME LIVE ACCEPTANCE STOPPED — F3 CONTENT VALIDATION FAILED.**
+Run `2ee48f2b4e054709ba973c0d94e80629` dispatched three Qwen requests.
+F1 and F2 passed response validation. F2 classified all its findings
+`VERIFY/UNKNOWN`. F3 gave an empty description with Groq HTTP 200. Django
+returned 502 (`INVALID_PROVIDER_RESPONSE`) and the guard sealed the window.
+Manager review, GPT-OSS and live confirm were not reached. Preserve this
+latch and all private receipts. No further dispatch belongs to this window.
+
+The three-frame quality-guard checkpoint is the baseline for this window.
+Current read-only preflight passed on PostgreSQL 16.14 `hustlytasker_db`
+with 48 migrations, an empty plan, and a matching data/schema fingerprint
+`97f2a2d41b439bdf2ef7b64dc5fd470b83126384683fef4d827bfeb0ddcd14af`.
+The key is present in the ignored, untracked `.env`. Video is disabled on
+the development website. The existing text-live configuration remains as
+configured and no development backend process was running during preflight.
+The private hashes of both past video live windows match their checkpoints.
+
+This task adds an acceptance-only runner and dispatch guard under `scripts/`.
+The launcher and isolated receipts live in the ignored
+`.local_backups/HT-AI-MVP-VIDEO-MULTIFRAME-LIVE/` directory. No application
+runtime, settings or migration files were changed by this window.
+Owner confirmed Free tier, both models, sufficient quota and no concurrent
+Groq use for this window. The dispatch guard passed 9/9 focused offline tests.
+Paced fake run `369a48a1bb524e7db7117bb6b5df354e` passed with four fake
+dispatches and 18,944 tokens reserved. It confirmed 3.25 hours and verified
+development preservation, private receipt ACLs and cleanup. The fake run
+used zero real provider requests. The 3.25-hour readback and idempotent
+replay passed with the isolated fake transport only.
+
+The live wrapper exited 1, the Django worker exited 2, and cleanup passed.
+The independent post-check exited 0. Development still has 48 migrations,
+an empty plan and the same fingerprint. The database, private configuration
+and prior artifacts were preserved. The isolated PostgreSQL container,
+bridge, decoder resources and worker are gone. Website video remains off.
+The SMTP and prior Groq key risks remain open. Owner review is required
+before remediation or a new live window.
+
+[Window and review rules](AI_MVP.md#final-multi-frame-live-acceptance)
+
+## HT-AI-MVP video analysis quality guard — 2026-11-28
+
+**HT-AI-MVP — VIDEO ANALYSIS QUALITY GUARD COMPLETE — PENDING FINAL MULTI-FRAME LIVE ACCEPTANCE.** Owner accepts the prior Groq
+technical retest and requests stricter grounding. The approved work is
+limited to the video Vision and synthesis path, the existing review UI,
+and a three-frame offline acceptance runner. The isolated replay fixture
+contains only synthetic Qwen and GPT-OSS completion content from the
+previous ACL-restricted receipts.
+
+Vision now downgrades unsupported one-frame claims. Synthesis uses
+unchanged selected observations, explicit manager approvals, manager
+requirements and decoder metadata. Its mandatory output guard rejects
+the recorded unsupported motion and frame-rate requirements. The video
+review groups are implemented with explicit opt-in for techniques.
+Focused backend passed 36/36 and the full app AI suite passed 431/431
+on the final source. Frontend passed 1,322/1,322, typecheck, lint and Vite
+build. Isolated Playwright passed 1/1 with axe and no horizontal overflow
+at 375, 768, 1440 and 812 × 375 landscape.
+
+Final fake run `6c236f5d2e70481c80f13f746232c203` used the pinned clip
+and real FFmpeg. Three individual strict JPEG vision requests consumed
+4,608 reserved tokens each at F1 0 ms, F2 3,000 ms and F3 4,800 ms.
+One synthesis reserved 5,120. Total reservation was 18,944 at the unchanged
+6,000 TPM limit. Gaps were 61.125, 61.141 and 61.172 seconds. Analysis,
+synthesis and confirm returned 201. Replay kept one Task at 3.25 hours
+with no assignment. The isolated worker, container, network and temporary
+media were cleaned. The runner supports fake transport in this task.
+The actual-provider window and latch need separate Owner approval.
+
+The development baseline is PostgreSQL 16.14, 48 applied migrations, no
+pending plan and video disabled. The complete fingerprint and hashes of
+both historical live windows and `.env` matched in read-only before/after
+checks. No migration or provider call occurred on development. The
+current task sent zero real provider requests. The SMTP and previously
+identified Groq key risks remain open.
+[Quality guard and next gate](AI_MVP.md#video-grounding-guard-and-management-review)
+
+## HT-AI-MVP controlled Groq video retest — 2026-11-28
+
+**TECHNICAL RETEST PASSED — OUTPUT GROUNDING INCOMPLETE — OWNER REVIEW.**
+Owner confirmed Free tier, both model permissions, fresh quota and no
+concurrent Groq use. Run `245cf0f2086242b2b887e8cc45f32a1a` claimed its
+own one-shot latch and sent exactly one F1 Qwen call and one GPT-OSS call,
+62.661 seconds apart. Both returned Groq HTTP 200 and passed strict schema
+and application checks. Django returned HTTP 201 for analysis, proposal
+and confirmation. No Task existed before confirm. One flat Task was read
+back with 3.25 hours, deadline `2026-12-10T03:30:00Z`, and no assignments
+or children. Idempotent replay kept one Task and two dispatches.
+
+- Qwen F1 (0 ms) took 1,093 ms and reported 908 input and 303 completion
+  tokens, total 1,211. The shared and model rolling quotas both retained the
+  full 4,608-token reservation. GPT-OSS took 1,688 ms and reported 726
+  input and 512 completion, total 1,238, with 23 reasoning tokens already
+  included in completion. The text preflight verified capacity for 5,120
+  reserved tokens. Neither receipt reported cached count. Reference
+  estimates total 0.00235450 USD. Both billed amounts are null.
+- Qwen recognized the white bold title, underline, right-hand yellow square
+  and subtitle correctly. The monospace subtitle claim is wrong and the
+  background is teal. One still cannot support its vertical motion claim.
+  GPT-OSS kept the F1 layout, requested six seconds, straight cuts and 640
+  × 360 MP4, but promoted the unsupported motion into a required six-second
+  background movement and introduced 30 fps without a source requirement.
+  The technical path passed and the proposal needs an Owner grounding
+  review before acceptance. Wider scene and motion quality was not tested.
+- Pre-validation output and complete reported usage for both synthetic
+  completions are in restricted files under
+  `.local_backups/HT-AI-MVP-VIDEO-RETEST/live-245cf0f2086242b2b887e8cc45f32a1a/`.
+  The prior live hashes match and the new latch is closed. New harness
+  checks passed 15/15 and all four fake runner cases passed on identical
+  input hashes. Production runtime matches the previously verified
+  1,273-test checkpoint. That suite was not repeated.
+- PostgreSQL development 16.14 still has 48 migrations and an empty plan.
+  Its data and catalog fingerprint and `.env` matched before and after.
+  Website video remains off. The isolated worker exited, and owned
+  container, network and decoder temporary directory counts are zero.
+  The next gate is review of the grounding issue. This run provides no
+  authority for a new live call or website rollout.
+  [Details and website configuration](AI_MVP.md#live-single-frame-retest-result).
+
+## HT-AI-MVP Groq Vision token accounting fix — 2026-11-28
+
+**HT-AI-MVP — GROQ VISION TOKEN ACCOUNTING FIXED — PENDING CONTROLLED LIVE RETEST.** The prior live receipt
+and guard confirm a single pinned JPEG and the reported 908 prompt and
+355 completion tokens. The receipt does not preserve the response content,
+original total, or cached count. The reason for the report differing from
+Groq's documented image allowance is unconfirmed.
+
+The vision adapter and governance no longer reject a structurally valid
+positive prompt count solely for falling below 2,048. The adapter logs the
+numeric discrepancy. Both rolling quotas retain the full dispatch reservation
+for such a vision row. Stored reported counts and the reference estimate use
+the original provider counts. The existing over-limit and malformed-report
+paths are intact. No schema, quota settings or `.env` change is needed.
+
+Focused video tests passed 20/20 and Groq text/OpenAI passed 71/71 on
+isolated PostgreSQL. The new retest guard passed 12/12 and all four
+fake runner scenarios passed, including the full real-decoder/Django path
+with 908/355 usage, a 61.575-second dispatch interval and a confirmed
+Task with 3.25 estimated hours. Failure scenarios consumed one fake
+attempt each. The retest uses a separate exclusive latch and allows one
+F1 dispatch and one synthesis. Its live Owner approval and latch are absent.
+
+Development was checked read-only before and after. It has 48 migrations,
+an empty plan, no model drift and website video disabled. The row/catalog
+fingerprint stayed `97f2a2d41b439bdf2ef7b64dc5fd470b83126384683fef4d827bfeb0ddcd14af`.
+The private configuration and four historical live artifacts matched their
+before/after SHA-256 checks. No live dispatch occurred. Full backend suite
+`a5698c077e3c49278ebdb634105b7c1b` passed 1,273/1,273 in 473.463 seconds
+with launcher exit 0. The isolated suite applied all 48 migrations and
+removed its owned test database. See the
+[retest requirements](AI_MVP.md#controlled-retest-after-the-usage-fix).
+
+## HT-AI-MVP controlled video acceptance — 2026-11-28
+
+**STOPPED — ONE GROQ REQUEST — VISION USAGE RESPONSE REJECTED.**
+Owner confirmed Free tier, both model permissions, quota for one frame and
+one synthesis spaced at least 61 seconds apart, and no concurrent calls.
+Preflight verified PostgreSQL 16.14, development system ID
+`7671936116369391654`, 48 migrations, an empty plan, no model drift,
+the ignored local Groq key and the pinned FFmpeg/ffprobe 7.1.5 image.
+
+- **Offline.** `scripts/ai_video_acceptance_guard.py` and
+  `scripts/ai_video_acceptance_runner.py` add a one-run acceptance harness.
+  The guard tests passed 10/10. Four end-to-end rehearsals through Django,
+  the real decoder and an isolated PostgreSQL cluster all exited 0 with
+  the same code hashes. Fake timeout, 429 and malformed responses consumed
+  one attempt each and locked further dispatch. Fake success verified the
+  61-second interval, a draft with no Task, and a single confirmed Task
+  with a 3.25-hour estimate after reload and no assignment or subtask.
+- **Real.** Run `8ce902fea95946be96de706105b1ee09` sent one JPEG of frame
+  F1 at 0 ms from the pinned synthetic clip to Groq
+  `qwen/qwen3.8-27b` with strict Structured Outputs. Groq returned HTTP 200
+  in 1,247 ms with 908 prompt tokens and 355 completion tokens, with no
+  reported reasoning-token field. The 908 value is incompatible with the
+  app's 2,048-token reporting floor for one image, enforced by both the
+  vision adapter and governance. Django returned 502
+  `INVALID_PROVIDER_RESPONSE`. The adapter checks usage before validating
+  the generated content. The receipt carries no accepted observations
+  for ground-truth review. F2 and F3 were outside the approved two-request
+  plan. GPT-OSS synthesis, live confirmation and live estimate persistence
+  were not reached. The worker exited 2 and the wrapper exited 1.
+- **Preservation.** Development history stayed at 48 and the SHA-256 of
+  the complete row and catalog fingerprint stayed
+  `97f2a2d41b439bdf2ef7b64dc5fd470b83126384683fef4d827bfeb0ddcd14af`
+  before dispatch and after cleanup. The test worker exited, the owned
+  isolated container and network were removed, and no new decoder temp
+  directory remained. Development Django remains stopped. Local `.env`
+  was not changed. Actual billing is unverified. The SMTP risk and rotation
+  of any previously exposed Groq key remain open.
+- **Next gate.** The immutable launch marker, guard ledger and reports are
+  retained under `.local_backups/HT-AI-MVP-VIDEO-LIVE/`. The guard sealed
+  the session as `provider_attempt_failed`. Keep the video flag off for
+  normal website use pending review of provider-reported usage versus
+  conservative reservation. Any further live attempt needs new Owner
+  approval and a new isolated window after offline regression.
+  [Acceptance details](AI_MVP.md#controlled-video-acceptance-result)
+
+## HT-AI-MVP video analysis development rollout — 2026-11-28
+
+**HT-AI-MVP — VIDEO ANALYSIS DEVELOPMENT ROLLOUT COMPLETE — PENDING CONTROLLED LIVE ACCEPTANCE.**
+Owner authorized this rollout for `ai.0005_video_analysis` only. The root
+working tree was already dirty on `main` at `bbab10a`. The rollout updated
+documentation and ignored evidence. Runtime source, migration files and
+`.env` were preserved.
+
+- **Recovery.** Windows logged bug check `0x1CA` before Docker reconciled the
+  container as stopped with exit 255. This matches Docker's restoration path
+  when there is no recorded exit status. The trigger for the Windows hang is
+  unconfirmed. The existing `hustlytasker_postgres` container
+  (`49ef931529445071…`) is running with `docker_postgres_data` on
+  `127.0.0.1:5432`. SQL verified PostgreSQL 16.14, `hustlytasker_db`,
+  system ID `7671936116369391654` and no other connections during the gates.
+  [Windows watchdog](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x1ca--synthetic-watchdog-timeout) ·
+  [Docker restore logic](https://github.com/moby/moby/blob/master/daemon/daemon.go#L3050-L3072)
+- **Backup.** New ACL-restricted custom archive, 172,322 bytes, outside Git at
+  `D:\da\HustlyTaskerBackups\HT-AI-MVP-VIDEO-ROLLOUT\20261128T053845Z_ffb6e6afb237479fb9840941debbfec3\hustlytasker_development_20261128T053845Z.dump`.
+  SHA-256 `6B369530458A49988C80BAF8E38FBD111AF5FAAC961881F0BCD90F522F7206F7`.
+  Dump, archive list, full archive read and actual restore each exited 0.
+  The dedicated, unexposed internal rehearsal cluster had system ID
+  `7713092654501130286` and used no development volume. Its history and
+  34 table fingerprints matched before applying the candidate.
+- **Migration.** Rehearsal and development each applied only
+  `ai.0005_video_analysis`, 47 → 48. The development parent dependency was
+  already applied. Global and target plans were verified before apply. The
+  final plan is empty. Django system check and model drift checks passed.
+  Development matches the rehearsal catalog with 35 tables, 220 constraints
+  and 176 indexes. The new `ai_aivideoanalysis` table contains zero rows.
+- **Preservation.** All 34 legacy tables retained their prior rows and shared
+  fingerprint `f3706735789963ef7089966396c26aed848ad4885b019ebed7b5a4bbc37028cd`.
+  Django added one migration receipt, one content type and four model
+  permissions. Sample unchanged counts were 5 users, 4 sessions, 2 profiles,
+  3 workspaces, 5 tasks, 5 assignments, 3 deliverables, 3 invitations,
+  12 notifications, 53 audit entries, 3 AI dispatch records and 0 proposals.
+- **Verification and cleanup.** Fresh isolated AI/Trash regression 460/460,
+  launcher exit 0. Development preflight/apply/read-only smoke and the
+  synthetic decoder check exited 0. Rehearsal and regression containers and
+  networks were removed. The pinned decoder image and the backup were retained.
+  Receipts, fingerprints, clip and ground truth are under the ignored
+  `.local_backups/HT-AI-MVP-VIDEO-ROLLOUT/` directory.
+- **Runtime and continuation.** Local `.env` has text live enabled and the
+  Groq key present. Ordinary Django is stopped. The verification processes
+  received no provider keys and ran with live, video and purge disabled.
+  The video flag and decoder image remain unset in `.env`. This rollout had
+  zero provider dispatches. After separate authorization, confirm actual
+  Groq Free model access and quota, verify a one-shot video dispatch guard on
+  an isolated fixture, and follow the [live acceptance checklist](AI_MVP.md#controlled-video-acceptance-pending-owner-approval).
+  The previously noted SMTP risk and rotation of any historically exposed
+  Groq credential remain open.
+
+## HT-AI-MVP video analysis implementation — 2026-11-28
+
+**Historical implementation checkpoint.** Owner approved creating
+`ai.0005_video_analysis`, the 24-hour analysis access window and isolated
+implementation. Development migration and provider calls still require
+separate approval. The previous Vietnamese UX and Feedback Analyzer work is
+preserved. The Groq key field in tracked `.env.example` is blanked under this
+approval. `.env` and Git history were left intact. Rotation remains pending
+if the prior value was genuine. The SMTP risk remains open.
+
+Source includes the scoped video lifecycle, explicit share consent, bounded
+network-disabled FFmpeg decoder, Groq strict vision, shared and model-specific
+quota checks, expired-result scrub and the video-to-existing-draft UI.
+The original vision/governance/migration suite passed 50/50 on owned
+PostgreSQL. A generated extra dependency on `workspace.0006` broke the
+historical Trash migration matrix. The candidate now depends only on `ai.0004`,
+whose ancestors already provide the required actor and tenant tables. Final
+AI and Trash regression passed 460/460, including the full 48-migration chain,
+legacy preservation, migrations in both directions on the owned database,
+TTL, CSRF, tenant isolation, concurrent replays, provider failures and draft
+recovery. Django check, model drift and pip integrity passed. The stderr test
+summary reports `OK`. The detached Windows capture left its child process exit
+field null. The test log and observed teardown provide the independent result.
+
+Final frontend Vitest passed 1,322/1,322, and Biome, TypeScript and Vite build
+passed. Vite reports the existing bundle-size warning. Fresh isolated Chrome
+passed video 1/1 and Feedback 6/6. Video verified consent and upload, reload,
+editable and nullable selection, exact frame timestamps, responsive/axe,
+proposal creation and readback of an explicitly approved 3.25-hour Task.
+Feedback retained keyboard selection of 20 eligible comments across two pages.
+Launcher aggregate exit 0 and isolated teardown were verified. Local evidence
+is in `frontend-final.json`, `browser-resume-receipt.json`, and the backend and
+quality logs under the verification stage.
+
+Decoder unit tests passed 8/8. Actual FFmpeg 7.1.5 synthetic MP4/MOV/WebM checks
+passed with timestamps 0, 2,000 and 3,200 ms on a four-second fixture, including
+typed too-long, corrupt and timeout failures and cleanup. Native Windows
+executables were unavailable. The pinned local image binaries passed checksum
+and version checks. No real provider, SMTP, scheduler, purge or evaluation ran.
+
+The last development SQL snapshot verified 47 migrations and 34 tables in
+`hustlytasker_db` PostgreSQL 16.14. The same container and named volume were
+identified on resume, but the container was stopped (`Exited (255)`). This work
+left it stopped. A current SQL fingerprint comparison was unavailable, and
+there were no development writes or migrations. Confirm a fresh read-only
+inventory when the existing service is available before proposing rollout.
+
+Current source files are the video API/service/media/vision, migration,
+governance, expired-payload command, decoder Dockerfile, Generator UI/API/CSS,
+tests/isolated launchers and related documentation. The stage for final test
+logs and development receipts is
+`.local_backups/HT-AI-MVP-VIDEO-IMPLEMENTATION/verification/`. Stop at Owner
+review for the separate development migration and live acceptance approvals.
+See [setup and rollout](AI_MVP.md#decoder-setup-and-rollout-gate).
+
+## Historical HT-AI-MVP video reference and Vietnamese UX (2026-11-28)
+
+**PARTIAL — VIDEO DESIGN PENDING OWNER SCHEMA APPROVAL.** Source
+checkpoint `main` at `bbab10a` in
+`.local_backups/HT-AI-MVP-VIDEO-20261128/source-checkpoint.json` records the
+six pre-existing edits. The tracked `.env.example` is fingerprinted only and
+preserved. An existing Groq-key-shaped value was detected in that file. Its
+validity was not tested and its value was not copied. Treat the credential as
+potentially exposed. The earlier SMTP risk also remains open.
+
+The independent changes add Feedback Analyzer bulk selection across eligible
+comment pages, a count and cancellation, and safe rejection of inputs above
+source or provider limits. Selected pages stay in the scoped redaction-aware
+cache while selected, including with production `gcTime: 0`. Localized UI
+labels preserve server enums and user/source text. Generator and Analytics
+reuse controlled Vietnamese date inputs. Two native month controls can still
+use the browser's locale. Vietnamese prompts preserve verbatim evidence and
+existing schema validation. Real language quality with the new prompts is pending.
+
+Full isolated PostgreSQL ran 1,243/1,243 before final fixture-copy edits.
+Final `apps.ai` passed 395/395. Both runs and their Django/system/model-drift
+checks exited 0. Full frontend passed 1,315/1,315 on the final code. Biome,
+TypeScript and Vite build exited 0. Isolated Playwright passed Analytics 4/4,
+fake Groq MVP 3/3, fixture Generator 4/4 and final Feedback Analyzer 6/6.
+The final Analyzer browser selected 20 eligible comments across two pages
+with the keyboard, excluded the deleted row and sent exactly the selected IDs
+after explicit submit. Clearing selection removed the result. Four viewport
+axe/keyboard checks passed. Browser and runner exits were 0 and isolated
+resources were removed. Local receipts are under
+`.local_backups/HT-AI-MVP-VIDEO-REFERENCE-UX/verification/` and
+`.local_backups/HT-AI-MVP-VIDEO-20261128/`.
+
+Development was read-only. PostgreSQL 16.14 `hustlytasker_db`, system ID
+`7671936116369391654`, still has 47 migrations and 34 tables. Data, sequence,
+catalog and history hash matched at
+`696b1e9f17130a3bd5a38b06014ff4dc197de3cab53f4ed5e41afb54b32a353d`.
+No migration, real provider call, SMTP, purge, scheduler or batch evaluation
+ran. The implementation did not edit `.env` or the existing `.env.example`.
+
+Video remains at the [proposed governance and result-storage design](AI_MVP.md#video-reference-design-pending-schema-approval).
+Approve distinct vision dispatch provenance and the result recovery/retention
+choice before authorizing video code or schema work. Verify decoder isolation,
+FFmpeg availability and nonproduction fake tests before a separate live gate.
+
+## HT-AI-MVP resumed Groq controlled live acceptance — 2026-11-27
+
+**HT-AI-MVP — GROQ CONTROLLED LIVE ACCEPTANCE PASSED — READY FOR OWNER WEB ACCEPTANCE AND EVALUATION.**
+
+The prior window's receipts and latches verified zero provider dispatches and
+were preserved. The resumed runner fixes the Django 6 `MAILERS` guard and
+observes HTTPS methods without replacing the underlying class. Three fresh
+loopback PostgreSQL clones passed success, timeout and provider 429 rehearsal
+with zero real sends and exit 0 each. The rehearsals exercised both Django
+routes, exact request hashes, third-attempt denial, no resend after failure,
+and cleanup. The Owner confirmed Free tier and available quota. The pre-live
+host check found zero concurrent workers, TLS connections or test resources.
+
+The separate latched live window `82a3376dac654aca8e5b0e62dd5ff54e` used only
+Groq `openai/gpt-oss-120b`. It sent exactly two synthetic requests, one per
+feature, with a 61-second wait between them. Both Groq responses were HTTP
+200 with Structured Outputs and both passed Django's strict validation.
+
+| Feature | Groq / Django HTTP | API latency | Prompt / completion / reasoning | Reference USD |
+|---|---|---:|---|---:|
+| Smart Task Generator | 200 / 201 | 1,110 ms | 436 / 220 / 39 | 0.00019740 |
+| Feedback Analyzer | 200 / 200 | 2,125 ms | 607 / 723 / 48 | 0.00052485 |
+
+Generator proposed one flat Task for a 60-second product video with HIGH
+priority, 5 hours and no deadline. No Task was created by generation. An
+explicit isolated confirm returned HTTP 201 and stored the edited 3.25 hours
+without an assignment. Task detail returned 3.25 on HTTP 200. Analyzer
+grounded the three issues (subtitle delay, loud music and blurred logo) in
+verbatim source S1 quotes and left Task, Review and Deliverable data unchanged.
+The English assumptions and suggested 8–12 second subtitle timing are
+human-review items. The source does not establish that replacement timing.
+
+Worker and launcher exited 0. Governance reported two `SUCCEEDED` dispatches
+with `REPORTED` usage. Completion counts include reasoning. Reference cost
+total is USD 0.00072225. Groq Free was Owner-confirmed, with zero local budget
+accounting and `billed_cost=NULL` on both rows. The account invoice was not
+verified. No retries, fallback, extra sends, SMTP or batch evaluation ran.
+
+Read-only development before/after checks matched PostgreSQL 16.14
+`hustlytasker_db`, system ID `7671936116369391654`, 34 tables, 47 migrations,
+empty plan and data/schema/history SHA-256
+`54a2d83903087959435d0a2de93af78b0c9e531efbca15f580e403185c809bf2`.
+Django check and migration consistency passed. Development live and Trash
+purge stayed off. The ignored, untracked root `.env` stayed unchanged.
+Cleanup left zero acceptance containers, networks, listeners or workers.
+SMTP credential exposure remains an unresolved security risk.
+
+Ignored evidence is in `.local_backups/HT-AI-MVP-GROQ-LIVE-RESUME/`.
+See `runner-live-b18db219964645deb19f9b7b44444fa6/worker-result.json` for both
+synthetic responses and `wrapper-result.json` alongside it for exit codes and
+cleanup. `development-before-receipt.json`, `development-after-receipt.json`
+and `concurrent-processes-after.json` record the preservation checks.
+Tracked modifications are limited to the five existing affected documentation
+files. Next gate is Owner web acceptance using [Owner setup](AI_MVP.md#owner-setup)
+and separate approval of the evaluation dataset and execution.
+
+## Historical HT-AI-MVP Groq controlled live acceptance — 2026-11-27
+
+**HT-AI-MVP — GROQ CONTROLLED LIVE ACCEPTANCE STOPPED — 0 PROVIDER REQUESTS.**
+Owner approved up to one synthetic
+provider request per feature, two total, on Groq Free. Owner confirmed the
+Free tier, quota for 2 requests and 10,240 tokens in the day, at least 1
+request and 5,120 tokens per minute, and no concurrent calls on that account.
+No credential value was emitted. The Groq key is present in the Git-ignored,
+untracked root `.env`. Development live and Trash purge are off.
+
+Read-only development identity and consistency passed on PostgreSQL 16.14
+`hustlytasker_db` (system ID `7671936116369391654`). History is 47, plan
+empty and release fingerprint
+`54a2d83903087959435d0a2de93af78b0c9e531efbca15f580e403185c809bf2`.
+The fresh Django fake guard passed 4/4 on a separate schema-only isolate,
+covering exact inputs, one slot per feature, cross-Profile concurrency,
+timeout and rate-limit handling. The isolate was removed. No Django migration
+ran. Receipts and the ignored setup are in `.local_backups/HT-AI-MVP-GROQ-LIVE/`.
+
+The first launch stopped during Docker provisioning before Django started.
+Docker did not publish a port on the internal network. The live provisioning
+used a dedicated bridge with one SCRAM-protected loopback port after repair.
+The next scoped worker stopped before any provider dispatch because its
+configuration guard accessed `settings.EMAIL_BACKEND` on Django 6 while
+`MAILERS` is configured. The keyless diagnosis reproduced that precise
+`AttributeError`. The ignored worker now checks
+`MAILERS["default"]["BACKEND"]`. A keyless offline check confirmed that it
+passed the mailer guard and stopped at the intentionally invalid database
+settings. The launch records and latches were retained. The worker was not
+relaunched after that failure.
+
+Generator and Analyzer reached no provider, so there is no live output,
+HTTP outcome, latency, token usage, validation or confirmation to report.
+The Free tier and sufficient account quota are Owner-confirmed. The public
+rate limit documentation is reference material. Actual billing was not
+queried. No evaluation ran.
+
+The scoped child disabled live and exited. Both temporary live-provisioning
+clusters and the fake clone were removed. Docker, loopback port and process
+checks found no residual live resources. Read-only development after-check
+matched the full preflight fingerprint, 47 applied migrations and empty plan.
+Live and Trash purge stay off. No database migration, SMTP or scheduler ran.
+The `.env`, backups and application runtime remain unchanged. SMTP risk is
+still open. The next live window requires separate Owner approval. Rehearse
+the corrected runner keyless before that window.
+
 ## HT-AI-MVP Groq governance development rollout — 2026-11-27
 
 **HT-AI-MVP — GROQ DEVELOPMENT ROLLOUT COMPLETE — PENDING CONTROLLED LIVE ACCEPTANCE.**

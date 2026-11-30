@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from django.views.decorators.debug import sensitive_variables
 
-from .errors import AIError, ErrorCode
+from .errors import AIError, ErrorCode, InvalidFrameObservations
 from .openai_adapter import LiveInput, ReportedProviderError, TransportResponse, _decode, _json
 from .providers import Feature, ProviderResult, RequestControl, UsageMetadata
 
@@ -60,6 +60,10 @@ class GroqRateLimitedError(AIError):
             seconds = int(retry_after)
             if seconds <= _MAX_RETRY_AFTER_SECONDS:
                 self.retry_after_seconds = seconds
+
+
+class GroqInvalidFrameObservations(ReportedProviderError):
+    """Groq supplied valid usage for a matched frame with invalid findings."""
 
 
 def _wire_schema(schema):
@@ -193,6 +197,9 @@ class GroqChatCompletionsAdapter:
         return (type(self._transport) is GroqHttpsTransport
                 or getattr(self._transport, "offline", None) is True)
 
+    def _response_usage(self, value):
+        return _reported_usage(value, self._config)
+
     @sensitive_variables()
     def _encode(self, request):
         config = self._config
@@ -220,7 +227,7 @@ class GroqChatCompletionsAdapter:
             raise AIError(ErrorCode.VALIDATION_ERROR) from None
         # Conservatively bound the wire bytes plus provider framing before dispatch.
         if len(body) + 1024 > config.max_input_tokens:
-            raise AIError(ErrorCode.VALIDATION_ERROR)
+            raise AIError(ErrorCode.INPUT_TOO_LARGE)
         return body
 
     @sensitive_variables()
@@ -259,12 +266,15 @@ class GroqChatCompletionsAdapter:
         envelope = _decode(response.body, config.max_response_bytes)
         if envelope.get("object") != "chat.completion" or envelope.get("model") != config.model or "error" in envelope:
             raise AIError(_INVALID)
-        usage = _reported_usage(envelope.get("usage"), config)
+        usage = self._response_usage(envelope.get("usage"))
         try:
             raw = _completed_text(envelope)
             if not usage.billable_output_tokens:
                 raise AIError(_INVALID)
             request.validate(raw)
+        except InvalidFrameObservations as error:
+            bounded.check()
+            raise GroqInvalidFrameObservations(error.code, usage, config.model) from None
         except AIError as error:
             raise ReportedProviderError(error.code, usage, config.model) from None
         except Exception:

@@ -10,10 +10,12 @@ export type ApiErrorKind =
   | 'network'
   | 'invalid-response'
 
-const aiErrorCodes = ['AI_DISABLED', 'AI_NOT_CONFIGURED', 'AI_MIGRATION_REQUIRED', 'PERMISSION_DENIED', 'NOT_FOUND', 'VALIDATION_ERROR',
+const aiErrorCodes = ['AI_DISABLED', 'AI_NOT_CONFIGURED', 'AI_MIGRATION_REQUIRED', 'PERMISSION_DENIED', 'NOT_FOUND', 'VALIDATION_ERROR', 'INPUT_TOO_LARGE',
   'IDEMPOTENCY_CONFLICT', 'ALREADY_CONFIRMED', 'STALE_PROPOSAL', 'STALE_CONTEXT',
   'EXPIRED', 'RECOVERY_EXPIRED', 'RATE_LIMITED', 'BUDGET_EXCEEDED', 'PROVIDER_UNAVAILABLE',
-  'PROVIDER_TIMEOUT', 'AI_REFUSED', 'ALREADY_DISPATCHED', 'INVALID_PROVIDER_RESPONSE', 'CANCELLED'] as const
+  'PROVIDER_TIMEOUT', 'AI_REFUSED', 'ALREADY_DISPATCHED', 'INVALID_PROVIDER_RESPONSE', 'CANCELLED',
+  'VIDEO_DECODER_UNAVAILABLE', 'VIDEO_INVALID', 'VIDEO_TOO_LARGE', 'VIDEO_TOO_LONG',
+  'VIDEO_PROCESSING_TIMEOUT', 'VIDEO_ANALYSIS_FAILED'] as const
 export type AiErrorCode = typeof aiErrorCodes[number]
 
 export class ApiError extends Error {
@@ -113,15 +115,15 @@ function safeFieldErrors(payload: unknown): Record<string, string> {
     name: 'Vui lòng nhập tên hợp lệ (tối đa 255 ký tự).',
     description: 'Vui lòng kiểm tra nội dung mô tả.',
     period: 'Kỳ làm việc phải là ngày đầu tháng và chưa được sử dụng.',
-    source_workspace_id: 'Workspace nguồn không còn hợp lệ. Hãy kiểm tra lại nguồn và quyền hiện tại.',
+    source_workspace_id: 'Không gian làm việc nguồn không còn hợp lệ. Hãy kiểm tra lại nguồn và quyền hiện tại.',
     initial_profile_membership_ids: 'Danh sách thành viên ban đầu không còn hợp lệ. Hãy kiểm tra lại thành viên đang hoạt động.',
     title: 'Vui lòng nhập tiêu đề hợp lệ (tối đa 255 ký tự).',
     deadline: 'Vui lòng nhập thời hạn hợp lệ và kiểm tra múi giờ.',
-    priority: 'Vui lòng chọn mức ưu tiên được hỗ trợ.',
-    raw_video_url: 'Link video gốc phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
-    reference_video_url: 'Link video tham khảo phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
-    template_project_url: 'Link dự án mẫu phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
-    script_url: 'Link kịch bản phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
+    priority: 'Vui lòng chọn độ ưu tiên được hỗ trợ.',
+    raw_video_url: 'Liên kết video gốc phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
+    reference_video_url: 'Liên kết video tham khảo phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
+    template_project_url: 'Liên kết tệp dự án mẫu phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
+    script_url: 'Liên kết kịch bản phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
     estimated_compensation_vnd: 'Tiền công dự kiến phải là số nguyên VNĐ không âm, tối đa 999.999.999.999.999.999.',
     parent_id: 'Quan hệ cha/con phải cùng không gian, không có vòng lặp và tối đa 3 cấp con.',
     target_profile_membership_id: 'Thành viên này chưa đủ điều kiện cho thao tác. Hãy tải lại danh sách và chọn thành viên hợp lệ.',
@@ -188,6 +190,13 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError')
 }
 
+const scopedEntity = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const scopedWorkspace = `/api/v1/profiles/${scopedEntity}/workspaces/${scopedEntity}`
+const aiPostPath = new RegExp(`^${scopedWorkspace}/(?:ai/task-proposals/(?:${scopedEntity}/confirm/)?|tasks/${scopedEntity}/ai/feedback-analysis/|ai/video-analyses/(?:${scopedEntity}/propose/)?)$`, 'i')
+const videoUploadPath = new RegExp(`^${scopedWorkspace}/ai/video-analyses/$`, 'i')
+const scopedKey = new RegExp(`^${scopedEntity}$`, 'i')
+const multipartBody = (body: unknown): body is FormData => typeof FormData !== 'undefined' && body instanceof FormData
+
 export class ApiClient {
   private csrfToken: string | null = null
   private csrfRequest: Promise<string> | null = null
@@ -230,18 +239,20 @@ export class ApiClient {
     const unsafe = method !== 'GET' && method !== 'OPTIONS'
     throwIfAborted(options.signal)
     const headers: Record<string, string> = { Accept: 'application/json' }
+    const multipart = multipartBody(options.body)
+    if (multipart && (method !== 'POST' || !videoUploadPath.test(normalizedPath) || !options.idempotencyKey)) {
+      throw new TypeError('Multipart requests require the scoped video upload contract and an idempotency key.')
+    }
     if (options.idempotencyKey !== undefined) {
-      const entity = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-      const aiPost = new RegExp(`^/api/v1/profiles/${entity}/workspaces/${entity}/(?:ai/task-proposals/(?:${entity}/confirm/)?|tasks/${entity}/ai/feedback-analysis/)$`, 'i')
-      if (method !== 'POST' || !aiPost.test(normalizedPath) ||
-          typeof options.idempotencyKey !== 'string' || !new RegExp(`^${entity}$`, 'i').test(options.idempotencyKey)) {
+      if (method !== 'POST' || !aiPostPath.test(normalizedPath) ||
+          typeof options.idempotencyKey !== 'string' || !scopedKey.test(options.idempotencyKey)) {
         throw new TypeError('Idempotency keys require the scoped AI POST contract and a UUID.')
       }
       headers['Idempotency-Key'] = options.idempotencyKey.toLowerCase()
     }
     if (unsafe) {
       headers['X-CSRFToken'] = await this.initializeCsrf()
-      headers['Content-Type'] = 'application/json'
+      if (!multipart) headers['Content-Type'] = 'application/json'
       throwIfAborted(options.signal)
     }
     try {
@@ -273,7 +284,7 @@ export class ApiClient {
         cache: 'no-store',
         redirect: 'error',
         signal: options.signal,
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        ...(options.body === undefined ? {} : { body: multipartBody(options.body) ? options.body : JSON.stringify(options.body) }),
       })
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error

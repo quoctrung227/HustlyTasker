@@ -86,11 +86,11 @@ async function csrf(page: Page) {
 }
 async function openWorkspace(page: Page, id = workspaceId) {
   await page.goto(`/profiles/${profileId}/workspaces/${id}`)
-  await expect(page.getByRole('heading', { name: 'Thành viên Workspace', level: 2, exact: true })).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Thành viên Workspace', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Thành viên không gian làm việc', level: 2, exact: true })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Thành viên không gian làm việc', exact: true })).toBeVisible()
 }
 function memberRow(page: Page, name = recipientName) {
-  return page.getByRole('list', { name: 'Thành viên Workspace', exact: true }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) })
+  return page.getByRole('list', { name: 'Thành viên không gian làm việc', exact: true }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) })
 }
 async function currentTask(page: Page, id: string): Promise<TaskSnapshot> {
   const response = await page.request.get(`${apiTasks}${id}/`)
@@ -104,15 +104,15 @@ async function refreshSession(page: Page) {
 }
 async function updateRole(page: Page, membershipId: string, role: 'MEMBER' | 'VIEWER') {
   await memberRow(page).getByRole('button', { name: 'Cập nhật quyền', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Cập nhật quyền Workspace', exact: true })
-  await dialog.getByLabel('Vai trò trong Workspace', { exact: true }).selectOption(role)
+  const dialog = page.getByRole('dialog', { name: 'Cập nhật quyền trong không gian làm việc', exact: true })
+  await dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true }).selectOption(role)
   const response = page.waitForResponse((result) => new URL(result.url()).pathname === `${apiMembers}${membershipId}/` && result.request().method() === 'PATCH')
   await dialog.getByRole('button', { name: 'Xác nhận cập nhật quyền', exact: true }).click()
   const updated = await response
   expect(updated.status()).toBe(200)
   expect(updated.request().postDataJSON()).toEqual({ role })
   await expect(dialog).not.toBeVisible()
-  await expect(memberRow(page)).toContainText(role === 'MEMBER' ? 'Editor (MEMBER)' : 'Chỉ xem (VIEWER)')
+  await expect(memberRow(page)).toContainText(role === 'MEMBER' ? 'Thành viên thực hiện' : 'Chỉ xem')
 }
 
 test.describe('Workspace access and members — real isolated Django/PostgreSQL', () => {
@@ -184,10 +184,10 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
 
     await openWorkspace(owner)
     await owner.getByRole('button', { name: 'Thêm thành viên', exact: true }).click()
-    let dialog = owner.getByRole('dialog', { name: 'Thêm thành viên Workspace', exact: true })
+    let dialog = owner.getByRole('dialog', { name: 'Thêm thành viên vào không gian làm việc', exact: true })
     await expect(dialog.getByLabel('Chọn thành viên tổ chức', { exact: true }).getByRole('option', { name: new RegExp(recipientName) })).toHaveCount(1)
     await dialog.getByLabel('Chọn thành viên tổ chức', { exact: true }).selectOption(recipientMembershipId)
-    await dialog.getByLabel('Vai trò trong Workspace', { exact: true }).selectOption('MEMBER')
+    await dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true }).selectOption('MEMBER')
     const granted = owner.waitForResponse((result) => new URL(result.url()).pathname === apiMembers && result.request().method() === 'POST')
     await dialog.getByRole('button', { name: 'Cấp quyền truy cập', exact: true }).click()
     const grant = await granted
@@ -196,7 +196,7 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     expect(Boolean(grant.request().headers()['x-csrftoken'])).toBe(true)
     workspaceMembershipId = (await grant.json() as MemberSnapshot).id
     await expect(dialog).not.toBeVisible()
-    await expect(memberRow(owner)).toContainText('Editor (MEMBER)')
+    await expect(memberRow(owner)).toContainText('Thành viên thực hiện')
 
     const visible = await recipient.request.get(`${apiProfile}workspaces/`)
     expect((await visible.json() as { results: { id: string }[] }).results.map((row) => row.id)).toEqual([workspaceId])
@@ -243,9 +243,9 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     expect(candidates.status()).toBe(200)
     expect((await candidates.json() as { count: number }).count).toBe(0)
     await memberRow(manager).getByRole('button', { name: 'Cập nhật quyền', exact: true }).click()
-    const dialog = manager.getByRole('dialog', { name: 'Cập nhật quyền Workspace', exact: true })
-    expect(await dialog.getByLabel('Vai trò trong Workspace', { exact: true }).getByRole('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))).toEqual(['', 'MEMBER', 'VIEWER'])
-    await dialog.getByLabel('Vai trò trong Workspace', { exact: true }).selectOption('VIEWER')
+    const dialog = manager.getByRole('dialog', { name: 'Cập nhật quyền trong không gian làm việc', exact: true })
+    expect(await dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true }).getByRole('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))).toEqual(['', 'MEMBER', 'VIEWER'])
+    await dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true }).selectOption('VIEWER')
     const changed = manager.waitForResponse((result) => new URL(result.url()).pathname === `${apiMembers}${workspaceMembershipId}/` && result.request().method() === 'PATCH')
     await dialog.getByRole('button', { name: 'Xác nhận cập nhật quyền', exact: true }).click()
     expect((await changed).status()).toBe(200)
@@ -258,7 +258,7 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     await recipient.goto(workspacePage)
     await expect(recipient.getByRole('heading', { name: 'Team Workspace Integration', exact: true })).toBeVisible()
     await expect(recipient.getByRole('button', { name: 'Thêm thành viên', exact: true })).toHaveCount(0)
-    await expect(recipient.getByRole('list', { name: 'Thành viên Workspace', exact: true })).toHaveCount(0)
+    await expect(recipient.getByRole('list', { name: 'Thành viên không gian làm việc', exact: true })).toHaveCount(0)
 
     await updateRole(manager, workspaceMembershipId, 'MEMBER')
     await recipient.goto(`${taskList}/${taskId}`)
@@ -287,7 +287,7 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     await expect(memberRow(manager, 'Quản lý Kiểm thử').getByRole('button', { name: 'Thu hồi quyền', exact: true })).toHaveCount(0)
 
     await memberRow(manager).getByRole('button', { name: 'Thu hồi quyền', exact: true }).click()
-    const dialog = manager.getByRole('dialog', { name: 'Thu hồi quyền Workspace', exact: true })
+    const dialog = manager.getByRole('dialog', { name: 'Thu hồi quyền trong không gian làm việc', exact: true })
     const removed = manager.waitForResponse((result) => new URL(result.url()).pathname === `${apiMembers}${workspaceMembershipId}/` && result.request().method() === 'DELETE')
     await dialog.getByRole('button', { name: 'Xác nhận thu hồi quyền', exact: true }).click()
     expect((await removed).status()).toBe(204)
@@ -319,9 +319,9 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     await owner.emulateMedia({ reducedMotion: 'reduce' })
     await openWorkspace(owner)
     await owner.getByRole('button', { name: 'Thêm thành viên', exact: true }).click()
-    const dialog = owner.getByRole('dialog', { name: 'Thêm thành viên Workspace', exact: true })
+    const dialog = owner.getByRole('dialog', { name: 'Thêm thành viên vào không gian làm việc', exact: true })
     await dialog.getByLabel('Chọn thành viên tổ chức', { exact: true }).selectOption(recipientMembershipId)
-    await dialog.getByLabel('Vai trò trong Workspace', { exact: true }).selectOption('ADMIN')
+    await dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true }).selectOption('ADMIN')
     const original = await dialog.elementHandle()
     if (!original) throw new Error('Expected a mounted Workspace access form.')
     let submitted = 0
@@ -332,14 +332,14 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
       expect((await response).status()).toBe(200)
       expect(await original.evaluate((element) => element.isConnected && element === document.querySelector('dialog[open]'))).toBe(true)
       await expect(dialog.getByLabel('Chọn thành viên tổ chức', { exact: true })).toHaveValue(recipientMembershipId)
-      await expect(dialog.getByLabel('Vai trò trong Workspace', { exact: true })).toHaveValue('ADMIN')
+      await expect(dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true })).toHaveValue('ADMIN')
     }
     for (const size of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }, { width: 812, height: 375 }]) {
       await owner.setViewportSize(size)
       await dialog.getByLabel('Chọn thành viên tổ chức', { exact: true }).focus()
       await expect(dialog.getByLabel('Chọn thành viên tổ chức', { exact: true })).toBeFocused()
       await owner.keyboard.press('Tab')
-      await expect(dialog.getByLabel('Vai trò trong Workspace', { exact: true })).toBeFocused()
+      await expect(dialog.getByLabel('Vai trò trong không gian làm việc', { exact: true })).toBeFocused()
       expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       const result = await new AxeBuilder({ page: owner }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect(result.violations.map((violation) => violation.id)).toEqual([])

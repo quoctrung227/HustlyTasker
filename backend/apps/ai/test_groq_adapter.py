@@ -104,6 +104,7 @@ class GroqChatCompletionsTests(TestCase):
         system, user = wire["messages"]
         self.assertEqual((system["role"], user["role"]), ("system", "user"))
         self.assertNotIn(marker, system["content"])
+        self.assertIn("giả định và cảnh báo bằng tiếng Việt", system["content"])
         self.assertEqual(json.loads(user["content"])["brief"], marker)
 
         self.assertEqual(wire["response_format"]["type"], "json_schema")
@@ -144,13 +145,15 @@ class GroqChatCompletionsTests(TestCase):
         result = self.execute(transport, request)
         self.assertEqual(json.loads(result.raw_json), payload)
         wire = json.loads(transport.calls[0]["body"])
+        self.assertIn("mọi nội dung bằng tiếng Việt", wire["messages"][0]["content"])
+        self.assertIn("Không dịch trích dẫn", wire["messages"][0]["content"])
         schema = wire["response_format"]["json_schema"]["schema"]
         issue = schema["properties"]["issues"]["items"]
         self.assertIs(issue["additionalProperties"], False)
         self.assertEqual(issue["properties"]["source_refs"]["items"]["enum"], ["S1"])
         user = json.loads(wire["messages"][1]["content"])
         self.assertEqual(user["sources"], [{"ref": "S1", "text": "At 12 seconds, subtitles appear late."}])
-        payload["issues"][0]["evidence"][0]["quote"] = "not in the source"
+        payload["issues"][0]["evidence"][0]["quote"] = "phụ đề xuất hiện muộn"
         with self.assertRaises(ReportedProviderError) as caught:
             self.execute(MemoryTransport(_response(_envelope(payload))), request)
         self.assertEqual(caught.exception.code, ErrorCode.INVALID_PROVIDER_RESPONSE)
@@ -175,8 +178,9 @@ class GroqChatCompletionsTests(TestCase):
             with self.subTest(options=options), self.assertRaises(AIError):
                 GroqConfig(**options)
         transport = MemoryTransport()
-        with self.assertRaises(AIError):
+        with self.assertRaises(AIError) as caught:
             self.execute(transport, max_input_tokens=1024)
+        self.assertEqual(caught.exception.code, ErrorCode.INPUT_TOO_LARGE)
         request = replace(live_request(brief="Synthetic brief"), schema={"unsafe_pattern": ".*"})
         with self.assertRaises(AIError):
             self.execute(transport, request)

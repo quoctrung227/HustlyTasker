@@ -31,8 +31,8 @@ from .validation import parse_task_plan, validate_generator_input
 
 
 _SCENARIOS = {
-    "subtitle-check-v1": (FixtureScenario.VALID, "Ví dụ synthetic kiểm tra phụ đề."),
-    "task-tree-v1": (FixtureScenario.TASK_TREE, "Ví dụ synthetic Task và Subtask."),
+    "subtitle-check-v1": (FixtureScenario.VALID, "Ví dụ mô phỏng kiểm tra phụ đề."),
+    "task-tree-v1": (FixtureScenario.TASK_TREE, "Ví dụ mô phỏng công việc chính và công việc con."),
 }
 _HMAC_PURPOSE = "hustlytasker.ai.fixture-request.v1"
 _LIMITS = ValidationLimits()
@@ -59,7 +59,7 @@ def fixture_metadata():
         enabled = False
     labels = {
         "subtitle-check-v1": "Kiểm tra phụ đề — mẫu giả lập",
-        "task-tree-v1": "Task và Subtask — mẫu giả lập",
+        "task-tree-v1": "Công việc chính và công việc con — mẫu giả lập",
     }
     return {
         "contract_version": "ai.v1", "enabled": enabled,

@@ -129,7 +129,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
       const url = new URL(response.url())
       return url.pathname === analyticsBase && url.searchParams.get('workspace_id') === workspaceId
     })
-    await manager.getByRole('combobox', { name: 'Chọn Workspace', exact: true }).selectOption(workspaceId)
+    await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(workspaceId)
     const result = await changed
     expect(result.status()).toBe(200)
     const data = await result.json() as Summary
@@ -149,7 +149,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     await expect(manager.getByRole('region', { name: 'Sáu chỉ số công việc' }).locator('.analytics-kpi')).toHaveCount(6)
     await expect(manager.getByText(formattedBigTotal, { exact: true })).toBeVisible()
     await expect(manager.getByRole('region', { name: 'Tài chính công việc' }).getByText('700.000 ₫', { exact: true })).toBeVisible()
-    await expect(manager.getByText(/1 lượt nghiệm thu cũ chưa có snapshot/)).toBeVisible()
+    await expect(manager.getByText(/1 lượt nghiệm thu cũ chưa xác định được thù lao lịch sử/)).toBeVisible()
     await expect(employeeRow(manager, editorAName).getByRole('cell').nth(0)).toHaveText('2')
     await expect(employeeRow(manager, editorBName).getByRole('cell').nth(0)).toHaveText('0')
     await manager.getByRole('combobox', { name: 'Sắp xếp nhân viên', exact: true }).selectOption('-approved_value')
@@ -173,7 +173,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
       const legend = manager.getByRole('list', { name: 'Số lượng và tỷ lệ từng trạng thái' }).getByRole('button').first()
       await legend.focus(); await manager.keyboard.press('Enter'); await visibleFocus(legend)
       await expect(legend).toHaveAttribute('aria-pressed', 'true')
-      const month = manager.getByRole('region', { name: 'Số Task nghiệm thu từng tháng' }).getByRole('button').first()
+      const month = manager.getByRole('region', { name: 'Số công việc nghiệm thu từng tháng' }).getByRole('button').first()
       await month.focus(); await manager.keyboard.press('Enter'); await visibleFocus(month)
       await expect(month).toHaveAttribute('aria-pressed', 'true')
       await assertAxe(manager)
@@ -209,7 +209,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     await dialog.getByLabel('Thành viên', { exact: true }).selectOption(editorBId)
     await dialog.getByLabel('Lý do chuyển giao', { exact: false }).fill('Bàn giao do lịch làm việc thay đổi; dữ liệu kiểm thử cô lập.')
     await dialog.getByRole('button', { name: 'Kiểm tra thay đổi', exact: true }).click()
-    await expect(dialog.getByText(`Chuyển Task từ ${editorAName} sang ${targetLabel}?`, { exact: false })).toBeVisible()
+    await expect(dialog.getByText(`Chuyển công việc từ ${editorAName} sang ${targetLabel}?`, { exact: false })).toBeVisible()
     const transferred = manager.waitForResponse((response) => new URL(response.url()).pathname === `${apiBase}${transferId}/assign/` && response.request().method() === 'POST')
     await dialog.getByRole('button', { name: 'Xác nhận chuyển giao', exact: true }).click()
     const transferResponse = await transferred
@@ -229,7 +229,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     // Keep the React/query-cache session alive while navigating back to the
     // dashboard after the mutation; no document reload substitutes for this.
     await manager.getByRole('navigation', { name: 'Điều hướng chính', exact: true }).getByRole('link', { name: 'Thống kê', exact: true }).click()
-    await manager.getByRole('combobox', { name: 'Chọn Workspace', exact: true }).selectOption(workspaceId)
+    await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(workspaceId)
     await expect(employeeRow(manager, editorAName).getByRole('cell').nth(0)).toHaveText('1')
     await expect(employeeRow(manager, editorBName).getByRole('cell').nth(0)).toHaveText('1')
     await manager.getByRole('button', { name: `Xem chi tiết ${editorBName}`, exact: true }).click()
@@ -241,7 +241,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     await dialog.getByRole('radio', { name: 'Gỡ phân công', exact: true }).check()
     await dialog.getByLabel('Lý do gỡ phân công', { exact: false }).fill('Tạm thời chờ phân công lại.')
     await dialog.getByRole('button', { name: 'Kiểm tra thay đổi', exact: true }).click()
-    await expect(dialog.getByText(`Gỡ ${editorBName} khỏi Task này?`, { exact: false })).toBeVisible()
+    await expect(dialog.getByText(`Gỡ ${editorBName} khỏi công việc này?`, { exact: false })).toBeVisible()
     const removed = manager.waitForResponse((response) => new URL(response.url()).pathname === `${apiBase}${transferId}/unassign/` && response.request().method() === 'POST')
     await dialog.getByRole('button', { name: 'Xác nhận gỡ phân công', exact: true }).click()
     expect((await removed).status()).toBe(200)
@@ -294,8 +294,8 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
       expect(rows.some((row) => row.event_type === 'TASK_ASSIGNED')).toBe(true)
       expect(rows.some((row) => row.event_type === 'TASK_UNASSIGNED')).toBe(true)
       await page.goto('/notifications')
-      await expect(page.getByRole('article', { name: 'Task assignment removed', exact: true })).toBeVisible()
-      await expect(page.getByRole('article', { name: 'Task assignment removed', exact: true }).getByRole('link', { name: 'Mở công việc', exact: true })).toHaveAttribute('href', `${taskBase}${transferId}`)
+      await expect(page.getByRole('article', { name: 'Đã gỡ phân công', exact: true })).toBeVisible()
+      await expect(page.getByRole('article', { name: 'Đã gỡ phân công', exact: true }).getByRole('link', { name: 'Mở công việc', exact: true })).toHaveAttribute('href', `${taskBase}${transferId}`)
     }
     const personal = await summary(editorB)
     expect(personal.finance?.approved_total_vnd).toBe('700000')
@@ -333,15 +333,15 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
       const url = new URL(response.url())
       return url.pathname === analyticsBase && url.searchParams.get('workspace_id') === siblingId
     })
-    await manager.getByRole('combobox', { name: 'Chọn Workspace', exact: true }).selectOption(siblingId)
+    await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(siblingId)
     const siblingData = await (await sibling).json() as Summary
     expect(siblingData.scope.mode).toBe('self'); expect(siblingData.kpis.total_tasks).toBe(0)
     await expect(manager.getByRole('status').filter({ hasText: 'Thống kê của tôi' })).toBeVisible()
-    await manager.getByRole('combobox', { name: 'Chọn Workspace', exact: true }).selectOption(workspaceId)
+    await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(workspaceId)
     await expect(manager.getByRole('region', { name: 'Tài chính công việc' })).toBeVisible()
     await manager.getByRole('combobox', { name: 'Chọn thời gian', exact: true }).selectOption('range')
-    await manager.getByLabel('Từ ngày', { exact: true }).fill('2027-12-31')
-    await manager.getByLabel('Đến ngày', { exact: true }).fill('2027-01-01')
+    await manager.getByLabel('Từ ngày', { exact: true }).fill('31/12/2027')
+    await manager.getByLabel('Đến ngày', { exact: true }).fill('01/01/2027')
     let invalidRequests = 0
     const watch = (request: { url: () => string }) => { if (new URL(request.url()).pathname === analyticsBase) invalidRequests++ }
     manager.on('request', watch)
@@ -349,8 +349,8 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     await expect(manager.getByRole('alert').filter({ hasText: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc hợp lệ.' })).toBeVisible()
     expect(invalidRequests).toBe(0); manager.off('request', watch)
     const futureYear = Number((await summary(manager)).scope.from.slice(0, 4)) + 2
-    await manager.getByLabel('Từ ngày', { exact: true }).fill(`${futureYear}-01-01`)
-    await manager.getByLabel('Đến ngày', { exact: true }).fill(`${futureYear}-01-31`)
+    await manager.getByLabel('Từ ngày', { exact: true }).fill(`01/01/${futureYear}`)
+    await manager.getByLabel('Đến ngày', { exact: true }).fill(`31/01/${futureYear}`)
     const empty = manager.waitForResponse((response) => {
       const url = new URL(response.url())
       return url.pathname === analyticsBase && url.searchParams.get('from') === `${futureYear}-01-01`
@@ -360,7 +360,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     expect(emptyData.kpis.total_tasks).toBe(0)
     expect(emptyData.finance?.estimated_total_vnd).toBeNull()
     expect(emptyData.finance?.approved_total_vnd).toBeNull()
-    await expect(manager.getByText('Chưa có Task tạo trong khoảng thời gian này.', { exact: true })).toBeVisible()
+    await expect(manager.getByText('Chưa có công việc tạo trong khoảng thời gian này.', { exact: true })).toBeVisible()
     await assertNoOverflow(manager); await assertAxe(manager)
   })
 })

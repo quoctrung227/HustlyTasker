@@ -221,10 +221,10 @@ describe('Finished-product submission URL validation', () => {
     const prefix = 'https://example.test/'
     const maximum = prefix + 'a'.repeat(500 - prefix.length)
     expect(deliverableSubmissionError(maximum)).toBeNull()
-    expect(deliverableSubmissionError(`${maximum}a`)).toBe('Link sản phẩm tối đa 500 ký tự.')
+    expect(deliverableSubmissionError(`${maximum}a`)).toBe('Liên kết sản phẩm bàn giao tối đa 500 ký tự.')
     const unicode = prefix + '🎬'.repeat(500 - prefix.length)
     expect(deliverableSubmissionError(unicode)).toBeNull()
-    expect(deliverableSubmissionError(`${unicode}a`)).toBe('Link sản phẩm tối đa 500 ký tự.')
+    expect(deliverableSubmissionError(`${unicode}a`)).toBe('Liên kết sản phẩm bàn giao tối đa 500 ký tự.')
   })
 })
 

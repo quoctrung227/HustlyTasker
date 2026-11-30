@@ -143,6 +143,8 @@ class LiveFeedbackApiTests(APITestCase):
         self.assertTrue(sent["text"]["format"]["strict"])
         trusted, supplied = sent["input"]
         self.assertNotIn(injection, trusted["content"][0]["text"])
+        self.assertIn("mọi nội dung bằng tiếng Việt", trusted["content"][0]["text"])
+        self.assertIn("Không dịch trích dẫn", trusted["content"][0]["text"])
         self.assertEqual(supplied["role"], "user")
         self.assertEqual(json.loads(supplied["content"][0]["text"])["focus"], injection)
         for secret in (*PRIVATE_VALUES, str(self.owner.pk), str(self.task.pk), str(self.profile.pk), self.review.deliverable.file_url):

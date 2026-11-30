@@ -102,13 +102,13 @@ function InviteForm({ profileId, currentUserId, roles, onChanged, onDenied, onNo
 
   const relationLabels = { AVAILABLE: 'Có thể mời', ACTIVE_MEMBER: 'Đã là thành viên', PENDING_INVITATION: 'Đã có lời mời đang chờ', UNAVAILABLE: 'Không thể mời tài khoản này' }
   return <form className="work-form" aria-label="Mời thành viên" noValidate onSubmit={(event) => void submit(event)} aria-busy={pending || undefined}>
-    <p>Chọn tài khoản đã đăng ký. Người nhận phản hồi trên Web, không nhập mã mời. Quyền Workspace tháng hiện tại chỉ được cấp sau khi chấp nhận theo chính sách của tổ chức.</p>
+    <p>Chọn tài khoản đã đăng ký. Người nhận phản hồi trên website, không nhập mã mời. Quyền trong không gian làm việc của tháng hiện tại chỉ được cấp sau khi chấp nhận theo chính sách của tổ chức.</p>
     {failure && <div ref={summary} className="form-summary" tabIndex={-1}><Alert kind="error" title="Chưa thể hoàn tất lời mời"><p>{failure.message}</p>
       {Object.keys(failure.fields).length > 0 && <ul>{Object.entries(failure.fields).map(([name, message]) => <li key={name}><a href={`#${ids[name as keyof typeof ids]}`} onClick={(event) => {
         event.preventDefault(); document.getElementById(ids[name as keyof typeof ids])?.focus()
       }}>{message}</a></li>)}</ul>}
     </Alert></div>}
-    <FormField id={`${id}-search`} label="Tìm tài khoản" hint="Tìm theo tên hoặc username được phép. Danh sách được tìm kiếm trên máy chủ, 20 tài khoản mỗi trang.">
+    <FormField id={`${id}-search`} label="Tìm tài khoản" hint="Tìm theo tên hiển thị hoặc tên đăng nhập. Kết quả hiển thị 20 tài khoản mỗi trang.">
       <Input type="search" autoComplete="off" maxLength={100} disabled={pending} value={draft} onChange={(event) => setDraft(event.target.value)} />
     </FormField>
     <fieldset className="invitation-candidates" id={ids.recipient_user_id} tabIndex={-1} disabled={pending} aria-describedby={failure?.fields.recipient_user_id ? `${id}-recipient-error` : undefined}>
@@ -120,7 +120,7 @@ function InviteForm({ profileId, currentUserId, roles, onChanged, onDenied, onNo
           <label className="invitation-candidate"><input type="radio" name={`${id}-account`} checked={selected?.id === candidate.id} disabled={!candidate.can_invite || !candidates.data.capabilities.can_invite} onChange={() => { setSelected(candidate); setFailure(null) }} />
             <span className="invitation-candidate__text"><strong>{candidate.display_label}</strong>{(candidate.username || candidate.masked_email) && <span>{candidate.username || candidate.masked_email}</span>}<span className="field__hint">{relationLabels[candidate.relation]}</span></span>
           </label>
-        </li>)}</ul> : <p>Không có tài khoản phù hợp. Thử tên hoặc username khác.</p>}
+        </li>)}</ul> : <p>Không có tài khoản phù hợp. Thử tên hiển thị hoặc tên đăng nhập khác.</p>}
         <Pagination page={candidatePage} count={candidates.data.count} onPageChange={setCandidatePage} disabled={pending} label="Phân trang tài khoản" />
       </>}
       {failure?.fields.recipient_user_id && <p className="field__error" id={`${id}-recipient-error`}>{failure.fields.recipient_user_id}</p>}
@@ -242,14 +242,14 @@ function ScopedOrganizationMembers({ profileId, currentUserId }: { profileId: st
   }
   const retry = () => { setBlocked(null); void profile.refetch(); void members.refetch() }
   const header = <PageHeader title="Thành viên tổ chức" eyebrow={profile.isSuccess ? profile.data.name : 'TỔ CHỨC'} description="Thông tin thành viên trong phạm vi truy cập hiện tại của bạn." back={{ to: `/profiles/${profileId}`, label: 'Thông tin tổ chức' }} />
-  if (scopeError) return <>{header}<ErrorState error={scopeError} onRetry={retry} /><p className="read-note">Chỉ Chủ sở hữu hoặc Quản trị viên tổ chức được xem danh sách này. Quyền trong Workspace không tự cấp quyền quản trị tổ chức.</p></>
+  if (scopeError) return <>{header}<ErrorState error={scopeError} onRetry={retry} /><p className="read-note">Chỉ Chủ sở hữu hoặc Quản trị viên tổ chức được xem danh sách này. Quyền trong không gian làm việc không tự cấp quyền quản trị tổ chức.</p></>
   if (!profile.isSuccess || !members.isSuccess) return <>{header}<PageSkeleton label="Đang tải thành viên tổ chức…" /></>
   const capabilities = members.data.capabilities
   const mutation = { profileId, currentUserId, onChanged: changed, onDenied: deny, onNotice: (message: string, kind: 'success' | 'error' = 'success') => setNotice(message ? { message, kind } : null) }
   return <>
     <PageHeader title="Thành viên tổ chức" eyebrow={profile.data.name} description="Mời đúng người, cấp đúng phạm vi truy cập." back={{ to: `/profiles/${profileId}`, label: 'Thông tin tổ chức' }}
       action={<InviteCreate {...mutation} capabilities={capabilities} />} />
-    <Alert>Thành viên tổ chức và quyền Workspace được quản lý độc lập. Người nhận chỉ tham gia sau khi chấp nhận lời mời hợp lệ.</Alert>
+    <Alert>Thành viên tổ chức và quyền trong không gian làm việc được quản lý độc lập. Người nhận chỉ tham gia sau khi chấp nhận lời mời hợp lệ.</Alert>
     {profile.data.status === 'ARCHIVED' && <Alert>Tổ chức đã lưu trữ. Danh sách chỉ đọc; không thể tạo, gửi lại hoặc hủy lời mời.</Alert>}
     {notice && <Alert kind={notice.kind}>{notice.message}</Alert>}
     <section className="section-block" aria-labelledby="organization-members-heading"><div className="section-heading"><div><p className="eyebrow">NHỮNG NGƯỜI TRONG TỔ CHỨC</p><h2 id="organization-members-heading">Thành viên</h2></div><span className="subtle-label">{members.data.count} thành viên</span></div>

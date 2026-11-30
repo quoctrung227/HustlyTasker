@@ -2,6 +2,21 @@
 
 # HustlyTasker Database Design
 
+## Video analysis schema addition — `ai.0005_video_analysis`
+
+The migration was applied on development on 2026-11-28 after an isolated
+restore rehearsal. History went from 47 to 48 and the plan is empty.
+Development catalog matches rehearsal. The new table is empty and all prior
+rows were preserved. `AiDispatch` accepts the new `video_analysis` feature
+only for the Groq/Qwen vision origin with no proposal FK. The migration adds
+`AiVideoAnalysis`, with protected actor/Profile/Workspace FKs, a scoped
+unique request key, upload digest, lifecycle, expiry, an index on expiry for
+rows with a result, and a guarded one-to-one existing proposal link. The TTL
+scrub clears structured result JSON and records `scrubbed_at` after expiry.
+The row, idempotency receipt and governance rows remain. No video or frame
+bytes enter the database. Migration carries no data backfill. Reverse after
+successful video writes needs its own retention and recovery review.
+
 ## HT-AI-MVP Groq governance — development rollout complete
 
 `ai.0004_groq_governance` depends on `ai.0003_proposal_rejection`. It was

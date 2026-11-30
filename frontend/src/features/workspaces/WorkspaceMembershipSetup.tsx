@@ -5,8 +5,8 @@ import { tenantApi } from '../../services/api/queries'
 import type { Page, Workspace } from '../../services/api/types'
 import { workspaceInheritanceApi } from '../../services/api/workspace-inheritance'
 import type { WorkspaceInheritancePreview, WorkspaceMembershipInput } from '../../services/api/workspace-inheritance'
+import { workspaceRoleLabels } from './workspace-role-labels'
 
-const roleLabels = { ADMIN: 'Quản lý (ADMIN)', MEMBER: 'Editor (MEMBER)', VIEWER: 'Chỉ xem (VIEWER)' }
 type Load<T> = { loading: boolean; data?: T; error?: unknown; attempt?: number }
 
 /** Local, abortable previews never outlive the current User/Profile form. */
@@ -59,36 +59,36 @@ export function WorkspaceMembershipSetup({ profileId, pending, onChange, onReady
   const retry = () => setReload((value) => value + 1)
 
   return <fieldset className="workspace-member-fields" disabled={pending}>
-    <legend>Thành viên Workspace</legend>
-    <p className="field__hint">Kế thừa chỉ sao chép thành viên còn hợp lệ và vai trò hiện tại. Không sao chép Task, phân công, Review hoặc Comment. Quyền quản trị kế thừa của Chủ sở hữu/Quản trị viên tổ chức được giữ nguyên.</p>
-    <div className="field"><label className="field__label" htmlFor={id}>Workspace nguồn</label>
+    <legend>Thành viên không gian làm việc</legend>
+    <p className="field__hint">Kế thừa chỉ sao chép thành viên còn hợp lệ và vai trò hiện tại. Không sao chép công việc, phân công, đánh giá hoặc bình luận. Quyền quản trị kế thừa của Chủ sở hữu/Quản trị viên tổ chức được giữ nguyên.</p>
+    <div className="field"><label className="field__label" htmlFor={id}>Không gian làm việc nguồn</label>
       <select id={id} className="input" value={sourceId} disabled={pending || sources.loading} onChange={(event) => changeSource(event.target.value)} aria-describedby={`${id}-hint`}>
-        <option value="">Thiết lập thủ công / Workspace đầu tiên</option>
+        <option value="">Thiết lập thủ công hoặc tạo không gian làm việc đầu tiên</option>
         {sourceId && !listedSource && <option value={sourceId}>{selectedSource ? `${selectedSource.name} · ${periodLabel(selectedSource.period)}` : 'Nguồn đã chọn'}</option>}
         {sources.data?.results.map((source) => <option value={source.id} key={source.id}>{source.name} · {periodLabel(source.period)}{source.status === 'ARCHIVED' ? ' · Đã lưu trữ' : ''}</option>)}
       </select>
-      <p id={`${id}-hint`} className="field__hint">Chọn nguồn rõ ràng trong cùng tổ chức. Không tự lấy Workspace mới tạo gần nhất làm tháng trước. Nguồn đã lưu trữ có thể được đọc làm bản chụp quyền.</p>
+      <p id={`${id}-hint`} className="field__hint">Chọn một không gian làm việc trong cùng tổ chức. Bạn có thể dùng không gian đã lưu trữ để sao chép quyền.</p>
     </div>
-    {sources.loading && <p role="status">Đang tải Workspace nguồn…</p>}
+    {sources.loading && <p role="status">Đang tải không gian làm việc nguồn…</p>}
     {sources.error !== undefined && <ErrorState error={sources.error} onRetry={retry} />}
-    {sources.data && <Pagination label="Phân trang Workspace nguồn" count={sources.data.count} page={sourcePage} disabled={pending || sources.loading} onPageChange={setSourcePage} />}
+    {sources.data && <Pagination label="Phân trang không gian làm việc nguồn" count={sources.data.count} page={sourcePage} disabled={pending || sources.loading} onPageChange={setSourcePage} />}
     {preview.loading && <p role="status">Đang kiểm tra thành viên…</p>}
     {preview.error !== undefined && <ErrorState error={preview.error} onRetry={retry} />}
     {data?.mode === 'inheritance' && <>
       <p role="status"><strong>{data.count}</strong> thành viên sẽ được kế thừa từ <strong>{data.source_workspace?.name}</strong>.</p>
-      <ul className="member-list" aria-label="Thành viên sẽ được kế thừa">{data.results.map((member) => <li key={member.profile_membership_id}><span>{member.display_name}</span><span>{roleLabels[member.role]}</span></li>)}</ul>
+      <ul className="member-list" aria-label="Thành viên sẽ được kế thừa">{data.results.map((member) => <li key={member.profile_membership_id}><span>{member.display_name}</span><span>{workspaceRoleLabels[member.role]}</span></li>)}</ul>
       {data.excluded_count > 0 && <p className="read-note">{data.excluded_count} phân quyền nguồn không được sao chép vì đã thu hồi, không còn đủ điều kiện hoặc đã có quyền quản trị kế thừa. Không hiển thị thông tin của người không còn quyền.</p>}
-      <Alert>Vai trò là bản chụp tại thời điểm tạo. Backend kiểm tra lại trước khi lưu; thay đổi nguồn về sau không tự thay đổi Workspace mới.</Alert>
+      <Alert>Vai trò là bản chụp tại thời điểm tạo. Hệ thống kiểm tra lại trước khi lưu. Thay đổi nguồn về sau không ảnh hưởng tới không gian làm việc mới.</Alert>
     </>}
     {data?.mode === 'initial' && <>
-      <p>Đây là Workspace đầu tiên. Chọn và xác nhận thành viên tổ chức đang hoạt động để cấp vai trò Editor (MEMBER). Không tự cấp ADMIN.</p>
+      <p>Đây là không gian làm việc đầu tiên. Chọn và xác nhận thành viên tổ chức đang hoạt động để cấp vai trò Thành viên thực hiện.</p>
       <p role="status">{selected.length} thành viên đã chọn / {data.count} thành viên được đề xuất.</p>
-      <ul className="member-list" aria-label="Thành viên Workspace đầu tiên">{data.results.map((member) => <li key={member.profile_membership_id}><label className="checkbox-label"><input type="checkbox" checked={selected.includes(member.profile_membership_id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, member.profile_membership_id] : current.filter((value) => value !== member.profile_membership_id))} />{member.display_name} · Editor (MEMBER)</label></li>)}</ul>
+      <ul className="member-list" aria-label="Thành viên không gian làm việc đầu tiên">{data.results.map((member) => <li key={member.profile_membership_id}><label className="checkbox-label"><input type="checkbox" checked={selected.includes(member.profile_membership_id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, member.profile_membership_id] : current.filter((value) => value !== member.profile_membership_id))} />{member.display_name} · {workspaceRoleLabels.MEMBER}</label></li>)}</ul>
       {data.count === 0 && <p className="read-note">Chưa có thành viên cần phân quyền trực tiếp. Chủ sở hữu/Quản trị viên vẫn có quyền quản trị kế thừa.</p>}
       {selected.length > 0 && <Button variant="secondary" onClick={() => setSelected([])}>Bỏ chọn thành viên</Button>}
     </>}
     {data?.mode === 'manual' && <p className="read-note">Không kế thừa thành viên. Sau khi tạo, dùng mục Thành viên / Quyền truy cập để cấp quyền có chủ đích.</p>}
     {data && <Pagination label="Phân trang thành viên kế thừa" count={data.count} page={previewPage} disabled={pending || preview.loading} onPageChange={setPreviewPage} />}
-    <p className="field__hint">Danh sách được kiểm tra lại khi tạo; bản xem trước không tự cấp quyền hoặc thay đổi Workspace nguồn.</p>
+    <p className="field__hint">Danh sách được kiểm tra lại khi tạo; bản xem trước không tự cấp quyền hoặc thay đổi không gian làm việc nguồn.</p>
   </fieldset>
 }

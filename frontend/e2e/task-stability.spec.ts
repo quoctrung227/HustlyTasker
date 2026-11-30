@@ -58,7 +58,7 @@ async function openDraft(page: Page) {
   await expect(dialog).toBeVisible()
   await dialog.getByLabel('Tên công việc', { exact: true }).fill(draft.title)
   await dialog.getByLabel('Mô tả', { exact: true }).fill(draft.description)
-  await dialog.getByLabel('Mức ưu tiên', { exact: true }).selectOption(draft.priority)
+  await dialog.getByLabel('Độ ưu tiên', { exact: true }).selectOption(draft.priority)
   await fillTaskDeadline(dialog, draft.deadline)
   return dialog
 }
@@ -68,7 +68,7 @@ async function expectDraft(page: Page, original: ElementHandle<HTMLElement | SVG
   expect(await original.evaluate((element) => element.isConnected && element === document.querySelector('dialog[open]'))).toBe(true)
   await expect(dialogFor(page).getByLabel('Tên công việc', { exact: true })).toHaveValue(draft.title)
   await expect(dialogFor(page).getByLabel('Mô tả', { exact: true })).toHaveValue(draft.description)
-  await expect(dialogFor(page).getByLabel('Mức ưu tiên', { exact: true })).toHaveValue(draft.priority)
+  await expect(dialogFor(page).getByLabel('Độ ưu tiên', { exact: true })).toHaveValue(draft.priority)
   await expectTaskDeadline(dialogFor(page), draft.deadline)
 }
 async function observeDocument(page: Page) {
@@ -121,7 +121,7 @@ test.describe('Task draft stability — real isolated Django/PostgreSQL', () => 
       await route.fulfill({ response: actual })
     })
     try {
-      await page.getByLabel('Mức ưu tiên', { exact: true }).selectOption('HIGH')
+      await page.getByLabel('Độ ưu tiên', { exact: true }).selectOption('HIGH')
       await page.getByRole('button', { name: 'Áp dụng bộ lọc', exact: true }).click()
       expect(await listReady.promise).toBe(200)
       await openDraft(page)

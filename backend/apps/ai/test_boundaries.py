@@ -337,7 +337,7 @@ class FixtureApplicationBoundaryTests(SimpleTestCase):
         self.assertFalse(first.persisted)
         self.assertEqual(first.fixture_version, "fixture.v1")
         self.assertEqual(first.usage, UsageMetadata(0, 0, Decimal("0"), "fixture_zero"))
-        self.assertTrue(any("fixture" in warning.lower() for warning in first.payload.warnings))
+        self.assertTrue(any("mô phỏng" in warning.lower() for warning in first.payload.warnings))
 
     def test_unexpected_port_error_does_not_expose_confidential_text(self):
         access = RecordingTestAccess()

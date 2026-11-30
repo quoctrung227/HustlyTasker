@@ -5,6 +5,7 @@
 .analytics-workspace-filter { min-width: 0; }
 .analytics-time-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .analytics-time-filter .field { flex: 1 1 140px; min-width: 0; }
+.analytics-date-range { display: grid; flex-basis: 100%; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; }
 .analytics-time-filter > .field__hint, .analytics-time-filter > .alert { flex-basis: 100%; }
 .analytics-scope-note { padding: 0 4px; display: grid; gap: 6px; color: var(--color-muted); font-size: 13px; }
 .analytics-scope-note strong { color: var(--color-text); }

@@ -32,7 +32,7 @@ async function openSubmit(props = context()) {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Nộp sản phẩm' }))
   const dialog = screen.getByRole('dialog', { name: 'Nộp sản phẩm' })
-  return { ...view, props, user, dialog, input: within(dialog).getByLabelText('Link sản phẩm hoàn thành') }
+  return { ...view, props, user, dialog, input: within(dialog).getByLabelText('Liên kết sản phẩm bàn giao') }
 }
 
 describe('Submit Deliverable controls', () => {

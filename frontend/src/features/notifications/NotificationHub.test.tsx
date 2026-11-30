@@ -54,9 +54,10 @@ describe('Personal notification UI', () => {
     expect(accept).not.toHaveBeenCalled()
     expect(decline).not.toHaveBeenCalled()
   })
-  it('renders real metadata and a validated internal route, ignoring server target_url', async () => {
+  it('renders Vietnamese event copy and a validated internal route, ignoring server prose and target_url', async () => {
     setup()
-    expect(await screen.findByRole('article', { name: item.title })).toHaveTextContent(item.message)
+    expect(await screen.findByRole('article', { name: 'Có bình luận mới' })).toHaveTextContent('Có bình luận mới trong một công việc bạn tham gia.')
+    expect(screen.queryByText(item.message)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mở công việc' })).toHaveAttribute('href', notificationTaskPath(item))
     expect(notificationApi.markRead).not.toHaveBeenCalled()
   })
@@ -153,12 +154,12 @@ describe('Personal notification UI', () => {
   it('separates User cache and ignores a late response from the previous account', async () => {
     let resolve!: (value: ReturnType<typeof page>) => void
     vi.mocked(notificationApi.feed).mockReturnValueOnce(new Promise((done) => { resolve = done }))
-      .mockResolvedValue(page([{ ...item, message: 'Nội dung User B' }]))
+      .mockResolvedValue(page([{ ...item, event_type: 'TASK_ASSIGNED' }]))
     const { rerenderFeed } = setup()
     await waitFor(() => expect(notificationApi.feed).toHaveBeenCalledTimes(1))
     rerenderFeed(<NotificationFeed userId="user-b" />)
-    expect(await screen.findByText('Nội dung User B')).toBeVisible()
-    await act(async () => { resolve(page([{ ...item, message: 'Nội dung User A' }])) })
-    expect(screen.queryByText('Nội dung User A')).not.toBeInTheDocument()
+    expect(await screen.findByRole('article', { name: 'Bạn được giao công việc' })).toBeVisible()
+    await act(async () => { resolve(page([item])) })
+    expect(screen.queryByRole('article', { name: 'Có bình luận mới' })).not.toBeInTheDocument()
   })
 })

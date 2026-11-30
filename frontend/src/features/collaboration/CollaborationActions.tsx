@@ -8,7 +8,7 @@ import type { Deliverable } from '../../services/api/collaboration'
 type Action = 'submit' | 'approve' | 'changes'
 type Context = { profileId: string; workspaceId: string; taskId: string; active: boolean; onSaved: (value: Deliverable, action: Action) => void; onFailure: (error: unknown) => void }
 const titles: Record<Action, string> = { submit: 'Nộp sản phẩm', approve: 'Phê duyệt sản phẩm', changes: 'Yêu cầu chỉnh sửa' }
-const labels: Record<Action, string> = { submit: 'Link sản phẩm hoàn thành', approve: 'Nhận xét', changes: 'Nội dung cần chỉnh sửa' }
+const labels: Record<Action, string> = { submit: 'Liên kết sản phẩm bàn giao', approve: 'Nhận xét', changes: 'Nội dung cần chỉnh sửa' }
 const buttons: Record<Action, string> = { submit: 'Nộp sản phẩm', approve: 'Xác nhận phê duyệt', changes: 'Gửi yêu cầu chỉnh sửa' }
 
 function ActionForm({ action, allowed, onSubmit, onSaved, onFailure, onClose, onPending }: {

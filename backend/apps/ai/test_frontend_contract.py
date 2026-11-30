@@ -95,7 +95,7 @@ class FixtureFrontendContractTests(APITestCase):
         self.assertEqual(response.data["mode"], "fixture_demo")
         self.assertFalse(response.data["generated_by_ai"])
         self.assertEqual(len(response.data["payload"]["tasks"]), 2)
-        self.assertIn("không có model AI xử lý brief", response.data["payload"]["warnings"][0])
+        self.assertIn("AI không xử lý mô tả đã nhập.", response.data["payload"]["warnings"][0])
         for value in (response.data, list(AiProposal.objects.values()),
                       list(AiOperation.objects.values()), list(AuditLog.objects.values())):
             self.assertNotIn(brief, json.dumps(value, default=str, ensure_ascii=False))
@@ -204,7 +204,7 @@ class FixtureFrontendContractTests(APITestCase):
         self.assertEqual({item["id"] for item in ai["scenarios"]}, {"subtitle-check-v1", "task-tree-v1"})
         for scenario in ai["scenarios"]:
             self.assertEqual(set(scenario), {"id", "label", "brief"})
-            self.assertTrue(scenario["brief"].startswith("Ví dụ synthetic"))
+            self.assertTrue(scenario["brief"].startswith("Ví dụ mô phỏng"))
         self.assertEqual(counts, (AiProposal.objects.count(), AiOperation.objects.count(), Task.objects.count(), AuditLog.objects.count()))
 
     def test_options_does_not_consume_or_reset_generation_throttles(self):

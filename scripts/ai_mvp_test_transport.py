@@ -1,10 +1,19 @@
 """Deterministic provider wire envelopes for the owned browser test server."""
 
 import json
+from contextlib import contextmanager
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 
 from apps.ai.contracts import ISSUE_CATEGORIES
 from apps.ai.groq_adapter import GROQ_CHAT_URL, GROQ_MODEL, GroqTransportResponse
 from apps.ai.openai_adapter import TransportResponse
+
+
+VIDEO_FRAME_TIMES = {"F1": 0, "F2": 3000, "F3": 4800}
+VIDEO_REPLAY_PATH = Path(__file__).resolve().parents[1] / "backend/apps/ai/testdata/groq_video_multiframe_replay.json"
+EMPTY_FIRST_FRAME = VIDEO_REPLAY_PATH.with_name("groq_video_empty_first_frame.json")
 
 
 class BrowserFakeTransport:
@@ -47,6 +56,117 @@ def groq_browser_post(self, *, url, body, timeout_seconds, max_response_bytes, c
                      "message": {"role": "assistant", "content": json.dumps(output)}}],
         "usage": {"prompt_tokens": 150, "completion_tokens": 75, "total_tokens": 225,
                   "completion_tokens_details": {"reasoning_tokens": 25}},
+    }).encode())
+
+
+@contextmanager
+def browser_fake_decode(upload, *, max_frames=None):
+    from apps.ai.video_media import PreparedVideo, VideoFrame
+
+    marker = upload.read(64)
+    if max_frames is None or max_frames < 1:
+        raise AssertionError("Expected an explicit synthetic video upload and capacity.")
+    jpeg = b"\xff\xd8\xff\xd9"
+    if marker == b"synthetic-video-decoder-marker":
+        yield PreparedVideo({"duration_ms": 4000, "width": 160, "height": 90, "container": "mp4"},
+                            (VideoFrame("F1", 1250, jpeg),))
+    elif marker == b"synthetic-video-partial-replay":
+        # The real upload normally selects one frame at 6000 TPM. Only this
+        # fixture expands selection, with an elapsed-window simulation below.
+        yield PreparedVideo({"duration_ms": 6000, "width": 640, "height": 360, "container": "mp4"},
+                            tuple(VideoFrame(ref, ms, jpeg) for ref, ms in VIDEO_FRAME_TIMES.items()))
+    else:
+        raise AssertionError("Unexpected isolated video marker.")
+
+
+def install_video_browser_transport():
+    from django.conf import settings
+    from django.utils import timezone
+
+    from apps.ai import governance, live_runtime, video_media
+
+    if settings.SETTINGS_MODULE != "config.test_settings":
+        raise RuntimeError("Video fakes require owned test settings.")
+    elapsed = timedelta()
+
+    def simulated_now():
+        return timezone.now() + elapsed
+
+    def fake_post(transport, **kwargs):
+        nonlocal elapsed
+        response = groq_video_browser_post(transport, **kwargs)
+        # Each fake response finishes one logical minute apart. Governance
+        # still reserves and settles the real quota for every fake request.
+        elapsed += timedelta(seconds=61)
+        return response
+
+    settings.AI_VIDEO_ENABLED = True
+    video_media.media_ready = lambda: True
+    video_media.prepare_video = browser_fake_decode
+    governance.timezone = SimpleNamespace(now=simulated_now)
+    live_runtime.GroqHttpsTransport.post = fake_post
+
+
+def groq_video_browser_post(self, *, url, body, timeout_seconds, max_response_bytes, control):
+    from apps.ai.video_vision import VISION_MODEL
+
+    control.check()
+    request = json.loads(body)
+    schema = request["response_format"]["json_schema"]
+    if url != GROQ_CHAT_URL or schema["strict"] is not True or request["stream"] or "tools" in request:
+        raise AssertionError("Unexpected isolated video request contract.")
+    user_content = request["messages"][1]["content"]
+    if request["model"] == VISION_MODEL and schema["name"] == "hustlytasker_video_frame_v1":
+        index, image = user_content
+        if image != {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/2Q=="}}:
+            raise AssertionError("Unexpected synthetic frame.")
+        frame = json.loads(index["text"])
+        if frame == {"frame_id": "F1", "timestamp_ms": 1250}:
+            output = {**frame, "observations": [
+                {"category": "GRAPHICS", "certainty": "OBSERVED", "description": "Logo nằm góc phải."},
+                {"category": "PRODUCTION", "certainty": "INFERRED", "description": "Có thể thêm gạch nhấn vàng."},
+                {"category": "OVERVIEW", "certainty": "OBSERVED", "description": "Nền đang chuyển động dọc."},
+            ]}
+            input_tokens, output_tokens = 2248, 80
+        elif frame == {"frame_id": "F1", "timestamp_ms": 0}:
+            output = json.loads(EMPTY_FIRST_FRAME.read_text(encoding="utf-8"))
+            input_tokens, output_tokens = 886, 21
+        elif frame == {"frame_id": "F3", "timestamp_ms": 4800}:
+            output = {**frame, "observations": [{"category": "GRAPHICS", "certainty": "OBSERVED",
+                                                "description": "Hình vuông viền ngọc lam bên phải."}]}
+            input_tokens, output_tokens = 908, 84
+        else:
+            output = json.loads(VIDEO_REPLAY_PATH.read_text(encoding="utf-8"))[frame["frame_id"]]
+            if output["timestamp_ms"] != frame["timestamp_ms"]:
+                raise AssertionError("Unexpected recorded frame timestamp.")
+            input_tokens, output_tokens = 883, 169
+    elif request["model"] == GROQ_MODEL and schema["name"] == "hustlytasker_video_task_plan_v1":
+        data = json.loads(user_content)
+        source_frame = "F3" if data["media"]["duration_ms"] == 6000 else "F1"
+        frames = set(data["frames"])
+        if frames != {source_frame} or not data["observations"]:
+            raise AssertionError("Synthesis requires verified frame references and reviewed content.")
+        if source_frame == "F3" and (data["observations"] != [
+                ["GRAPHICS", "OBSERVED", "F3", "Hình vuông viền ngọc lam bên phải."]
+        ] or data["approved"]):
+            raise AssertionError("The partial result only uses the reviewed F3 outline.")
+        if any("chuyển động dọc" in item[3] for item in data["observations"]):
+            raise AssertionError("An uncertain motion claim entered the required observations.")
+        output = {"tasks": [{"title": f"Công việc kiểm thử video {index + 1}",
+                            "description": f"Chuẩn bị đồ họa theo khung hình {source_frame}.",
+                            "priority": "MEDIUM", "estimated_hours": 2}
+                           for index in range(data["count"] or 1)], "assumptions": [], "warnings": []}
+        input_tokens, output_tokens = 210, 80
+    else:
+        return groq_browser_post(self, url=url, body=body, timeout_seconds=timeout_seconds,
+                                 max_response_bytes=max_response_bytes, control=control)
+    return GroqTransportResponse(200, json.dumps({
+        "object": "chat.completion", "model": request["model"],
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {
+            "role": "assistant", "content": json.dumps(output),
+        }}],
+        "usage": {"prompt_tokens": input_tokens, "completion_tokens": output_tokens,
+                  "total_tokens": input_tokens + output_tokens},
     }).encode())
 
 

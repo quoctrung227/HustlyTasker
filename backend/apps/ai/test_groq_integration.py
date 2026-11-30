@@ -273,6 +273,13 @@ class GroqControlledTests(GroqData, APITransactionTestCase):
                          {"task_plan", "feedback_analysis"})
         self.assertEqual(Task.objects.count(), 1)
 
+    def test_overlong_feedback_is_rejected_before_dispatch(self):
+        task = self.feedback_task()
+        result = self.analyze(task, {"feedback_text": "Nội dung phản hồi. " * 180})
+        self.assertEqual((result.status_code, result.data["code"]), (400, "INPUT_TOO_LARGE"))
+        self.assertEqual(self.send.call_count, 0)
+        self.assertFalse(AiDispatch.objects.exists())
+
     def test_concurrent_fresh_keys_across_workspaces_cannot_duplicate_send(self):
         barrier = Barrier(2, timeout=10)
         urls = [self.url(), self.url(workspace=self.foreign_workspace)]

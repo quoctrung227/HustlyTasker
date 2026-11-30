@@ -4,12 +4,11 @@ import { Alert, Button, Dialog, FormField, Input } from '../../components/ui'
 import { isApiError } from '../../services/api/client'
 import { taskPriorities } from '../../services/api/work-management'
 import type { Task, TaskCreateInput, TaskPriority, TaskUpdateInput } from '../../services/api/work-management'
+import { taskPriorityLabels } from './task-labels'
 import { TaskDeadlineInput } from './TaskDeadlineInput'
 import { formatMinuteDeadline, parseMinuteDeadline } from './task-deadline'
 import { formatEstimatedCompensation, parseEstimatedCompensation, parseTaskDocumentUrl, taskDocumentFields, TASK_DOCUMENT_URL_MAX_LENGTH } from './task-brief'
 import type { TaskDocumentField } from './task-brief'
-
-const priorities: Record<TaskPriority, string> = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao', URGENT: 'Khẩn cấp' }
 
 /** Browser-local input becomes an explicit UTC instant; empty means no deadline. */
 export function parseLocalDeadline(value: string): string | null {
@@ -118,7 +117,7 @@ function TaskForm(props: FormProps) {
     if (request.current || !changed) return
     const fields: Failure['fields'] = {}
     if (!title.trim() || title.trim().length > 255) fields.title = 'Nhập tên công việc từ 1 đến 255 ký tự.'
-    if (!taskPriorities.some((value) => value === priority)) fields.priority = 'Chọn mức ưu tiên hợp lệ.'
+    if (!taskPriorities.some((value) => value === priority)) fields.priority = 'Chọn độ ưu tiên hợp lệ.'
     let parsedDeadline: string | null = null
     try { parsedDeadline = parseMinuteDeadline(deadline) } catch { fields.deadline = 'Nhập ngày dd/mm/yyyy hợp lệ, giờ 00–23 và phút 00–59.' }
     const parsedDocuments: Partial<Record<TaskDocumentField, string | null>> = {}
@@ -171,10 +170,10 @@ function TaskForm(props: FormProps) {
       {failure?.fields.description && <p className="field__error" id={`${ids.description}-error`}>{failure.fields.description}</p>}
     </div>
     <div className={`field${failure?.fields.priority ? ' field--invalid' : ''}`}>
-      <label className="field__label" htmlFor={ids.priority}>Mức ưu tiên</label>
+      <label className="field__label" htmlFor={ids.priority}>Độ ưu tiên</label>
       <select className="input" id={ids.priority} value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)} disabled={pending}
         aria-invalid={failure?.fields.priority ? true : undefined} aria-describedby={failure?.fields.priority ? `${ids.priority}-error` : undefined}>
-        {taskPriorities.map((value) => <option key={value} value={value}>{priorities[value]}</option>)}
+        {taskPriorities.map((value) => <option key={value} value={value}>{taskPriorityLabels[value]}</option>)}
       </select>
       {failure?.fields.priority && <p className="field__error" id={`${ids.priority}-error`}>{failure.fields.priority}</p>}
     </div>

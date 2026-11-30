@@ -44,7 +44,7 @@ test('deleted selection returns safe failure and refreshes sources without publi
   // API-driven fixture change, separate from the Analyze UI under test.
   expect((await page.request.delete(`${feedbackScope().apiTask}comments/${feedbackScope().comment}/`, { headers: { 'X-CSRFToken': await csrf(page.request) } })).status()).toBe(204)
   const before = feedbackState()
-  await panel.getByRole('button', { name: 'Phân tích phản hồi', exact: true }).click()
+  await panel.getByRole('button', { name: 'Phân tích 1 bình luận', exact: true }).click()
   await expect(panel.getByRole('heading', { name: 'Kết quả mô phỏng', exact: true })).toHaveCount(0)
   await expect(panel.getByText(/Nguồn.*thay đổi|phản hồi.*thay đổi/).first()).toBeVisible()
   expect(feedbackState()).toEqual(before)
@@ -90,7 +90,7 @@ test('an in-flight real result cannot cross Task context; session expiry clears 
   await expect(page.getByRole('heading', { name: 'Kết quả mô phỏng', exact: true })).toHaveCount(0)
   await page.unroute('**/ai/feedback-analysis/')
   await page.getByRole('region', { name: 'Phân tích phản hồi', exact: true }).getByRole('button', { name: 'Phân tích phản hồi', exact: true }).click()
-  await expect(page.getByText('Chưa có phản hồi phù hợp. Hãy dùng bình luận hoặc quy trình Review hiện có trước khi phân tích.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Chưa có phản hồi phù hợp. Hãy dùng bình luận hoặc phản hồi đánh giá trước khi phân tích.', { exact: true })).toBeVisible()
   await page.goto(feedbackScope('analyzer_privacy').detail)
   const again = await feedbackOpen(page)
   await again.getByRole('checkbox', { name: 'Chọn Đánh giá bản nộp 1', exact: true }).check()
@@ -121,4 +121,47 @@ test('source selection/results are accessible across four viewports and keyboard
     expect(result.violations.map((item) => ({ id: item.id, targets: item.nodes.map((node) => node.target) }))).toEqual([])
     await page.screenshot({ path: join(required('HT_FRONTEND_SCREENSHOT_DIR'), `feedback-result-${size.width}.png`), fullPage: true })
   }
+})
+
+test('select all collects only eligible comments across real isolated pages', async ({ page }) => {
+  test.setTimeout(90_000)
+  await feedbackLogin(page, 'analyzer_keyboard')
+  const scope = feedbackScope('analyzer_keyboard')
+  const headers = { 'X-CSRFToken': await csrf(page.request) }
+  const expectedIds = [scope.comment]
+  for (let index = 1; index < 20; index += 1) {
+    const added = await page.request.post(`${scope.apiTask}comments/`, { data: { content: `Bình luận thử nghiệm ${index}.` }, headers })
+    expect(added.status()).toBe(201)
+    expectedIds.push((await added.json() as { id: string }).id)
+  }
+  await feedbackNavigate(page, 'analyzer_keyboard')
+  const panel = await feedbackOpen(page)
+  const comments = panel.getByRole('group', { name: 'Bình luận công việc', exact: true })
+  const selectAll = comments.getByRole('button', { name: 'Chọn tất cả bình luận', exact: true })
+  await expect(selectAll).toBeEnabled()
+  const nextPage = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === `${scope.apiTask}comments/` && url.searchParams.get('page') === '2' && response.request().method() === 'GET'
+  })
+  await selectAll.focus()
+  await expect(selectAll).toBeFocused()
+  await selectAll.press('Enter')
+  expect((await nextPage).status()).toBe(200)
+  await expect(panel.getByText(/Đã chọn 20\/20 nguồn · 20 bình luận/)).toBeVisible()
+  await comments.getByRole('button', { name: 'Trang sau' }).click()
+  await expect(comments.getByRole('checkbox', { name: 'Chọn Bình luận 21', exact: true })).toBeChecked()
+  const before = feedbackState()
+  const analyzed = page.waitForResponse((response) => new URL(response.url()).pathname === scope.analyze && response.request().method() === 'POST')
+  await panel.getByRole('button', { name: 'Phân tích 20 bình luận', exact: true }).click()
+  const response = await analyzed
+  expect(response.status()).toBe(200)
+  const body = response.request().postDataJSON() as { sources: { kind: string; id: string }[] }
+  expect(body.sources).toHaveLength(expectedIds.length)
+  expect(body.sources.map((source) => source.id).sort()).toEqual(expectedIds.sort())
+  expect(body.sources.every((source) => source.kind === 'comment')).toBe(true)
+  await expect(panel.getByRole('heading', { name: 'Kết quả mô phỏng', exact: true })).toBeVisible()
+  expect(feedbackState()).toEqual(before)
+  await comments.getByRole('button', { name: 'Bỏ chọn tất cả bình luận', exact: true }).click()
+  await expect(comments.getByRole('checkbox', { name: 'Chọn Bình luận 21', exact: true })).not.toBeChecked()
+  await expect(panel.getByRole('heading', { name: 'Kết quả mô phỏng', exact: true })).toHaveCount(0)
 })

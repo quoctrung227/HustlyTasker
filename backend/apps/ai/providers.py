@@ -16,6 +16,7 @@ from .errors import AIError, ErrorCode
 class Feature(str, Enum):
     TASK_PLAN = "task_plan"
     FEEDBACK_ANALYSIS = "feedback_analysis"
+    VIDEO_ANALYSIS = "video_analysis"
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,12 +143,12 @@ class FixtureAdapter:
                 "contract_version": "ai.task-plan.v1",
                 "tasks": [{
                     "local_ref": "item_1", "parent_ref": None,
-                    "title": "Kiểm tra phụ đề — ví dụ synthetic",
+                    "title": "Kiểm tra phụ đề — ví dụ mô phỏng",
                     "description": "Kiểm tra khả năng đọc phụ đề của video giả lập.",
                     "priority": "MEDIUM", "proposed_deadline": None, "notes": "",
                 }],
                 "assumptions": [],
-                "warnings": ["Demo fixture cố định, không có model AI xử lý brief."],
+                "warnings": ["Kết quả mô phỏng cố định. AI không xử lý mô tả đã nhập."],
             }, ensure_ascii=False)
         else:
             # Fixed synthetic text; only citation labels follow the already
@@ -157,17 +158,17 @@ class FixtureAdapter:
             source_ref = request.validated_input.sources[0].ref
             raw = json.dumps({
                 "contract_version": "ai.feedback.v1",
-                "summary": "Ví dụ synthetic: kiểm tra độ tương phản phụ đề.",
+                "summary": "Ví dụ mô phỏng kiểm tra độ tương phản phụ đề.",
                 "issues": [{"category": "TECHNICAL", "description": "Ví dụ về khả năng đọc.", "source_refs": [source_ref]}],
-                "suggested_actions": [{"action": "Kiểm tra tương phản phụ đề.", "priority": "MEDIUM", "rationale": "Gợi ý synthetic cố định.", "source_refs": [source_ref]}],
-                "uncertainty": "Không phân tích nội dung nguồn bằng model; chỉ fixture synthetic.",
-                "warnings": ["Demo fixture — không gọi AI."],
+                "suggested_actions": [{"action": "Kiểm tra tương phản phụ đề.", "priority": "MEDIUM", "rationale": "Gợi ý mô phỏng cố định.", "source_refs": [source_ref]}],
+                "uncertainty": "Nội dung phản hồi chưa được AI phân tích.",
+                "warnings": ["Bản mô phỏng không gọi AI."],
             }, ensure_ascii=False)
         if self.scenario is FixtureScenario.TASK_TREE and request.feature is Feature.TASK_PLAN:
             tree = json.loads(raw)
             tree["tasks"].append({
                 "local_ref": "item_2", "parent_ref": "item_1",
-                "title": "Kiểm tra tương phản — subtask synthetic",
+                "title": "Kiểm tra tương phản — công việc con mô phỏng",
                 "description": "Kiểm tra trên nền sáng trong ví dụ mô phỏng.",
                 "priority": "MEDIUM", "proposed_deadline": None, "notes": "",
             })

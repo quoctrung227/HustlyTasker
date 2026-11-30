@@ -3,18 +3,21 @@ import type { FormEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Alert, Button, Card, Dialog, ErrorState, FormField, Input, PageSkeleton } from '../components/ui'
-import { PageHeader } from '../components/page'
+import { dateTimeLabel, PageHeader } from '../components/page'
+import { VideoGenerator, VideoGeneratorSteps, videoMessage } from '../features/ai/VideoGenerator'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useWorkContext } from '../features/workspaces/useWorkContext'
 import { formatLocalDeadline, parseLocalDeadline } from '../features/tasks/TaskForms'
+import { TaskDeadlineInput } from '../features/tasks/TaskDeadlineInput'
 import { formatEstimatedHours, parseEstimatedHoursInput } from '../features/tasks/estimated-hours'
+import { taskPriorityLabels as priorityLabels } from '../features/tasks/task-labels'
 import { aiApi, aiKeys, aiPriorities, aiProviderLabel, aiUnavailableMessage, isLiveAiMode, validateAiBrief, validateAiPlan } from '../services/api/ai'
 import type { AiConfirmInput, AiGenerateInput, AiProposal, AiScenarioId, AiTaskNode, AiTaskPlan } from '../services/api/ai'
 import { isApiError } from '../services/api/client'
+import { videoApi } from '../services/api/video-analysis'
 import { workApi, workKeys } from '../services/api/work-management'
 
 const uuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-const priorityLabels = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao', URGENT: 'Khẩn cấp' }
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 const safeText = (value: string, maximum: number, required = false) => Array.from(value).length <= maximum && !value.includes('\0') && !/[\uD800-\uDFFF]/u.test(value) && (!required || !!value.trim())
 const hoursError = 'Nhập từ 0,01 đến 1.000 giờ, tối đa 2 chữ số thập phân.'
@@ -42,6 +45,7 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
   const proposalId = search.get('proposal') || ''
+  const analysisId = search.get('analysis') || ''
   const routeProposal = useRef(proposalId)
   routeProposal.current = proposalId
   const base = `/profiles/${profileId}/workspaces/${workspaceId}/tasks`
@@ -52,6 +56,14 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   const live = isLiveAiMode(availability.data?.mode)
   const providerLabel = aiProviderLabel(availability.data?.mode)
   const enabled = canManage && availability.isSuccess && availability.data.enabled && !unavailable
+  const allowVideo = enabled && availability.data.mode === 'groq_live'
+  const videoAvailability = useQuery({
+    queryKey: [...aiKeys.scope(userId, profileId, workspaceId), 'video-availability'],
+    queryFn: ({ signal }) => videoApi.availability(profileId, workspaceId, signal),
+    enabled: allowVideo && !proposalId, retry: false,
+  })
+  const [videoBusy, setVideoBusy] = useState(false)
+  const [videoTouched, setVideoTouched] = useState(false)
   const restored = useQuery({ queryKey: aiKeys.proposal(userId, profileId, workspaceId, proposalId),
     queryFn: ({ signal }) => aiApi.proposal(profileId, workspaceId, proposalId, signal),
     enabled: enabled && uuid(proposalId), retry: false, refetchOnWindowFocus: false })
@@ -76,8 +88,9 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   const generation = useRef<Generation | null>(null)
   const request = useRef<AbortController | null>(null)
   const summary = useRef<HTMLDivElement>(null)
+  const textMethodButton = useRef<HTMLButtonElement>(null)
   const id = useId()
-  const dirty = (touched || !!draft || generationUnknown || confirmationUnknown) && proposal?.status !== 'CONFIRMED' && proposal?.status !== 'REJECTED'
+  const dirty = (touched || videoTouched || !!draft || generationUnknown || confirmationUnknown) && proposal?.status !== 'CONFIRMED' && proposal?.status !== 'REJECTED'
   const expired = !!proposal && (proposal.status === 'EXPIRED' || Date.parse(proposal.expires_at) <= now) && proposal.status !== 'CONFIRMED'
 
   useEffect(() => () => {
@@ -145,6 +158,7 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
       : api?.code === 'IDEMPOTENCY_CONFLICT' ? 'Yêu cầu đã thay đổi so với lần gửi trước. Hãy kiểm tra trạng thái đề xuất.'
       : api?.code === 'STALE_PROPOSAL' || api?.code === 'ALREADY_CONFIRMED' ? 'Trạng thái đề xuất đã thay đổi. Hãy kiểm tra lại kết quả trên máy chủ.'
       : api?.code === 'BUDGET_EXCEEDED' ? 'Đã đạt hạn mức sử dụng AI.'
+      : api?.code === 'INPUT_TOO_LARGE' ? 'Mô tả vượt giới hạn đầu vào của mô hình. Hãy rút ngắn yêu cầu rồi gửi lại.'
       : api?.status === 429 ? `Đã đạt giới hạn đề xuất. Vui lòng chờ${api.retryAfterSeconds ? ` ${api.retryAfterSeconds} giây` : ''} trước khi thử lại.`
       : api?.code === 'PROVIDER_TIMEOUT' ? `${providerLabel} chưa trả kết quả trong thời gian cho phép.`
       : api?.code === 'AI_REFUSED' ? `${providerLabel} từ chối xử lý yêu cầu. Hãy xem lại mô tả.`
@@ -210,7 +224,7 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
         payload: validateAiPlan({ ...draft.plan, tasks }, proposal.mode, true) }
       setConfirmation({ proposalId: proposal.proposal_id, input: clone(input), key: crypto.randomUUID() })
       setFailure(null); setReviewOpen(true)
-    } catch { setFailure({ message: 'Đề xuất chưa hợp lệ hoặc vượt giới hạn. Kiểm tra thời hạn, mức ưu tiên và cấu trúc công việc.' }) }
+    } catch { setFailure({ message: 'Đề xuất chưa hợp lệ hoặc vượt giới hạn. Kiểm tra thời hạn, độ ưu tiên và cấu trúc công việc.' }) }
   }
 
   async function recover(afterError?: unknown) {
@@ -297,17 +311,41 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   if (availability.isError) return <>{header}<ErrorState error={availability.error} onRetry={() => void availability.refetch()} /></>
   if (!enabled) return <>{header}<Alert title={live ? 'AI chưa khả dụng' : 'Bản mô phỏng chưa khả dụng'}>{aiUnavailableMessage(unavailable || availability.data.reason)} Bạn vẫn có thể tạo công việc thủ công.</Alert><Link className="button button--secondary" to={base}>Về danh sách công việc</Link></>
   if (proposalId && !uuid(proposalId)) return <>{header}<Alert kind="error">Mã đề xuất không hợp lệ.</Alert><Link className="button button--secondary" to={base}>Về danh sách công việc</Link></>
+  if (analysisId && !uuid(analysisId)) return <>{header}<Alert kind="error">Mã phân tích video không hợp lệ.</Alert><Button variant="secondary" onClick={() => setSearch({ method: 'text' }, { replace: true })}>Dùng mô tả văn bản</Button></>
   if (restored.isError) return <>{header}<ErrorState error={restored.error} /><Link className="button button--secondary" to={base}>Về danh sách công việc</Link></>
   const fieldError = (key: string) => failure?.fields?.[key]
   const liveProposal = isLiveAiMode(proposal?.mode)
   const liveSurface = proposal ? liveProposal : live
   const generationLocked = !!pending || generationUnknown
+  const showVideoMethod = allowVideo && !proposal && !proposalId
+  const method = search.get('method')
+  const videoSelected = showVideoMethod && method !== 'text' &&
+    (!!analysisId || (videoAvailability.data?.enabled === true && (method === 'video' || !touched)))
+  function selectMethod(method: 'video' | 'text') {
+    setVideoTouched(false)
+    setSearch({ method, ...(analysisId ? { analysis: analysisId } : {}) }, { replace: true })
+  }
+  function openVideoProposal(id: string, sourceAnalysisId: string) {
+    setVideoTouched(false)
+    setSearch({ analysis: sourceAnalysisId, proposal: id }, { replace: true })
+  }
 
   return <>{header}
-    {liveSurface ? <p className="read-note">{proposal && liveProposal
-      ? `Đề xuất từ ${aiProviderLabel(proposal.mode)} · ${proposal.model}.${proposal.usage.cost_usd === null ? '' : ` Chi phí tham chiếu ${proposal.usage.cost_usd} USD.`}`
+    {showVideoMethod && <fieldset className="work-actions ai-video-methods">
+      <legend className="sr-only">Nguồn tạo công việc</legend>
+      <Button variant={videoSelected ? 'primary' : 'secondary'} aria-pressed={videoSelected}
+        disabled={generationLocked || videoBusy || (!videoAvailability.data?.enabled && !analysisId)} onClick={() => selectMethod('video')}>Dùng video mẫu</Button>
+      <Button ref={textMethodButton} variant={videoSelected ? 'secondary' : 'primary'} aria-pressed={!videoSelected}
+        disabled={generationLocked || videoBusy} onClick={() => selectMethod('text')}>Dùng mô tả văn bản</Button>
+      {videoAvailability.isPending && <p className="field__hint" role="status">Đang kiểm tra khả dụng của phân tích video…</p>}
+      {videoAvailability.isError && <p className="field__hint">Chưa tải được thông tin khả dụng của phân tích video. Bạn vẫn có thể tạo công việc từ mô tả.</p>}
+      {videoAvailability.data && !videoAvailability.data.enabled && <p className="field__hint">{videoMessage(videoAvailability.data.reason)}</p>}
+    </fieldset>}
+    {analysisId && proposalId && <VideoGeneratorSteps step={3} />}
+    {!videoSelected && (liveSurface ? <p className="read-note">{proposal && liveProposal
+      ? `Đề xuất từ ${aiProviderLabel(proposal.mode)} · ${proposal.model}.${proposal.usage.cost_usd === null ? '' : ` Chi phí tham chiếu ${proposal.usage.cost_usd.replace('.', ',')} USD.`}`
       : `Yêu cầu sẽ được gửi đến ${providerLabel} để tạo bản nháp.`} Hãy rà soát đề xuất trước khi lưu công việc.</p>
-      : <Alert title="Bản mô phỏng — không phải AI thật">Chỉ nhập dữ liệu giả lập. Kết quả là mẫu cố định, không phân tích mô tả của bạn. Không gửi dữ liệu khách hàng thật. Đề xuất chưa phải công việc; chỉ xác nhận mới tạo công việc thật.</Alert>}
+      : <Alert title="Bản mô phỏng — không phải AI thật">Chỉ nhập dữ liệu giả lập. Kết quả là mẫu cố định, không phân tích mô tả của bạn. Không gửi dữ liệu khách hàng thật. Đề xuất chưa phải công việc; chỉ xác nhận mới tạo công việc thật.</Alert>)}
     {failure && <div className="form-summary" tabIndex={-1} ref={summary}><Alert kind="error" title="Cần kiểm tra lại"><p>{failure.message}</p>
       {failure.fields && <ul>{Object.entries(failure.fields).map(([key, message]) => <li key={key}><a href={`#${id}-${key}`} onClick={(event) => { event.preventDefault(); document.getElementById(`${id}-${key}`)?.focus() }}>{message}</a></li>)}</ul>}
     </Alert></div>}
@@ -315,38 +353,44 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
       <CreatedTasks profileId={profileId} workspaceId={workspaceId} base={base} proposal={proposal} /><Link className="button button--primary" to={base}>Xem danh sách công việc</Link></Card>
       : proposal?.status === 'REJECTED' ? <Card className="ai-result"><h2>Đề xuất đã bị loại bỏ</h2><Link className="button button--secondary" to={base}>Về danh sách công việc</Link></Card>
       : proposal && expired ? <Card className="ai-result"><h2>Đề xuất đã hết hạn</h2><p>Đề xuất không còn đủ điều kiện xác nhận. Nếu đã gửi xác nhận trước đó, hãy kiểm tra danh sách công việc trước khi tạo đề xuất mới.</p><Link className="button button--secondary" to={base} onClick={leave}>Về danh sách công việc</Link></Card>
-        : !proposal ? <Card className="ai-brief-card"><form className="work-form" noValidate aria-label="Yêu cầu đề xuất công việc" onSubmit={(event) => { event.preventDefault(); void generate() }}>
+        : !proposal ? videoSelected ? <VideoGenerator profileId={profileId} workspaceId={workspaceId} analysisId={analysisId}
+          availability={videoAvailability.data} onAnalysis={(id) => setSearch({ method: 'video', ...(id ? { analysis: id } : {}) }, { replace: true })}
+          onProposal={(value, sourceAnalysisId) => { receive(value); openVideoProposal(value.proposal_id, sourceAnalysisId) }}
+          onExistingProposal={openVideoProposal} onBusyChange={setVideoBusy} onTouched={setVideoTouched} onDenied={context.denied}
+          onUseText={() => { textMethodButton.current?.focus(); selectMethod('text') }} />
+        : <Card className="ai-brief-card"><form className="work-form" noValidate aria-label="Yêu cầu đề xuất công việc" onSubmit={(event) => { event.preventDefault(); void generate() }}>
           <h2>{live ? 'Nhập yêu cầu công việc' : 'Nhập yêu cầu giả lập'}</h2>
           {!live && <><label className="field__label" htmlFor={`${id}-scenario`}>Mẫu đề xuất</label><select id={`${id}-scenario`} className="input" value={scenario} disabled={generationLocked} onChange={(event) => { setScenario(event.target.value as AiScenarioId); setTouched(true) }}>
             {availability.data?.scenarios.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
           <p className="field__hint">Mẫu quyết định cấu trúc mô phỏng; thay đổi mô tả không làm mẫu trở thành kết quả AI thật.</p></>}
           <label className="field__label" htmlFor={`${id}-brief`}>{live ? 'Mô tả yêu cầu (bắt buộc)' : 'Mô tả yêu cầu giả lập'}</label><textarea id={`${id}-brief`} className="input" value={brief} required={live} disabled={generationLocked} aria-invalid={!!fieldError('brief')} aria-describedby={`${id}-brief-hint${fieldError('brief') ? ` ${id}-brief-error` : ''}`} onChange={(event) => { setBrief(event.target.value); setTouched(true) }} rows={5} />
-          <p className="field__hint" id={`${id}-brief-hint`}>{live ? `Dùng tiếng Việt hoặc tiếng Anh. Chỉ nhập nội dung được phép chia sẻ với ${providerLabel}.` : 'Không bắt buộc; tối đa 6.000 ký tự. Nội dung thô không được lưu trong đề xuất.'} {Array.from(brief).length}/6.000 ký tự.</p>
+          <p className="field__hint" id={`${id}-brief-hint`}>{live ? `Đề xuất được viết bằng tiếng Việt. Chỉ nhập nội dung được phép chia sẻ với ${providerLabel}.` : 'Không bắt buộc, tối đa 6.000 ký tự. Nội dung thô không được lưu trong đề xuất.'} {Array.from(brief).length.toLocaleString('vi-VN')}/6.000 ký tự.</p>
           {fieldError('brief') && <p className="field__error" id={`${id}-brief-error`}>{fieldError('brief')}</p>}
           {live && <div className="ai-planning-fields">
             <FormField id={`${id}-task_count`} label="Số công việc mong muốn" hint="Không bắt buộc, từ 1 đến 20." error={fieldError('task_count')}>
               <Input type="number" min={1} max={20} step={1} value={taskCount} disabled={generationLocked} onChange={(event) => { setTaskCount(event.target.value); setTouched(true) }} />
             </FormField>
-            <FormField id={`${id}-target_deadline`} label="Thời hạn chung" hint="Không bắt buộc, theo múi giờ thiết bị." error={fieldError('target_deadline')}>
-              <Input type="datetime-local" value={targetDeadline} disabled={generationLocked} onChange={(event) => { setTargetDeadline(event.target.value); setTouched(true) }} />
-            </FormField>
           </div>}
+          {live && <TaskDeadlineInput id={`${id}-target_deadline`} label="Thời hạn chung" value={targetDeadline} disabled={generationLocked}
+            error={fieldError('target_deadline')} onChange={(value) => { setTargetDeadline(value); setTouched(true) }} />}
           {generationUnknown ? <Alert>Chưa nhận được kết quả. Thử lại sử dụng nguyên khóa và nội dung cũ để khôi phục, không gửi yêu cầu mới.</Alert> : null}
           <div className="work-actions">{generationUnknown ? <Button busy={pending === 'generate'} onClick={() => void generate(true)}>Khôi phục đề xuất</Button> : <Button type="submit" busy={pending === 'generate'}>{live ? 'AI tạo đề xuất' : 'Đề xuất công việc'}</Button>}<Link className="button button--secondary" to={base} onClick={leave}>Hủy</Link></div>
         </form></Card>
           : draft ? <form className="work-form ai-proposal" noValidate aria-label="Chỉnh sửa đề xuất công việc" onSubmit={prepare}>
             <div className="section-heading"><div><h2>Đề xuất công việc</h2><p>Công việc chỉ được tạo sau khi bạn xác nhận.</p></div><span className="collaboration-status">{liveProposal ? `Đã chọn ${draft.selected.length}/${draft.plan.tasks.length} công việc` : `Bản đề xuất ${proposal.revision} · ${draft.plan.tasks.length} công việc`}</span></div>
             <p className="field__hint">Chỉnh sửa trên trang này sẽ được gửi khi bạn xác nhận. {liveProposal ? 'Chọn những công việc cần lưu.' : 'Cấu trúc cha/con giữ nguyên.'} Thời hạn theo múi giờ thiết bị.</p>
-            <p>Hết hạn: <time dateTime={proposal.expires_at}>{new Date(proposal.expires_at).toLocaleString('vi-VN')}</time></p>
+            <p>Hết hạn: <time dateTime={proposal.expires_at}>{dateTimeLabel(proposal.expires_at)}</time></p>
             {draft.plan.tasks.map((node, index) => <Card key={node.local_ref} className="ai-task-node"><fieldset disabled={!!pending || confirmationUnknown || reviewOpen || rejectOpen}><legend>{liveProposal ? 'Bản nháp' : node.parent_ref ? 'Công việc con' : 'Công việc gốc'} {index + 1}</legend>
               {liveProposal ? <label className="ai-draft-selection"><input type="checkbox" checked={draft.selected.includes(node.local_ref)} onChange={(event) => { const checked = event.target.checked; setDraft((current) => current ? { ...current, selected: checked ? [...current.selected, node.local_ref] : current.selected.filter((ref) => ref !== node.local_ref) } : null) }} /> Lưu công việc {index + 1} khi xác nhận</label>
                 : <p className="field__hint">{node.parent_ref ? `Thuộc ${node.parent_ref}` : 'Cấp gốc'} · {node.local_ref}</p>}
               <FormField id={`${id}-${index}-title`} label={`Tên công việc ${index + 1}`} error={fieldError(`${index}-title`)}><Input value={node.title} required onChange={(event) => updateNode(index, { title: event.target.value })} /></FormField>
               <label className="field__label" htmlFor={`${id}-${index}-description`}>Mô tả công việc {index + 1}</label><textarea className="input" id={`${id}-${index}-description`} value={node.description} rows={3} aria-invalid={!!fieldError(`${index}-description`)} aria-describedby={fieldError(`${index}-description`) ? `${id}-${index}-description-error` : undefined} onChange={(event) => updateNode(index, { description: event.target.value })} />
               {fieldError(`${index}-description`) && <p className="field__error" id={`${id}-${index}-description-error`}>{fieldError(`${index}-description`)}</p>}
-              <div className="ai-planning-fields"><div className="field"><label className="field__label" htmlFor={`${id}-${index}-priority`}>Mức ưu tiên {index + 1}</label><select id={`${id}-${index}-priority`} className="input" value={node.priority} onChange={(event) => updateNode(index, { priority: event.target.value as AiTaskNode['priority'] })}>{aiPriorities.map((value) => <option value={value} key={value}>{priorityLabels[value]}</option>)}</select></div>
-                <FormField id={`${id}-${index}-deadline`} label={`Thời hạn ${index + 1}`} hint="Không bắt buộc; múi giờ thiết bị, lưu dưới dạng UTC." error={fieldError(`${index}-deadline`)}><Input type="datetime-local" step="0.001" min="0001-01-01T00:00" max="9999-12-31T23:59:59.999" value={draft.deadlines[index] || ''} onChange={(event) => setDraft((current) => current ? { ...current, deadlines: current.deadlines.map((value, position) => position === index ? event.target.value : value) } : null)} /></FormField></div>
-              {node.notes && <p className="preserve-text field__hint">Ghi chú xem trước (không lưu vào Task): {node.notes}</p>}
+              <div className="field"><label className="field__label" htmlFor={`${id}-${index}-priority`}>Độ ưu tiên {index + 1}</label><select id={`${id}-${index}-priority`} className="input" value={node.priority} onChange={(event) => updateNode(index, { priority: event.target.value as AiTaskNode['priority'] })}>{aiPriorities.map((value) => <option value={value} key={value}>{priorityLabels[value]}</option>)}</select></div>
+              <TaskDeadlineInput id={`${id}-${index}-deadline`} label={`Thời hạn ${index + 1}`} error={fieldError(`${index}-deadline`)}
+                value={deadlineDisplay(draft.deadlines[index] ?? '')}
+                onChange={(deadline) => setDraft((current) => current ? { ...current, deadlines: current.deadlines.map((value, position) => position === index ? deadline : value) } : null)} />
+              {node.notes && <p className="preserve-text field__hint">Ghi chú xem trước (chỉ có trong đề xuất): {node.notes}</p>}
               {liveProposal && <FormField id={`${id}-${index}-hours`} label={`Số giờ ước tính ${index + 1}`}
                 hint="Để trống nếu chưa có ước tính. Ví dụ 2,5 giờ."
                 error={(draft.visitedHours[index] || fieldError(`${index}-hours`)) && parseEstimatedHoursInput(draft.hours[index] ?? '') === undefined ? hoursError : undefined}>
@@ -366,10 +410,10 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
           </form> : null}
     <Dialog open={reviewOpen} onClose={() => { if (!pending) setReviewOpen(false) }} title="Xác nhận tạo công việc" busy={!!pending} className="ai-confirm-dialog">
       {confirmation && <><p>Không gian: <strong>{workspace?.name}</strong></p><p>Chỉ khi bấm xác nhận, máy chủ mới tạo {confirmation.input.payload.tasks.length} công việc từ đúng nội dung dưới đây.</p>
-        <ol className="ai-confirm-list">{confirmation.input.payload.tasks.map((node) => <li key={node.local_ref}><strong>{node.title}</strong><p className="preserve-text">{node.description || 'Không có mô tả.'}</p><p>{priorityLabels[node.priority]} · {!liveProposal && `${node.parent_ref ? `Con của ${node.parent_ref}` : 'Công việc gốc'} · `}{node.proposed_deadline ? new Date(node.proposed_deadline).toLocaleString('vi-VN') : 'Chưa có thời hạn'}</p>
+        <ol className="ai-confirm-list">{confirmation.input.payload.tasks.map((node) => <li key={node.local_ref}><strong>{node.title}</strong><p className="preserve-text">{node.description || 'Không có mô tả.'}</p><p>{priorityLabels[node.priority]} · {!liveProposal && `${node.parent_ref ? `Con của ${node.parent_ref}` : 'Công việc gốc'} · `}{node.proposed_deadline ? dateTimeLabel(node.proposed_deadline) : 'Chưa có thời hạn'}</p>
           {liveProposal && <p>{node.estimated_hours == null ? 'Chưa có số giờ ước tính' : `Ước tính: ${formatEstimatedHours(node.estimated_hours)}`}</p>}
         </li>)}</ol>
-        <p>Không tự phân công hoặc đổi trạng thái ngoài quy trình. Các công việc bắt đầu ở trạng thái chờ phân công.</p><div className="work-actions"><Button busy={pending === 'confirm'} disabled={pending === 'recover'} onClick={() => void confirm()}>Xác nhận tạo công việc</Button><Button variant="secondary" disabled={!!pending} onClick={() => setReviewOpen(false)}>Quay lại đề xuất</Button></div></>}
+        <p>Các công việc mới ở trạng thái Chờ giao việc và chưa có người phụ trách.</p><div className="work-actions"><Button busy={pending === 'confirm'} disabled={pending === 'recover'} onClick={() => void confirm()}>Xác nhận tạo công việc</Button><Button variant="secondary" disabled={!!pending} onClick={() => setReviewOpen(false)}>Quay lại đề xuất</Button></div></>}
     </Dialog>
     <Dialog open={rejectOpen} onClose={() => { if (!pending) setRejectOpen(false) }} title="Loại bỏ đề xuất" busy={pending === 'reject'}>
       <p>Đề xuất sẽ được đóng. Các bản nháp trong đề xuất sẽ không được tạo thành công việc.</p>
@@ -381,6 +425,11 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   </>
 }
 
+function deadlineDisplay(localDeadline: string): string {
+  // Keep original sub-minute precision in the draft until the user edits it.
+  return localDeadline.startsWith('!') ? localDeadline : localDeadline.slice(0, 16)
+}
+
 function CreatedTasks({ profileId, workspaceId, base, proposal }: { profileId: string; workspaceId: string; base: string; proposal: AiProposal }) {
   const created = Object.entries(proposal.created_tasks ?? {})
   const tasks = useQueries({ queries: isLiveAiMode(proposal.mode) ? created.map(([, taskId]) => ({
@@ -390,7 +439,7 @@ function CreatedTasks({ profileId, workspaceId, base, proposal }: { profileId: s
   })) : [] })
   return <ul>{created.map(([ref, taskId], index) => {
     const task = tasks[index]
-    return <li key={ref}><Link to={`${base}/${taskId}`}>Mở công việc {ref}</Link>
+    return <li key={ref}><Link to={`${base}/${taskId}`}>Mở công việc {index + 1}</Link>
       {task?.isPending && <p className="field__hint">Đang đọc số giờ đã lưu…</p>}
       {task?.isError && <p className="field__hint">Chưa đọc được số giờ đã lưu.</p>}
       {task?.isSuccess && <p className="field__hint">{task.data.estimated_hours == null

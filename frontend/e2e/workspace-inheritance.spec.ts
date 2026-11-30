@@ -107,7 +107,7 @@ test.describe('Workspace membership inheritance — real isolated Django/Postgre
     await dialog.getByLabel('Tên không gian', { exact: true }).fill(createdName)
     await dialog.getByLabel('Mô tả', { exact: true }).fill('Membership snapshot only; source work stays in its original Workspace.')
     await dialog.getByLabel('Tháng làm việc', { exact: true }).fill(new Date().toISOString().slice(0, 7))
-    await dialog.getByLabel('Workspace nguồn', { exact: true }).selectOption(sourceId)
+    await dialog.getByLabel('Không gian làm việc nguồn', { exact: true }).selectOption(sourceId)
     await expect(dialog.getByText('inheritance_admin Kiểm thử', { exact: true })).toBeVisible()
     await expect(dialog.getByText('inheritance_member Kiểm thử', { exact: true })).toBeVisible()
     await expect(dialog.getByText('inheritance_viewer Kiểm thử', { exact: true })).toBeVisible()
@@ -123,7 +123,7 @@ test.describe('Workspace membership inheritance — real isolated Django/Postgre
     await owner.evaluate(() => window.dispatchEvent(new Event('focus')))
     expect((await refresh).status()).toBe(200)
     await expect(dialog.getByLabel('Tên không gian', { exact: true })).toHaveValue(createdName)
-    await expect(dialog.getByLabel('Workspace nguồn', { exact: true })).toHaveValue(sourceId)
+    await expect(dialog.getByLabel('Không gian làm việc nguồn', { exact: true })).toHaveValue(sourceId)
 
     await owner.emulateMedia({ reducedMotion: 'reduce' })
     for (const size of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 1000 }, { width: 812, height: 375 }]) {
@@ -136,8 +136,8 @@ test.describe('Workspace membership inheritance — real isolated Django/Postgre
       }
     }
     await owner.setViewportSize({ width: 1440, height: 1000 })
-    await dialog.getByLabel('Workspace nguồn', { exact: true }).focus()
-    await expect(dialog.getByLabel('Workspace nguồn', { exact: true })).toBeFocused()
+    await dialog.getByLabel('Không gian làm việc nguồn', { exact: true }).focus()
+    await expect(dialog.getByLabel('Không gian làm việc nguồn', { exact: true })).toBeFocused()
     await owner.keyboard.press('Tab')
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
     const created = owner.waitForResponse((response) => new URL(response.url()).pathname === apiWorkspaces && response.request().method() === 'POST')
@@ -154,7 +154,7 @@ test.describe('Workspace membership inheritance — real isolated Django/Postgre
     const members = await roster(owner, createdId)
     expect(members.count).toBe(3)
     expect(members.results.map((row) => row.role).sort()).toEqual(['ADMIN', 'MEMBER', 'VIEWER'])
-    await expect(owner.getByRole('list', { name: 'Thành viên Workspace', exact: true })).toContainText('inheritance_admin Kiểm thử')
+    await expect(owner.getByRole('list', { name: 'Thành viên không gian làm việc', exact: true })).toContainText('inheritance_admin Kiểm thử')
     const targetTasks = await owner.request.get(`${apiWorkspaces}${createdId}/tasks/`)
     expect((await targetTasks.json() as { count: number }).count).toBe(0)
     expect(await roster(owner, sourceId)).toEqual(before)

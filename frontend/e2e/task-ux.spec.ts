@@ -26,10 +26,10 @@ const endMarker = `KẾT THÚC MÔ TẢ ${runId.slice(0, 8)}`
 const longDescription = `${'Dựng video giả lập, giữ nguyên từng chi tiết. '.repeat(550)}\nhttps://example.test/${'x'.repeat(1500)}\n${endMarker}`
 const shortDescription = 'Mô tả ngắn vẫn giữ đúng bố cục và toàn bộ dữ liệu công việc.'
 const documents = [
-  { field: 'raw_video_url', label: 'Link video gốc (raw)', action: 'Mở video gốc', url: 'https://example.test/ux-raw' },
-  { field: 'reference_video_url', label: 'Link video tham khảo', action: 'Mở video tham khảo', url: 'https://example.test/ux-reference' },
-  { field: 'template_project_url', label: 'Link dự án mẫu', action: 'Mở dự án mẫu', url: 'https://example.test/ux-template' },
-  { field: 'script_url', label: 'Link kịch bản', action: 'Mở kịch bản', url: 'https://example.test/ux-script' },
+  { field: 'raw_video_url', label: 'Liên kết video gốc', action: 'Mở video gốc', url: 'https://example.test/ux-raw' },
+  { field: 'reference_video_url', label: 'Liên kết video tham khảo', action: 'Mở video tham khảo', url: 'https://example.test/ux-reference' },
+  { field: 'template_project_url', label: 'Liên kết tệp dự án mẫu', action: 'Mở dự án mẫu', url: 'https://example.test/ux-template' },
+  { field: 'script_url', label: 'Liên kết kịch bản', action: 'Mở kịch bản', url: 'https://example.test/ux-script' },
 ] as const
 type Task = {
   id: string; status: string; description: string | null; deadline: string | null
@@ -109,7 +109,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     const dialog = manager.getByRole('dialog', { name: 'Tạo công việc', exact: true })
     await dialog.getByLabel('Tên công việc', { exact: true }).fill(title)
     await dialog.getByLabel('Mô tả', { exact: true }).fill(longDescription)
-    await dialog.getByLabel('Mức ưu tiên', { exact: true }).selectOption('HIGH')
+    await dialog.getByLabel('Độ ưu tiên', { exact: true }).selectOption('HIGH')
     for (const document of documents) await dialog.getByLabel(document.label, { exact: true }).fill(document.url)
     await dialog.getByLabel('Tiền công dự kiến (VNĐ)', { exact: true }).fill('500000')
     await fillTaskDeadline(dialog, '2027-12-31T18:30')
@@ -185,7 +185,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     await manager.setViewportSize({ width: 1440, height: 1000 })
     await after.fill('01/12/2027'); await before.fill('31/12/2027')
     await manager.getByLabel('Trạng thái', { exact: true }).selectOption('PENDING')
-    await manager.getByLabel('Mức ưu tiên', { exact: true }).selectOption('HIGH')
+    await manager.getByLabel('Độ ưu tiên', { exact: true }).selectOption('HIGH')
     await manager.getByLabel('Sắp xếp', { exact: true }).selectOption('priority')
     const filtered = manager.waitForResponse((response) => {
       const url = new URL(response.url())
@@ -276,7 +276,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     editor.on('request', (request) => { if (new URL(request.url()).pathname === `${apiTasks}${taskId}/deliverables/` && request.method() === 'POST') posts++ })
     await editor.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
     let dialog = editor.getByRole('dialog', { name: 'Nộp sản phẩm', exact: true })
-    const input = dialog.getByLabel('Link sản phẩm hoàn thành', { exact: true })
+    const input = dialog.getByLabel('Liên kết sản phẩm bàn giao', { exact: true })
     await expect(input).toHaveAttribute('type', 'url')
     await input.fill('javascript:alert(1)')
     await dialog.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
@@ -311,7 +311,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     await editor.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
     dialog = editor.getByRole('dialog', { name: 'Nộp sản phẩm', exact: true })
     const secondUrl = 'https://www.dropbox.com/s/synthetic-task-ux-v2/final.mp4?dl=0'
-    await dialog.getByLabel('Link sản phẩm hoàn thành', { exact: true }).fill(secondUrl)
+    await dialog.getByLabel('Liên kết sản phẩm bàn giao', { exact: true }).fill(secondUrl)
     const resubmitted = editor.waitForResponse((response) => new URL(response.url()).pathname === `${apiTasks}${taskId}/deliverables/` && response.request().method() === 'POST')
     await dialog.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
     const secondResponse = await resubmitted

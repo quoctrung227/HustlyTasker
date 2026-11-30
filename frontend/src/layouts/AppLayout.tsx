@@ -39,7 +39,7 @@ export function AppLayout() {
     <div className="app-main">
       <div className="topbar">
         <div className="topbar__location">
-          <Button variant="ghost" className="mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Mở menu"><ListIcon aria-hidden="true" /></Button>
+          <Button variant="ghost" className="mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Mở điều hướng"><ListIcon aria-hidden="true" /></Button>
           <span className="topbar__home">Không gian làm việc</span><CaretRightIcon aria-hidden="true" /><span>{section}</span>
         </div>
         <div className="account">

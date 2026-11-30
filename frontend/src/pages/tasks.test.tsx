@@ -105,7 +105,7 @@ describe('Task URL filters and pagination', () => {
     await screen.findByRole('link', { name: task.title })
     const user = userEvent.setup()
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'WORKING')
-    await user.selectOptions(screen.getByLabelText('Mức ưu tiên'), 'URGENT')
+    await user.selectOptions(screen.getByLabelText('Độ ưu tiên'), 'URGENT')
     expect(screen.queryByLabelText('Cấu trúc')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await waitFor(() => expect(workApi.tasks).toHaveBeenLastCalledWith(profileId, workspaceId, { status: 'WORKING', priority: 'URGENT', ordering: '-created_at' }, 1, expect.any(AbortSignal)))
@@ -468,7 +468,7 @@ describe('Task detail reading layout and grouped deadline filters', () => {
     const to = within(group).getByLabelText('Thời hạn đến ngày (UTC)')
     expect(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
     expect(group).not.toContainElement(screen.getByLabelText('Trạng thái'))
-    expect(group).not.toContainElement(screen.getByLabelText('Mức ưu tiên'))
+    expect(group).not.toContainElement(screen.getByLabelText('Độ ưu tiên'))
   })
 
   it('preserves UTC filter boundaries and clears the whole date group through the existing actions', async () => {

@@ -25,10 +25,10 @@ const title = `Phiếu giao dựng video ${runId.slice(0, 8)}`
 const amount = '9007199254740993'
 const formattedAmount = '9.007.199.254.740.993'
 const documents = [
-  { field: 'raw_video_url', label: 'Link video gốc (raw)', action: 'Mở video gốc', url: 'https://example.test/private/raw?file=synthetic' },
-  { field: 'reference_video_url', label: 'Link video tham khảo', action: 'Mở video tham khảo', url: 'https://example.test/reference' },
-  { field: 'template_project_url', label: 'Link dự án mẫu', action: 'Mở dự án mẫu', url: 'https://example.test/template' },
-  { field: 'script_url', label: 'Link kịch bản', action: 'Mở kịch bản', url: 'https://example.test/script' },
+  { field: 'raw_video_url', label: 'Liên kết video gốc', action: 'Mở video gốc', url: 'https://example.test/private/raw?file=synthetic' },
+  { field: 'reference_video_url', label: 'Liên kết video tham khảo', action: 'Mở video tham khảo', url: 'https://example.test/reference' },
+  { field: 'template_project_url', label: 'Liên kết tệp dự án mẫu', action: 'Mở dự án mẫu', url: 'https://example.test/template' },
+  { field: 'script_url', label: 'Liên kết kịch bản', action: 'Mở kịch bản', url: 'https://example.test/script' },
 ] as const
 type BriefTask = {
   id: string; parent_id: string | null; title: string; status: string; deadline: string | null
@@ -93,7 +93,7 @@ test.describe('Vietnamese Task brief — real UI, isolated PostgreSQL and no ext
     await manager.keyboard.press('Enter')
     await dialog.getByLabel('Tên công việc', { exact: true }).fill(title)
     await dialog.getByLabel('Mô tả', { exact: true }).fill('Phiếu dựng video giả lập, không tải nội dung liên kết bên ngoài.')
-    await dialog.getByLabel('Mức ưu tiên', { exact: true }).selectOption('HIGH')
+    await dialog.getByLabel('Độ ưu tiên', { exact: true }).selectOption('HIGH')
     for (const document of documents) await dialog.getByLabel(document.label, { exact: true }).fill(document.url)
     await dialog.getByLabel('Tiền công dự kiến (VNĐ)', { exact: true }).fill(formattedAmount)
     await fillTaskDeadline(dialog, '2027-12-31T18:30')
@@ -117,7 +117,7 @@ test.describe('Vietnamese Task brief — real UI, isolated PostgreSQL and no ext
     await expectTaskDeadline(dialog, '2027-12-31T18:30')
     await expect(dialog.locator('input[type="datetime-local"]')).toHaveCount(0)
     expect(await dialog.getByLabel('Giờ (00–23)', { exact: true }).evaluate((element) => Array.from((element as HTMLSelectElement).options).filter((option) => option.value).map((option) => option.value))).toEqual(Array.from({ length: 24 }, (_, value) => String(value).padStart(2, '0')))
-    await expect(dialog.getByLabel('Link kịch bản', { exact: true })).toHaveAttribute('type', 'url')
+    await expect(dialog.getByLabel('Liên kết kịch bản', { exact: true })).toHaveAttribute('type', 'url')
     const original = await dialog.elementHandle()
     const refreshed = manager.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/me/' && response.request().method() === 'GET')
     await manager.evaluate(() => window.dispatchEvent(new Event('focus')))

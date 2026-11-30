@@ -3,10 +3,10 @@ export const TASK_DOCUMENT_URL_MAX_LENGTH = 2048
 export const MAX_ESTIMATED_COMPENSATION_VND = '999999999999999999'
 
 export const taskDocumentFields = [
-  { key: 'raw_video_url', label: 'Link video gốc (raw)', action: 'Mở video gốc' },
-  { key: 'reference_video_url', label: 'Link video tham khảo', action: 'Mở video tham khảo' },
-  { key: 'template_project_url', label: 'Link dự án mẫu', action: 'Mở dự án mẫu' },
-  { key: 'script_url', label: 'Link kịch bản', action: 'Mở kịch bản' },
+  { key: 'raw_video_url', label: 'Liên kết video gốc', action: 'Mở video gốc' },
+  { key: 'reference_video_url', label: 'Liên kết video tham khảo', action: 'Mở video tham khảo' },
+  { key: 'template_project_url', label: 'Liên kết tệp dự án mẫu', action: 'Mở dự án mẫu' },
+  { key: 'script_url', label: 'Liên kết kịch bản', action: 'Mở kịch bản' },
 ] as const
 export type TaskDocumentField = typeof taskDocumentFields[number]['key']
 export type TaskBrief = Partial<Record<TaskDocumentField, string | null>> & { estimated_compensation_vnd?: string | null }

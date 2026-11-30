@@ -9,6 +9,13 @@ class ErrorCode(str, Enum):
     AI_MIGRATION_REQUIRED = "AI_MIGRATION_REQUIRED"
     ALREADY_DISPATCHED = "ALREADY_DISPATCHED"
     VALIDATION_ERROR = "VALIDATION_ERROR"
+    INPUT_TOO_LARGE = "INPUT_TOO_LARGE"
+    VIDEO_DECODER_UNAVAILABLE = "VIDEO_DECODER_UNAVAILABLE"
+    VIDEO_INVALID = "VIDEO_INVALID"
+    VIDEO_TOO_LARGE = "VIDEO_TOO_LARGE"
+    VIDEO_TOO_LONG = "VIDEO_TOO_LONG"
+    VIDEO_PROCESSING_TIMEOUT = "VIDEO_PROCESSING_TIMEOUT"
+    VIDEO_ANALYSIS_FAILED = "VIDEO_ANALYSIS_FAILED"
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
     PROVIDER_TIMEOUT = "PROVIDER_TIMEOUT"
     INVALID_PROVIDER_RESPONSE = "INVALID_PROVIDER_RESPONSE"
@@ -32,6 +39,13 @@ _MESSAGES = {
     ErrorCode.AI_MIGRATION_REQUIRED: "The live AI database schema is not ready.",
     ErrorCode.ALREADY_DISPATCHED: "This request has already been dispatched.",
     ErrorCode.VALIDATION_ERROR: "The supplied input is not valid.",
+    ErrorCode.INPUT_TOO_LARGE: "The supplied input exceeds the provider input limit.",
+    ErrorCode.VIDEO_DECODER_UNAVAILABLE: "The isolated video decoder is unavailable.",
+    ErrorCode.VIDEO_INVALID: "The video is invalid or its codec is unsupported.",
+    ErrorCode.VIDEO_TOO_LARGE: "The uploaded video exceeds the file size limit.",
+    ErrorCode.VIDEO_TOO_LONG: "The video exceeds the duration limit.",
+    ErrorCode.VIDEO_PROCESSING_TIMEOUT: "Video processing exceeded its time limit.",
+    ErrorCode.VIDEO_ANALYSIS_FAILED: "The video analysis did not complete.",
     ErrorCode.PROVIDER_UNAVAILABLE: "The provider is unavailable.",
     ErrorCode.PROVIDER_TIMEOUT: "The provider deadline was exceeded.",
     ErrorCode.INVALID_PROVIDER_RESPONSE: "The provider response is not valid.",
@@ -57,7 +71,8 @@ _FIELD_NAMES = frozenset({
     "issues", "suggested_actions", "uncertainty", "category", "action",
     "rationale", "limits", "control", "scenario_id", "payload",
     "proposal_revision", "confirmed", "idempotency_key",
-    "feedback_text", "task_count", "estimated_hours",
+    "feedback_text", "task_count", "estimated_hours", "video", "share_consent", "observations", "requirements",
+    "accept_partial",
 })
 
 
@@ -80,3 +95,10 @@ class AIError(Exception):
     def as_public_error(self):
         """Transport-neutral data; HTTP/client mapping is a future code slice."""
         return {"code": self.code.value, "message": self.message, "fields": self.fields}
+
+
+class InvalidFrameObservations(AIError):
+    """The matched frame has no substantive findings."""
+
+    def __init__(self):
+        super().__init__(ErrorCode.INVALID_PROVIDER_RESPONSE)

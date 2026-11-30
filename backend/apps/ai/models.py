@@ -106,6 +106,7 @@ class AiDispatch(models.Model):
     class Feature(models.TextChoices):
         TASK_PLAN = "task_plan", "Task plan"
         FEEDBACK_ANALYSIS = "feedback_analysis", "Feedback analysis"
+        VIDEO_ANALYSIS = "video_analysis", "Video reference analysis"
 
     class Status(models.TextChoices):
         RESERVED = "RESERVED", "Reserved"
@@ -158,7 +159,10 @@ class AiDispatch(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("actor", "profile", "workspace", "feature", "execution_mode", "key_digest"), name="ai_disp_identity_unique"),
             models.UniqueConstraint(fields=("proposal",), condition=models.Q(proposal__isnull=False), name="ai_disp_one_per_proposal"),
-            models.CheckConstraint(condition=models.Q(feature__in=("task_plan", "feedback_analysis")), name="ai_disp_feature_valid"),
+            models.CheckConstraint(condition=models.Q(feature__in=("task_plan", "feedback_analysis", "video_analysis")), name="ai_disp_feature_valid"),
+            models.CheckConstraint(condition=(~models.Q(feature="video_analysis") | models.Q(
+                execution_mode="GROQ_LIVE", provider="groq", model="qwen/qwen3.8-27b", proposal__isnull=True,
+            )), name="ai_disp_video_origin"),
             models.CheckConstraint(
                 condition=(
                     models.Q(execution_mode="FIXTURE", provider="fixture")
@@ -281,3 +285,58 @@ class AiDispatchReservation(models.Model):
             models.CheckConstraint(condition=(models.Q(settled_amount__isnull=True) | models.Q(settled_amount__gte=0, settled_amount__lte=models.F("amount"))), name="ai_res_settled_bounds"),
             models.CheckConstraint(condition=(models.Q(status="HELD", settled_amount__isnull=True) | models.Q(status="SETTLED", settled_amount__isnull=False) | models.Q(status="RELEASED", settled_amount__isnull=False, settled_amount=0)), name="ai_res_lifecycle"),
         ]
+
+
+class AiVideoAnalysis(models.Model):
+    """Scoped, temporary structured result. Binary media lives only in the decoder."""
+
+    class Status(models.TextChoices):
+        PROCESSING = "PROCESSING", "Processing"
+        SUCCEEDED = "SUCCEEDED", "Succeeded"
+        FAILED = "FAILED", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    profile = models.ForeignKey("workspace.Profile", on_delete=models.PROTECT, related_name="+")
+    workspace = models.ForeignKey("workspace.Workspace", on_delete=models.PROTECT, related_name="+")
+    proposal = models.OneToOneField(AiProposal, null=True, blank=True, on_delete=models.PROTECT, related_name="video_analysis")
+    key_digest = models.CharField(max_length=64)
+    upload_digest = models.CharField(max_length=64)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PROCESSING)
+    result = models.JSONField(null=True, blank=True)
+    error_code = models.CharField(max_length=32, blank=True, default="")
+    synthesis_key_digest = models.CharField(max_length=64, blank=True, default="")
+    synthesis_body_digest = models.CharField(max_length=64, blank=True, default="")
+    synthesis_error_code = models.CharField(max_length=32, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    expires_at = models.DateTimeField()
+    scrubbed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("actor", "profile", "workspace", "key_digest"), name="ai_vid_scope_key_unique"),
+            models.CheckConstraint(condition=models.Q(key_digest__regex=r"^[0-9a-f]{64}$", upload_digest__regex=r"^[0-9a-f]{64}$"), name="ai_vid_digests_valid"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")), name="ai_vid_expiry_order"),
+            models.CheckConstraint(condition=(
+                models.Q(status="PROCESSING", error_code="", result__isnull=True, scrubbed_at__isnull=True)
+                | (models.Q(status="FAILED", result__isnull=True, scrubbed_at__isnull=True) & ~models.Q(error_code=""))
+                | models.Q(status="SUCCEEDED", error_code="", result__isnull=False, scrubbed_at__isnull=True)
+                | models.Q(status="SUCCEEDED", error_code="", result__isnull=True,
+                           scrubbed_at__isnull=False, scrubbed_at__gte=models.F("expires_at"))
+            ), name="ai_vid_lifecycle"),
+            models.CheckConstraint(condition=(
+                models.Q(synthesis_key_digest="", synthesis_body_digest="", proposal__isnull=True, synthesis_error_code="")
+                | models.Q(status="SUCCEEDED", synthesis_key_digest__regex=r"^[0-9a-f]{64}$",
+                           synthesis_body_digest__regex=r"^[0-9a-f]{64}$")
+                & (models.Q(proposal__isnull=True) | models.Q(synthesis_error_code=""))
+            ), name="ai_vid_synthesis_claim"),
+        ]
+        indexes = [models.Index(fields=("expires_at",), condition=models.Q(result__isnull=False), name="ai_vid_result_expiry_idx")]
+
+    def clean(self):
+        super().clean()
+        if self.workspace_id and self.profile_id and self.workspace.profile_id != self.profile_id:
+            raise ValidationError({"workspace": "Workspace does not belong to this Profile."})
+        if self.proposal_id and any(getattr(self, key) != getattr(self.proposal, key)
+                                    for key in ("actor_id", "profile_id", "workspace_id")):
+            raise ValidationError({"proposal": "Proposal and video analysis scopes must match."})

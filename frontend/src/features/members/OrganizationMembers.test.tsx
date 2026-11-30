@@ -117,7 +117,7 @@ describe('organization roster and invitation authority', () => {
     expect(await screen.findByText('Thành viên tạm ngừng')).toBeInTheDocument()
     expect(screen.getByText('Thành viên · Không hoạt động')).toBeInTheDocument()
     expect(screen.getByText('Chủ sở hữu · Đang hoạt động')).toBeInTheDocument()
-    expect(screen.getByText(/Thành viên tổ chức và quyền Workspace được quản lý độc lập/)).toBeInTheDocument()
+    expect(screen.getByText(/Thành viên tổ chức và quyền trong không gian làm việc được quản lý độc lập/)).toBeInTheDocument()
     expect(screen.queryByText(owner.id)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Đổi vai trò|Loại thành viên/ })).not.toBeInTheDocument()
   })

@@ -1,0 +1,24 @@
+.ai-video-methods { min-width: 0; padding: 0; margin-inline: 0; margin-block: 24px 12px; border: 0; }
+.ai-video-methods p { width: 100%; }
+.ai-video-card { display: grid; gap: 20px; min-width: 0; }
+.ai-video-steps { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: 10px 16px; margin: 0; }
+.ai-video-steps li { display: flex; align-items: center; gap: 8px; color: var(--color-muted); font-size: 14px; }
+.ai-video-steps li span { display: grid; place-items: center; width: 25px; height: 25px; flex: none; border-radius: 50%; border: 1px solid var(--color-border); }
+.ai-video-steps li[aria-current="step"] { color: var(--color-ink); font-weight: 700; }
+.ai-video-steps li[aria-current="step"] span { color: var(--color-on-primary); background: var(--color-primary); border-color: var(--color-primary); }
+.ai-video-drop { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1px dashed var(--color-primary); border-radius: var(--radius-card); background: var(--color-canvas); }
+.ai-video-drop > .field { flex: 1; min-width: 0; }
+.ai-video-selected { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; overflow-wrap: anywhere; }
+.ai-video-selected > div { flex: 1; min-width: 0; }
+.ai-video-preview { display: block; width: 100%; max-height: 420px; border-radius: var(--radius-card); background: var(--color-ink); }
+.ai-video-consent { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-block: 8px; cursor: pointer; }
+.ai-video-consent input { accent-color: var(--color-primary); flex: none; width: 18px; height: 18px; margin-top: 4px; }
+.ai-video-meta { display: grid; gap: 8px 20px; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); margin: 0; }
+.ai-video-meta dt { color: var(--color-muted); font-size: 13px; }
+.ai-video-meta dd { font-weight: 650; margin: 0; }
+.ai-video-frames { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-inline-start: 18px; margin: 0; }
+.ai-video-fields, .ai-video-findings { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; margin: 0; }
+.ai-video-findings { padding: 14px; background: var(--color-canvas); border-radius: var(--radius-control); }
+.ai-video-finding { display: grid; gap: 4px; min-width: 0; }
+.ai-video-finding + .ai-video-finding { border-block-start: 1px solid var(--color-border); padding-block-start: 12px; }
+.ai-video-finding-text { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }

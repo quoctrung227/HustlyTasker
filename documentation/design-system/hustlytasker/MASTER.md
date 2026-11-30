@@ -1,5 +1,57 @@
 # HustlyTasker web design system
 
+## Video reference generator — 2026-11-28
+
+Keep the existing Generator route, shared form controls, teal/neutral palette
+and draft confirmation. Show the video route first while available and keep
+the text choice visible. Use three steps with a labelled keyboard file picker
+next to the drop region, local media preview, named status feedback, explicit
+Groq consent and a focusable result heading. Pending work is cancellable and
+object URLs are released on file and scope changes. Show dated expiry and
+frame IDs with actual timestamps alongside findings. Indicate sampled
+coverage and unavailable audio in text. Followed targeted UI UX Pro Max searches
+for drag alternatives and React cancellation.
+
+The quality review groups findings under **Quan sát từ video mẫu**, **Gợi ý kỹ
+thuật dựng**, and **Nội dung cần xác minh**. Source text and frame citations
+remain read-only. Managers can deselect observations and enter corrections under
+**Yêu cầu bổ sung của quản lý**. Optional techniques require an unchecked-by-default
+checkbox with a visible label and the finding plus frame reference as its
+accessible description. The verification group is read-only. Announce one
+selection summary and use existing tokens, focus rings and pending/error states.
+Focused UI UX Pro Max searches covered compact control semantics, form labels and
+submit feedback. The React stack search informed deriving groups and counts from
+the scoped result and using controlled checkboxes.
+
+Partial results use the existing Alert above the findings to show completed
+and planned frames. Show each failed frame with its timestamp and safe reason,
+then report the remaining unprocessed count when applicable. A native checkbox
+starts unchecked and references the count and failure details. A visible
+text-generator action is available when the selected findings lack direct
+evidence. The focused UI UX Pro Max UX and React searches informed accessible
+recovery, derived counts and controlled consent. Isolated Playwright verified
+keyboard operation, axe and layout at 375 px.
+
+## Vietnamese locale and feedback source selection — 2026-11-28
+
+Use shared Vietnamese labels for Task status and priority and for workspace
+roles with distinct capabilities. Keep database and API enum values intact.
+Use `vi-VN` date, number and exact amount formatting. The text Generator's
+proposal dates use the shared keyboard-operable date and 24-hour time controls.
+Localized prompts leave names, technical identifiers and verbatim user quotes
+intact. Native month controls depend on browser locale and carry a Vietnamese
+label and period hint.
+
+Feedback select-all uses explicit controls, an announced count and cancellable
+loading across comment pages. Preserve selections on recoverable errors and
+explain when a source or input token limit requires reducing the selection.
+Keep linked error summaries and inline errors. Scope changes clear results and
+abort pending work. Use the existing teal/neutral palette and spacing.
+Targeted UI UX Pro Max searches covered error-summary validation, announcement
+of changing counts, date and number localization, controlled date inputs and
+React cleanup of pending requests. The same controls are used in the Analytics
+date range and Task filters. Their canonical API date strings are preserved.
+
 ## HT-AI-MVP — Smart Task Generator and Feedback Analyzer
 
 Live AI forms keep the existing teal and neutral tokens, native dialogs, cards,

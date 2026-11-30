@@ -95,7 +95,7 @@ test(`${providerName} wire flow with fake transport saves the edited estimate fo
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Đã tạo công việc', exact: true })).toBeVisible()
   await expect(page.getByText('Đã lưu: 3,25 giờ', { exact: true })).toBeVisible()
-  const taskLink = page.getByRole('link', { name: 'Mở công việc item_1', exact: true })
+  const taskLink = page.getByRole('link', { name: 'Mở công việc 1', exact: true })
   await expect(taskLink).toHaveAttribute('href', `${scope().tasks}/${taskId}`)
   await taskLink.click()
   await expect(page).toHaveURL(`${scope().tasks}/${taskId}`)

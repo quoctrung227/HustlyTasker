@@ -73,7 +73,7 @@ async function openWorkspaceThroughNavigation(page: Page) {
 async function submitFromUI(page: Page, taskId: string, product: string): Promise<Deliverable> {
   await page.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nộp sản phẩm', exact: true })
-  await dialog.getByLabel('Link sản phẩm hoàn thành', { exact: true }).fill(product)
+  await dialog.getByLabel('Liên kết sản phẩm bàn giao', { exact: true }).fill(product)
   const request = page.waitForResponse((response) => new URL(response.url()).pathname === `${apiTasks}${taskId}/deliverables/` && response.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
   const response = await request
@@ -102,7 +102,7 @@ test('MVP acceptance: one UI-created Task passes assignment, execution, revision
   await expect(dialog.getByLabel('Tên công việc', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await dialog.getByLabel('Tên công việc', { exact: true }).fill(taskTitle)
   await dialog.getByLabel('Mô tả', { exact: true }).fill('Created, assigned and reviewed only through the React MVP.')
-  await dialog.getByLabel('Mức ưu tiên', { exact: true }).selectOption('HIGH')
+  await dialog.getByLabel('Độ ưu tiên', { exact: true }).selectOption('HIGH')
   await fillTaskDeadline(dialog, '2027-01-25T16:30')
   const createdResponse = page.waitForResponse((response) => new URL(response.url()).pathname === apiTasks && response.request().method() === 'POST')
   await dialog.getByRole('button', { name: 'Tạo công việc', exact: true }).click()

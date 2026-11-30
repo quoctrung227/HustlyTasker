@@ -79,7 +79,7 @@ describe('Trash page and server capabilities', () => {
   it('supports type filters and resets pagination', async () => {
     renderTrash('/trash?page=2')
     await screen.findByText('Thùng rác trống')
-    await userEvent.click(screen.getByRole('button', { name: 'Task' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Công việc' }))
     await waitFor(() => expect(trashApi.list).toHaveBeenLastCalledWith({ object_type: 'TASK' }, 1, expect.any(AbortSignal)))
     expect(screen.getByTestId('trash-location')).toHaveTextContent('/trash?object_type=TASK')
   })

@@ -1,5 +1,17 @@
 ---
 
+# HT-AI-MVP — Video schema and implementation authorization
+
+On 2026-11-28 Owner approved `ai.0005_video_analysis`, scoped structured
+result persistence, 24-hour access expiry, explicit payload scrub, and up to
+three synthetic-image requests followed by at most one text synthesis subject
+to existing quotas. This approval covers implementation and isolated tests.
+Development migration, live video acceptance and automatic scheduling remain
+separate gates. Owner authorized clearing the value in tracked `.env.example`.
+See [video implementation](AI_MVP.md#video-reference-implementation-and-owner-acceptance-2026-11-28).
+
+---
+
 # HT-AI-MVP — Groq Free integration authorization
 
 On 2026-11-27 the Owner approved the Groq provider wiring and the narrow schema

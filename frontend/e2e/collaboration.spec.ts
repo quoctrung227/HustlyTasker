@@ -185,7 +185,7 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
       const submit = async (taskId: string, url: string) => {
         await page.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
         const dialog = page.getByRole('dialog', { name: 'Nộp sản phẩm', exact: true })
-        await dialog.getByLabel('Link sản phẩm hoàn thành', { exact: true }).fill(url)
+        await dialog.getByLabel('Liên kết sản phẩm bàn giao', { exact: true }).fill(url)
         const response = page.waitForResponse((item) => new URL(item.url()).pathname === `${apiTasks}${taskId}/deliverables/` && item.request().method() === 'POST')
         await dialog.getByRole('button', { name: 'Nộp sản phẩm', exact: true }).click()
         const saved = await response
@@ -260,7 +260,9 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
     const before = await page.request.get('/api/v1/notifications/unread-count/')
     const beforeCount = (await before.json() as { unread_count: number }).unread_count
     expect((await page.request.post(`/api/v1/notifications/${unread.id}/read/`, { data: {} })).status()).toBe(403)
-    await page.getByRole('article').filter({ has: page.getByRole('heading', { name: unread.title, exact: true }) }).filter({ has: page.getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }) }).first().getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click()
+    const read = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/v1/notifications/${unread.id}/read/` && response.request().method() === 'POST')
+    await page.getByRole('article').filter({ has: page.getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }) }).first().getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click()
+    expect((await read).status()).toBe(200)
     await expect.poll(async () => (await (await page.request.get('/api/v1/notifications/unread-count/')).json() as { unread_count: number }).unread_count).toBe(beforeCount - 1)
     await page.getByLabel('Trạng thái thông báo', { exact: true }).selectOption('read')
     await expect(page.getByRole('article')).not.toHaveCount(0)

@@ -105,7 +105,7 @@ describe('Task creation and editing', () => {
     const dialog = screen.getByRole('dialog', { name: 'Tạo công việc' })
     await user.type(screen.getByLabelText('Tên công việc'), '  Viết báo cáo  ')
     await user.type(screen.getByLabelText('Mô tả'), 'Nội dung cần làm')
-    await user.selectOptions(screen.getByLabelText('Mức ưu tiên'), 'HIGH')
+    await user.selectOptions(screen.getByLabelText('Độ ưu tiên'), 'HIGH')
     await fillDeadline('30/10/2026', '15', '00')
     await user.click(within(dialog).getByRole('button', { name: 'Tạo công việc' }))
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith(task))
@@ -127,7 +127,7 @@ describe('Task creation and editing', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Chỉnh sửa công việc' }))
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
-    await user.selectOptions(screen.getByLabelText('Mức ưu tiên'), 'URGENT')
+    await user.selectOptions(screen.getByLabelText('Độ ưu tiên'), 'URGENT')
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
     expect(props.onUpdate).toHaveBeenCalledWith({ priority: 'URGENT' }, expect.any(AbortSignal))
   })
@@ -220,8 +220,8 @@ describe('Task document and compensation brief', () => {
       script_url: 'https://docs.google.com/document/d/synthetic/edit',
     }
     for (const [label, value] of [
-      ['Link video gốc (raw)', documents.raw_video_url], ['Link video tham khảo', documents.reference_video_url],
-      ['Link dự án mẫu', documents.template_project_url], ['Link kịch bản', documents.script_url],
+      ['Liên kết video gốc', documents.raw_video_url], ['Liên kết video tham khảo', documents.reference_video_url],
+      ['Liên kết tệp dự án mẫu', documents.template_project_url], ['Liên kết kịch bản', documents.script_url],
     ]) fireEvent.change(screen.getByLabelText(label as string), { target: { value } })
     const pay = screen.getByLabelText('Tiền công dự kiến (VNĐ)')
     fireEvent.change(pay, { target: { value: '9007199254740993' } })
@@ -236,7 +236,7 @@ describe('Task document and compensation brief', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Chỉnh sửa công việc' }))
     expect(screen.getByLabelText('Tiền công dự kiến (VNĐ)')).toHaveValue('500.000')
-    for (const label of ['Link video gốc (raw)', 'Link video tham khảo', 'Link dự án mẫu', 'Link kịch bản', 'Tiền công dự kiến (VNĐ)']) {
+    for (const label of ['Liên kết video gốc', 'Liên kết video tham khảo', 'Liên kết tệp dự án mẫu', 'Liên kết kịch bản', 'Tiền công dự kiến (VNĐ)']) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: '' } })
     }
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
@@ -261,7 +261,7 @@ describe('Task document and compensation brief', () => {
     const { props } = edit({ task: { ...task, deadline: '2026-10-30T15:00:18.123Z' } })
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Chỉnh sửa công việc' }))
-    await user.selectOptions(screen.getByLabelText('Mức ưu tiên'), 'HIGH')
+    await user.selectOptions(screen.getByLabelText('Độ ưu tiên'), 'HIGH')
     expect(screen.queryByLabelText(/giây/i)).not.toBeInTheDocument()
     expect(screen.getByRole('dialog').querySelector('input[type="datetime-local"]')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
@@ -272,10 +272,10 @@ describe('Task document and compensation brief', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Tạo công việc' }))
     await user.type(screen.getByLabelText('Tên công việc'), 'Bản nháp nguyên liệu')
-    fireEvent.change(screen.getByLabelText('Link kịch bản'), { target: { value } })
+    fireEvent.change(screen.getByLabelText('Liên kết kịch bản'), { target: { value } })
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tạo công việc' }))
-    expect(screen.getByLabelText('Link kịch bản')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Link kịch bản')).toHaveValue(value)
+    expect(screen.getByLabelText('Liên kết kịch bản')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Liên kết kịch bản')).toHaveValue(value)
     expect(props.onCreate).not.toHaveBeenCalled()
   })
   it.each(['-1', '1.5', '1e3', '1000000000000000000'])('blocks invalid/overflow money draft %s without mutation', async (value) => {
@@ -294,11 +294,11 @@ describe('Task document and compensation brief', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Tạo công việc' }))
     await user.type(screen.getByLabelText('Tên công việc'), 'Bản nháp không gửi lại')
-    fireEvent.change(screen.getByLabelText('Link video gốc (raw)'), { target: { value: 'https://example.test/raw' } })
+    fireEvent.change(screen.getByLabelText('Liên kết video gốc'), { target: { value: 'https://example.test/raw' } })
     fireEvent.change(screen.getByLabelText('Tiền công dự kiến (VNĐ)'), { target: { value: '0' } })
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tạo công việc' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Hãy kiểm tra danh sách công việc trước khi gửi lại.')
-    expect(screen.getByLabelText('Link video gốc (raw)')).toHaveValue('https://example.test/raw')
+    expect(screen.getByLabelText('Liên kết video gốc')).toHaveValue('https://example.test/raw')
     expect(screen.getByLabelText('Tiền công dự kiến (VNĐ)')).toHaveValue('0')
     expect(onCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ estimated_compensation_vnd: '0' }), expect.any(AbortSignal))
   })
@@ -308,12 +308,12 @@ describe('Task document and compensation brief', () => {
     await user.click(screen.getByRole('button', { name: 'Tạo công việc' }))
     const dialog = screen.getByRole('dialog')
     await user.type(screen.getByLabelText('Tên công việc'), 'Bản nháp đang mở')
-    fireEvent.change(screen.getByLabelText('Link kịch bản'), { target: { value: 'https://example.test/script-draft' } })
+    fireEvent.change(screen.getByLabelText('Liên kết kịch bản'), { target: { value: 'https://example.test/script-draft' } })
     fireEvent.change(screen.getByLabelText('Tiền công dự kiến (VNĐ)'), { target: { value: '500.000' } })
     rerender(<TaskCreate {...props} onCreate={(input, signal) => props.onCreate(input, signal)} />)
     expect(screen.getByRole('dialog')).toBe(dialog)
     expect(screen.getByLabelText('Tên công việc')).toHaveValue('Bản nháp đang mở')
-    expect(screen.getByLabelText('Link kịch bản')).toHaveValue('https://example.test/script-draft')
+    expect(screen.getByLabelText('Liên kết kịch bản')).toHaveValue('https://example.test/script-draft')
     expect(screen.getByLabelText('Tiền công dự kiến (VNĐ)')).toHaveValue('500.000')
     expect(props.onCreate).not.toHaveBeenCalled()
   })
@@ -363,7 +363,7 @@ describe('Task assignment', () => {
     assign({ task: { ...task, active_assignment: { id: 'assignment-a', profile_membership_id: 'editor-a', assigned_at: task.created_at } } })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Thay đổi phân công' }))
     expect(screen.getByRole('button', { name: 'Kiểm tra thay đổi' })).toBeDisabled()
-    expect(screen.getByText('Không có Editor phù hợp trong trang này.')).toBeInTheDocument()
+    expect(screen.getByText('Trang này chưa có thành viên đủ điều kiện nhận việc.')).toBeInTheDocument()
   })
   it('paginates the sanitized roster and clears a selected identity', async () => {
     const { props } = assign({ members: { count: 41, next: '/unfollowed', previous: null, results: [member('editor-a')] } })

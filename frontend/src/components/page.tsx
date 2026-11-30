@@ -22,8 +22,16 @@ export function PageHeader({ eyebrow, title, description, action, back }: {
   </header>
 }
 
+const dateFormatter = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+const timeFormatter = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 export function dateLabel(value: string) {
-  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value))
+  return dateFormatter.format(new Date(value))
+}
+
+export function dateTimeLabel(value: string) {
+  const date = new Date(value)
+  return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`
 }
 
 export function periodLabel(value: string | null) {

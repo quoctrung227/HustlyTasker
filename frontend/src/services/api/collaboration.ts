@@ -170,10 +170,10 @@ export const DELIVERABLE_URL_MAX_LENGTH = 500
 /** New submissions are links; legacy read payloads remain unchanged above. */
 export function deliverableSubmissionError(value: string): string | null {
   const clean = value.trim()
-  if (!clean) return 'Nhập link sản phẩm hoàn thành.'
-  if (Array.from(clean).length > DELIVERABLE_URL_MAX_LENGTH) return 'Link sản phẩm tối đa 500 ký tự.'
+  if (!clean) return 'Nhập liên kết sản phẩm bàn giao.'
+  if (Array.from(clean).length > DELIVERABLE_URL_MAX_LENGTH) return 'Liên kết sản phẩm bàn giao tối đa 500 ký tự.'
   if (Array.from(value).some((character) => character.charCodeAt(0) <= 31 || (character.charCodeAt(0) >= 127 && character.charCodeAt(0) <= 159) || (character.length === 1 && /[\uD800-\uDFFF]/u.test(character)))) {
-    return 'Link sản phẩm chứa ký tự không hợp lệ. Vui lòng kiểm tra lại.'
+    return 'Liên kết sản phẩm bàn giao chứa ký tự không hợp lệ. Vui lòng kiểm tra lại.'
   }
   if (!safeDeliverableUrl(clean)) return 'Nhập liên kết HTTP(S) hợp lệ dẫn tới sản phẩm hoàn thành.'
   return null

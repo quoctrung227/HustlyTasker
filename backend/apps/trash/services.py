@@ -164,11 +164,11 @@ def _calendar_year(at):
 
 
 def _ai_references(scope):
-    from apps.ai.models import AiBudgetBucket, AiDispatch, AiOperation, AiProposal
+    from apps.ai.models import AiBudgetBucket, AiDispatch, AiOperation, AiProposal, AiVideoAnalysis
     plans = scope["plans"]
     with connection.cursor() as cursor:
         tables = set(connection.introspection.table_names(cursor))
-    for model in (AiProposal, AiOperation, AiDispatch, AiBudgetBucket):
+    for model in (AiProposal, AiOperation, AiDispatch, AiBudgetBucket, AiVideoAnalysis):
         if model._meta.db_table not in tables:
             continue
         query = Q(profile_id__in=plans[Profile])

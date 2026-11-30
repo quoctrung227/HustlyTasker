@@ -1,13 +1,22 @@
 # HUSTLYTASKER REQUIREMENT STATUS
 
+## HT-AI-MVP video reference and Vietnamese UX — 2026-11-28
+
+| Requirement | Current scope |
+|---|---|
+| Video reference | Development has `ai.0005_video_analysis` with 48 migrations and a clean plan. The single-frame live path passed technically. Offline replay verifies the subsequent Vision and synthesis grounding guard, explicit technique approval and 3.25-hour persistence. Three-frame fake rehearsal is evidence for selection and pacing. Live multi-frame acceptance remains pending. |
+| Feedback Analyzer | Individual and bulk selection across eligible comment pages, explicit selection count and source/input limit errors. Existing scope and verbatim citation validation apply. |
+| Vietnamese UI | Shared status, priority, role, date, number and amount labels throughout the existing workflow. Browser-native month pickers may reflect browser locale. |
+| AI language | Both provider prompts request Vietnamese generation. Quotes and user content retain original text. Updated prompts await separately approved live quality checks. |
+
 ## HT-AI-MVP — 2026-11-27
 
 | Requirement | Current evidence |
 |---|---|
-| Smart Task Generator | Live integration in source. Flat editable drafts, selected confirmation, expiry/rejection, existing Task service. |
-| Feedback Analyzer | Live integration in source. Selected/manual feedback, validated verbatim evidence, editable advisory suggestions. |
+| Smart Task Generator | Isolated Groq live acceptance passed. One flat draft, explicit confirmation and 3.25-hour edited estimate persisted and read back. |
+| Feedback Analyzer | Isolated Groq live acceptance passed. All three findings have verbatim source quotes and business data stayed unchanged. |
 | Provider, policy and migration | AI 0004 was the sole development rollout after verified backup and isolated rehearsal. History is 47, plan empty, legacy rows preserved and live off. |
-| Groq Free provider | Implemented selector, separate Groq quota and durable attempt cap for both features. Isolated AI regression and development read-only smoke passed. Groq key is missing and real calls await separate Owner approval. [Contract and setup](AI_MVP.md#groq-free-provider-integration) |
+| Groq Free provider | Three keyless runner rehearsals passed. Both isolated real requests returned HTTP 200, with strict validation and provider-reported usage. Free tier confirmed by Owner. Actual invoice unverified. Development live remains off. [Handover](HANDOVER.md#ht-ai-mvp-resumed-groq-controlled-live-acceptance--2026-11-27) |
 | Estimated duration | Editable in AI preview. Confirm persists the validated decimal or null in Task. Isolated read/write checks passed. Development schema and read-only regression verified, with all legacy estimates NULL. |
 | Evaluation | Offline schema, evidence, rubric and metrics harness. Owner datasets unavailable at checked paths and real evaluation pending. |
 

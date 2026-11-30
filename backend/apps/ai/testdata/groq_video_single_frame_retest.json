@@ -1,0 +1,59 @@
+{
+    "provenance":  "Synthetic fixture extracted from the 2026-11-28 controlled Groq F1 retest",
+    "vision":  {
+                   "frame_id":  "F1",
+                   "observations":  [
+                                        {
+                                            "category":  "VERIFY",
+                                            "certainty":  "OBSERVED",
+                                            "description":  "Nền màu xanh rêu đang chuyển động dọc, khiến không gian trắng dưới cùng cuối khung gần như biến mất."
+                                        },
+                                        {
+                                            "category":  "GRAPHICS",
+                                            "certainty":  "OBSERVED",
+                                            "description":  "Một hình vuông màu vàng (xấp xỉ #F6C744) đặt lệch về phía bên phải trên nền xanh."
+                                        },
+                                        {
+                                            "category":  "TYPOGRAPHY",
+                                            "certainty":  "OBSERVED",
+                                            "description":  "Tiêu đề \u0027MỞ ĐẦU\u0027 là chữ hoa màu trắng, đậm, đi kèm một gạch chân màu vàng."
+                                        },
+                                        {
+                                            "category":  "TYPOGRAPHY",
+                                            "certainty":  "OBSERVED",
+                                            "description":  "Dòng phụ đề \u0027HUSTLYTASKER DEMO 01\u0027 dùng font chữ kỹ thuật số (monospace) nhỏ hơn, màu trắng."
+                                        },
+                                        {
+                                            "category":  "TRANSITIONS",
+                                            "certainty":  "INFERRED",
+                                            "description":  "Nội dung gần như trùng khớp giữa các trạng thái cho thấy đây là một khung duy nhất đang thực hiện hiệu ứng trượt lên."
+                                        },
+                                        {
+                                            "category":  "VERIFY",
+                                            "certainty":  "UNKNOWN",
+                                            "description":  "Chưa rõ tổng thời lượng và các scene tiếp theo do đây là dữ liệu tĩnh từ một thời điểm duy nhất."
+                                        }
+                                    ],
+                   "timestamp_ms":  0
+               },
+    "synthesis":  {
+                      "assumptions":  [
+                                          "Khung F1 là khung duy nhất và thời lượng intro là 6 giây như yêu cầu.",
+                                          "Màu nền được mô tả là xanh teal, gần với mã màu #008080.",
+                                          "Font chữ sans-serif đậm cho tiêu đề và phụ đề, không có yêu cầu cụ thể về loại font nên có thể dùng Helvetica Bold hoặc Arial Bold.",
+                                          "Định dạng xuất video là MP4 với độ phân giải 640×360."
+                                      ],
+                      "tasks":  [
+                                    {
+                                        "title":  "Dựng intro 6 giây theo mô tả khung F1",
+                                        "description":  "Sử dụng phần mềm dựng video (ví dụ Adobe Premiere, DaVinci Resolve hoặc phần mềm miễn phí tương đương) để tạo video intro 6 giây:\n1. Tạo nền màu xanh teal (#008080) di chuyển dọc suốt 6 giây để tạo cảm giác chuyển động.\n2. Đặt một hình vuông màu vàng (#F6C744) lệch về phía bên phải, cố định trong suốt thời gian.\n3. Thêm tiêu đề \"MỞ ĐẦU\" ở phía trái, chữ hoa màu trắng, font sans-serif đậm, có gạch chân màu vàng.\n4. Thêm phụ đề \"HUSTLYTASKER DEMO 01\" ngay dưới tiêu đề, font monospace hoặc sans-serif nhỏ hơn, màu trắng.\n5. Áp dụng cắt thẳng (cut) để chuyển cảnh nếu cần, không thêm hiệu ứng chuyển tiếp phức tạp.\n6. Xuất video ở định dạng MP4, độ phân giải 640×360, khung hình 30fps.\n7. Đảm bảo thời lượng chính xác 6 giây và kiểm tra tính nhất quán với mô tả quan sát.",
+                                        "priority":  "HIGH",
+                                        "estimated_hours":  null
+                                    }
+                                ],
+                      "warnings":  [
+                                       "Không có thông tin về âm thanh, vì vậy không thêm nhạc hoặc âm hiệu.",
+                                       "Thời lượng và các cảnh tiếp theo không xác định, nên chỉ thực hiện intro 6 giây duy nhất."
+                                   ]
+                  }
+}

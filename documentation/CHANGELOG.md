@@ -1,5 +1,82 @@
 # CHANGELOG
 
+## Unreleased — 2026-11-28 — Continue after an empty video frame result
+
+- Continue to the next frame after a reconciled empty-list or blank-description
+  response for the current frame. Keep safety stops and count every send.
+- Preserve noncontiguous successful frames and list recorded failures. Require
+  a direct observation for all new video proposals and consent for partial ones.
+- Replay the recorded empty first frame in focused Django and browser tests.
+
+## Unreleased — 2026-11-28 — Partial video analysis recovery
+
+- Retain validated frame results on a known frame failure within the existing
+  schema. Report the failed frame and completed/expected count.
+- Require explicit consent and direct evidence before drafting from a partial
+  result. Offer the existing text generator when the video lacks evidence.
+- Keep blank observations invalid and replay the three synthetic Qwen responses
+  in focused regression tests.
+
+## Unreleased — 2026-11-28 — Video grounding and manager review
+
+- Separate visual evidence, approved production techniques, unverified
+  claims and manager input in the existing video review flow.
+- Reclassify unsupported vision claims, verify selected provenance, and
+  reject recognizable unsupported technical requirements in video drafts.
+- Add offline replay of the two real synthetic completions and a paced,
+  four-dispatch fake runner over three actual extracted JPEGs.
+
+## Unreleased — 2026-11-28 — Groq single-frame controlled retest
+
+- Added ACL-restricted acceptance receipts for synthetic content and
+  provider usage before validation. The revised harness passed 15 guard
+  tests and four fake runner scenarios.
+- The live Qwen/GPT-OSS pair passed strict schema, quota and isolated Task
+  persistence checks. Recorded the motion-grounding flaw that remains for
+  Owner review. Development data and migration state were preserved.
+
+## Unreleased — 2026-11-28 — Groq Vision token accounting
+
+- Accept structurally valid vision usage below the documented image allowance
+  and log the count discrepancy. Keep the original reported usage and the
+  separate reference estimate. Retain the full per-dispatch reservation in
+  the shared and model rolling quotas for that response.
+- Prepare a separate controlled retest window with a durable two-attempt
+  ceiling, a 61-second interval and an exact 908/355-token fake response.
+  Keep the stopped historical window and its receipts intact.
+
+## Unreleased — 2026-11-28 — Controlled video acceptance
+
+- Added a dedicated synthetic acceptance runner and a durable dispatch guard
+  for one bounded Groq window. Validated the complete flow and failure cases
+  using fake transport on isolated PostgreSQL.
+- The real window stopped after one Qwen response reported usage below the
+  existing image accounting floor. The dispatch latch and evidence were
+  retained. Development schema and data were preserved.
+
+## Unreleased — 2026-11-28 — Video reference analysis
+
+- Added an opt-in video lane with consent, local isolated FFmpeg decoding,
+  quota-bounded Groq Vision, sampled frame citations and editable text synthesis.
+- Added `ai.0005_video_analysis` and a bounded manual command for expired
+  structured payloads. Applied that migration alone on development after a
+  verified backup and isolated restore. History went from 47 to 48 with
+  legacy rows preserved. Controlled live acceptance is pending.
+- Reused the flat proposal preview, estimate editing, confirmation and
+  rejection flow and preserved the text generator option.
+- Cleared the Groq key field in tracked `.env.example`.
+
+## Unreleased — 2026-11-28 — Vietnamese UX and feedback source selection
+
+- Added select-all and clear-all for eligible comments across Task pages,
+  a selected count, and visible source and provider input limits.
+- Localized web labels and status/role display across existing flows. AI draft
+  dates use the shared Vietnamese date and 24-hour time inputs. Analytics
+  and budget values use Vietnamese display conventions.
+- Prompts request Vietnamese text from both live providers and preserve source
+  quotes. The adapters expose `INPUT_TOO_LARGE` before sending oversized input.
+- Documented the proposed video analysis design and schema approval gate.
+
 ## Unreleased — 2026-11-27 — HT-AI-MVP Groq development rollout
 
 - Applied only `ai.0004_groq_governance` on development after verified backup

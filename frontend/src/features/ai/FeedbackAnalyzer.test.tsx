@@ -34,6 +34,18 @@ const deliverable: Deliverable = { id: otherId, task_id: taskId, revision: 1, fi
   review, created_at: stamp, updated_at: stamp }
 const comment: TaskComment = { id: commentId, task_id: taskId, content: 'Bình luận synthetic.', author_profile_membership_id: null, is_deleted: false, can_edit: false, can_delete: false, edited_at: null, deleted_at: null, created_at: stamp, updated_at: stamp }
 const page = <T,>(results: T[], count = results.length): Page<T> => ({ results, count, next: null, previous: null })
+const comments = (length: number, content = comment.content) => Array.from({ length }, (_, index) => ({
+  ...comment, id: `00000000-0000-4000-8000-${String(800 + index).padStart(12, '0')}`, content,
+}))
+function commentPage(rows: TaskComment[], number = 1): Page<TaskComment> {
+  return { ...page(rows.slice((number - 1) * 20, number * 20), rows.length),
+    next: rows.length > number * 20 ? `?page=${number + 1}` : null }
+}
+function markDeleted(rows: TaskComment[], index: number) {
+  const row = rows[index]
+  if (!row) throw new Error('Test comment row is missing')
+  rows[index] = { ...row, content: null, is_deleted: true }
+}
 function outcome(input: FeedbackAnalysisInput): FeedbackAnalysisResult {
   return { contract_version: 'ai.v1', status: 'READY', mode: 'fixture_demo', generated_by_ai: false, persisted: false, fixture_version: 'fixture.v1',
     sources: input.sources.map((source, index) => ({ ...source, ref: `S${index + 1}` })),
@@ -53,7 +65,7 @@ function Harness({ allowed = true }: { allowed?: boolean }) {
     <FeedbackAnalyzer {...scope} allowed={allowed} onDenied={denied} /></>
 }
 function mount(allowed = true) {
-  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity, refetchOnWindowFocus: false } } })
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false } } })
   const view = render(<QueryClientProvider client={cache}><AuthProvider><Harness allowed={allowed} /></AuthProvider></QueryClientProvider>)
   return { cache, ...view, actions: userEvent.setup() }
 }
@@ -68,7 +80,7 @@ async function selectReview(actions: ReturnType<typeof userEvent.setup>) {
   await actions.click(await screen.findByRole('checkbox', { name: 'Chọn Đánh giá bản nộp 1' }))
 }
 async function analyze(actions: ReturnType<typeof userEvent.setup>) {
-  await actions.click(screen.getByRole('button', { name: 'Phân tích phản hồi' }))
+  await actions.click(screen.getByRole('button', { name: /^Phân tích (phản hồi|\d+ bình luận)$/ }))
 }
 beforeEach(() => {
   denied.mockReset()
@@ -104,7 +116,7 @@ it.each([
   await actions.click(submit)
   expect(await screen.findByRole('heading', { name: 'Kết quả phân tích phản hồi' })).toHaveFocus()
   expect(screen.getByRole('blockquote')).toHaveTextContent('chạy quá nhanh')
-  expect(screen.getByText(`${label} · ${model}. Chi phí tham chiếu 0.00001500 USD.`)).toBeVisible()
+  expect(screen.getByText(`${label} · ${model}. Chi phí tham chiếu 0,00001500 USD.`)).toBeVisible()
   expect(feedbackAnalysisApi.analyze).toHaveBeenCalledWith(profileId, workspaceId, taskId,
     { sources: [], feedback_text: 'Phụ đề chạy quá nhanh.' }, expect.any(AbortSignal), expect.any(String), mode)
   fireEvent.change(screen.getByLabelText('Gợi ý 1'), { target: { value: 'Kiểm tra tốc độ ở giây đầu.' } })
@@ -169,7 +181,7 @@ describe('stateless fixture Feedback Analyzer', () => {
     expect(feedbackAnalysisApi.analyze).toHaveBeenCalledWith(profileId, workspaceId, taskId, { sources: [{ kind: 'review', id: reviewId }, { kind: 'comment', id: commentId }], focus: 'Tập trung vào phụ đề synthetic.' }, expect.any(AbortSignal))
     for (const citation of screen.getAllByText('S1 · Đánh giá bản nộp 1')) expect(citation).toBeVisible()
     for (const disclosure of screen.getAllByText(/Kết quả chỉ mang tính minh họa/)) expect(disclosure).toBeVisible()
-    expect(screen.getByText(/Không có công việc hoặc quyết định Review nào/)).toBeVisible()
+    expect(screen.getByText(/không tự tạo công việc hoặc thay đổi kết quả đánh giá/)).toBeVisible()
     expect(workApi.createTask).not.toHaveBeenCalled()
     for (const name of ['submitDeliverable', 'approveDeliverable', 'requestDeliverableChanges', 'createComment', 'updateComment', 'deleteComment'] as const) expect(collaborationApi[name]).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Áp dụng|Xác nhận tạo/ })).not.toBeInTheDocument()
@@ -196,7 +208,7 @@ describe('stateless fixture Feedback Analyzer', () => {
     expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
   })
   it('keeps selections across ordinary paginated source pages and caps them at20', async () => {
-    const rows = Array.from({ length: 21 }, (_, index) => ({ ...comment, id: `00000000-0000-4000-8000-${String(800 + index).padStart(12, '0')}` }))
+    const rows = comments(21)
     vi.mocked(collaborationApi.comments).mockImplementation(async (_p, _w, _t, current = 1) => page(current === 1 ? rows.slice(0, 20) : rows.slice(20), 21))
     const { actions } = await open()
     const group = within(screen.getByRole('group', { name: 'Bình luận công việc' }))
@@ -205,6 +217,89 @@ describe('stateless fixture Feedback Analyzer', () => {
     expect(await screen.findByRole('checkbox', { name: 'Chọn Bình luận 21' })).toBeDisabled()
     expect(screen.getByText(/Đã chọn 20\/20 nguồn/)).toBeVisible()
     expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
+  })
+  it('selects exactly the eligible comments across pages, with no analysis until explicitly submitted', async () => {
+    const rows = comments(21)
+    markDeleted(rows, 0)
+    vi.mocked(collaborationApi.comments).mockImplementation(async (_p, _w, _t, current) => commentPage(rows, current))
+    const { actions, cache } = await open()
+    const selectAll = screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ })
+    selectAll.focus()
+    expect(selectAll).toHaveFocus()
+    await actions.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: 'Phân tích 20 bình luận' })).toBeEnabled()
+    expect(screen.getByText(/Đã chọn 20\/20 nguồn · 20 bình luận/)).toBeVisible()
+    expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
+    await actions.click(within(screen.getByRole('group', { name: 'Bình luận công việc' })).getByRole('button', { name: 'Trang sau' }))
+    expect(await screen.findByRole('checkbox', { name: 'Chọn Bình luận 21' })).toBeChecked()
+    await analyze(actions)
+    await screen.findByRole('heading', { name: 'Kết quả mô phỏng' })
+    expect(feedbackAnalysisApi.analyze).toHaveBeenCalledWith(profileId, workspaceId, taskId, {
+      sources: rows.slice(1).map((row) => ({ kind: 'comment', id: row.id })),
+    }, expect.any(AbortSignal))
+    await actions.click(screen.getByRole('button', { name: 'Bỏ chọn tất cả bình luận' }))
+    await waitFor(() => expect(cache.getQueryData(collaborationKeys.comments(userId, profileId, workspaceId, taskId, 1))).toBeUndefined())
+  })
+  it('clears all comment pages at once while retaining selected review sources', async () => {
+    const { actions } = await open()
+    await selectReview(actions)
+    await actions.click(screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ }))
+    expect(await screen.findByText(/Đã chọn 2\/20 nguồn · 1 bình luận/)).toBeVisible()
+    await actions.click(screen.getByRole('button', { name: 'Bỏ chọn tất cả bình luận' }))
+    expect(screen.getByRole('checkbox', { name: 'Chọn Bình luận 1' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Chọn Đánh giá bản nộp 1' })).toBeChecked()
+    expect(screen.getByText(/Đã chọn 1\/20 nguồn · 0 bình luận/)).toBeVisible()
+  })
+  it.each([{ rows: comments(21) }, { rows: comments(5, 'x'.repeat(2500)) }])('rejects the whole bulk operation when the source or character cap would be exceeded', async ({ rows }) => {
+    vi.mocked(collaborationApi.comments).mockImplementation(async (_p, _w, _t, current) => commentPage(rows, current))
+    const { actions } = await open()
+    await actions.click(screen.getByRole('checkbox', { name: 'Chọn Bình luận 1' }))
+    await actions.click(screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy chọn ít bình luận hơn')
+    expect(screen.getByRole('checkbox', { name: 'Chọn Bình luận 1' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Chọn Bình luận 2' })).not.toBeChecked()
+    expect(screen.getByText(/Đã chọn 1\/20 nguồn · 1 bình luận/)).toBeVisible()
+    expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
+  })
+  it('discards a paginated bulk selection when a previously loaded comment is redacted', async () => {
+    const rows = comments(21)
+    markDeleted(rows, 1)
+    const waiting = deferred<Page<TaskComment>>()
+    vi.mocked(collaborationApi.comments).mockImplementation(async (_p, _w, _t, current) => current === 2 ? waiting.promise : commentPage(rows, current))
+    const { actions, cache } = await open()
+    await actions.click(screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ }))
+    await waitFor(() => expect(collaborationApi.comments).toHaveBeenCalledWith(profileId, workspaceId, taskId, 2, expect.any(AbortSignal)))
+    markDeleted(rows, 0)
+    act(() => { cache.setQueryData(collaborationKeys.comments(userId, profileId, workspaceId, taskId, 1), commentPage(rows)) })
+    await act(async () => waiting.resolve(commentPage(rows, 2)))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Danh sách bình luận đã thay đổi')
+    expect(screen.getByText(/Đã chọn 0\/20 nguồn · 0 bình luận/)).toBeVisible()
+    expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
+  })
+  it('cancels all-page loading without selecting partial results', async () => {
+    const rows = comments(21)
+    markDeleted(rows, 0)
+    const waiting = deferred<Page<TaskComment>>()
+    vi.mocked(collaborationApi.comments).mockImplementation(async (_p, _w, _t, current) => current === 2 ? waiting.promise : commentPage(rows, current))
+    const { actions } = await open()
+    await actions.click(screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ }))
+    await waitFor(() => expect(collaborationApi.comments).toHaveBeenCalledWith(profileId, workspaceId, taskId, 2, expect.any(AbortSignal)))
+    const signal = vi.mocked(collaborationApi.comments).mock.calls.find((call) => call[3] === 2)?.[4]
+    await actions.click(screen.getByRole('button', { name: 'Dừng chọn tất cả' }))
+    expect(signal?.aborted).toBe(true)
+    await act(async () => waiting.resolve(commentPage(rows, 2)))
+    expect(screen.getByText(/Đã chọn 0\/20 nguồn · 0 bình luận/)).toBeVisible()
+    expect(feedbackAnalysisApi.analyze).not.toHaveBeenCalled()
+  })
+  it('shows the provider input limit as advice to reduce selected comments without retrying', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue({ ...available, mode: 'groq_live', generated_by_ai: true, reason: null, scenarios: [] })
+    vi.mocked(feedbackAnalysisApi.analyze).mockRejectedValueOnce(new ApiError(400, 'validation', 'Input too large', {}, null, 'INPUT_TOO_LARGE'))
+    const { actions } = await open()
+    await actions.click(screen.getByRole('button', { name: /^Chọn tất cả bình luận$/ }))
+    await actions.click(await screen.findByRole('button', { name: 'Phân tích 1 bình luận bằng AI' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy giảm số bình luận hoặc rút ngắn nội dung')
+    expect(screen.getByRole('checkbox', { name: 'Chọn Bình luận 1' })).toBeChecked()
+    expect(feedbackAnalysisApi.analyze).toHaveBeenCalledOnce()
   })
   it('guards double-submit and locks source/focus changes while a request is pending', async () => {
     const waiting = deferred<FeedbackAnalysisResult>()

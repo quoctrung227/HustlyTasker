@@ -1,14 +1,27 @@
 # HUSTLYTASKER DEVELOPMENT ROADMAP
 
+## HT-AI-MVP video reference and Vietnamese UX — 2026-11-28
+
+The standalone localization and feedback selection work stays on the existing
+contracts. Video implementation and development rollout of
+`ai.0005_video_analysis` are verified. The first isolated Groq acceptance
+stopped when reported Qwen usage fell below the local accounting floor.
+The fix passed a new one-frame/one-synthesis Groq Free technical retest.
+The synthesis promoted an unsupported static-frame motion claim into an
+editing requirement. The video grounding guard and explicit review prevent
+the recorded draft from becoming required work. The next gate is separately
+authorized multi-frame live acceptance. Website video remains off.
+[Quality guard and rehearsal](AI_MVP.md#video-grounding-guard-and-management-review)
+
 ## HT-AI-MVP — 2026-11-27
 
-**GROQ DEVELOPMENT ROLLOUT COMPLETE — PENDING CONTROLLED LIVE ACCEPTANCE.**
+**GROQ CONTROLLED LIVE ACCEPTANCE PASSED — READY FOR OWNER WEB ACCEPTANCE AND EVALUATION.**
 
 Smart Task Generator and Feedback Analyzer reuse the existing Task and Review
 workflows. The code path for OpenAI and its isolated validation are tracked in
 [HANDOVER](HANDOVER.md) and [AI_MVP](AI_MVP.md). Its controlled live preflight
-is an earlier checkpoint. Owner gates remain for real provider use and
-formal evaluation. `estimated_hours` is implemented and its
+is an earlier checkpoint. Owner web acceptance and formal evaluation remain
+pending. `estimated_hours` is implemented and its
 development rollout is verified. Project and Subtask are
 outside the live AI MVP scope.
 
@@ -16,12 +29,14 @@ Last updated: 2026-11-27
 
 ## Giai đoạn hiện tại
 
-`PHASE 4 - HT-AI-MVP Groq governance applied on development; live acceptance pending`
+`PHASE 4 - HT-AI-MVP Groq controlled live acceptance passed`
 
 The current provider decision targets `openai/gpt-oss-120b` on Groq Free at
-USD 0. OpenAI remains explicitly selectable. The development rollout of
-`ai.0004_groq_governance` is verified. The next gate is separate Owner
-approval for two synthetic Groq requests on isolated PostgreSQL.
+the Owner-confirmed Free tier. OpenAI remains explicitly selectable. The
+development rollout of `ai.0004_groq_governance` is verified. Both approved
+synthetic Groq requests passed in the new isolated window. Development live
+remains off. The next gate is Owner web acceptance, followed by separately
+approved dataset evaluation.
 See [AI_MVP](AI_MVP.md#groq-free-provider-integration).
 
 ## Current development rollout — 2026-11-20 — HT-TRASH-V1

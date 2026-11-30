@@ -8,6 +8,7 @@ import { TaskAssign, TaskCreate, TaskEdit, TaskStart } from '../features/tasks/T
 import { TaskDateInput } from '../features/tasks/TaskDeadlineInput'
 import { formatVietnameseDeadline, isCanonicalTaskDate } from '../features/tasks/task-deadline'
 import { formatEstimatedCompensation, taskDocumentFields, validTaskDocumentUrl } from '../features/tasks/task-brief'
+import { taskPriorityLabels, taskStatusLabels } from '../features/tasks/task-labels'
 import { formatEstimatedHours } from '../features/tasks/estimated-hours'
 import { useWorkContext } from '../features/workspaces/useWorkContext'
 import { TaskCollaboration } from '../features/collaboration/TaskCollaboration'
@@ -17,8 +18,6 @@ import { FeedbackAnalyzer } from '../features/ai/FeedbackAnalyzer'
 import { workApi, workKeys, taskStatuses, taskPriorities, taskOrderings } from '../services/api/work-management'
 import type { Task, TaskFilters, TaskPriority, TaskStatus, TaskOrdering } from '../services/api/work-management'
 
-export const statusLabels: Record<TaskStatus, string> = { PENDING: 'Chờ phân công', ASSIGNED: 'Đã phân công', WORKING: 'Đang thực hiện', REVIEW: 'Chờ duyệt', COMPLETED: 'Hoàn thành', CANCELLED: 'Đã hủy (cũ)' }
-export const priorityLabels: Record<TaskPriority, string> = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao', URGENT: 'Khẩn cấp' }
 const orderingLabels: Record<TaskOrdering, string> = { created_at: 'Cũ nhất', '-created_at': 'Mới nhất', deadline: 'Thời hạn gần nhất', '-deadline': 'Thời hạn xa nhất', priority: 'Ưu tiên tăng dần', '-priority': 'Ưu tiên giảm dần' }
 const pageValue = (raw: string | null) => raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 1
 
@@ -35,7 +34,7 @@ export function filtersFromSearch(search: URLSearchParams): TaskFilters {
 }
 
 function TaskPills({ task }: { task: Task }) {
-  return <div className="task-pills"><span className={`task-status task-status--${task.status.toLowerCase()}`}>{statusLabels[task.status]}</span><span className={`task-priority task-priority--${task.priority.toLowerCase()}`}>{priorityLabels[task.priority]}</span></div>
+  return <div className="task-pills"><span className={`task-status task-status--${task.status.toLowerCase()}`}>{taskStatusLabels[task.status]}</span><span className={`task-priority task-priority--${task.priority.toLowerCase()}`}>{taskPriorityLabels[task.priority]}</span></div>
 }
 function Deadline({ task }: { task: Task }) {
   if (!task.deadline) return <span className="subtle-label">Chưa có thời hạn</span>
@@ -73,8 +72,8 @@ function TaskFiltersForm({ initial, onApply }: { initial: TaskFilters; onApply: 
     if (before) query.set('deadline_before', `${before}T23:59:59.999999Z`)
     setError(''); onApply(query)
   }}>
-    <label>Trạng thái<select aria-label="Trạng thái" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{taskStatuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label>
-    <label>Mức ưu tiên<select aria-label="Mức ưu tiên" className="input" value={priority} onChange={(e) => setPriority(e.target.value)}><option value="">Tất cả mức ưu tiên</option>{taskPriorities.map((value) => <option key={value} value={value}>{priorityLabels[value]}</option>)}</select></label>
+    <label>Trạng thái<select aria-label="Trạng thái" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option>{taskStatuses.map((value) => <option key={value} value={value}>{taskStatusLabels[value]}</option>)}</select></label>
+    <label>Độ ưu tiên<select aria-label="Độ ưu tiên" className="input" value={priority} onChange={(e) => setPriority(e.target.value)}><option value="">Tất cả độ ưu tiên</option>{taskPriorities.map((value) => <option key={value} value={value}>{taskPriorityLabels[value]}</option>)}</select></label>
     <label>Sắp xếp<select aria-label="Sắp xếp" className="input" value={ordering} onChange={(e) => setOrdering(e.target.value)}>{taskOrderings.map((value) => <option key={value} value={value}>{orderingLabels[value]}</option>)}</select></label>
     <fieldset className="task-filter-dates" aria-label="Khoảng thời hạn (UTC)">
       <TaskDateInput id="task-filter-after" label="Thời hạn từ ngày (UTC)" value={after} onChange={setAfter} />
@@ -105,7 +104,7 @@ function ScopedTasksPage({ profileId, workspaceId }: { profileId: string; worksp
     {!context.active && <Alert>Không gian hoặc tổ chức đã lưu trữ. Công việc được giữ ở chế độ chỉ đọc.</Alert>}
     {notice && <Alert kind="success">{notice}</Alert>}
     <Card className="task-filter-card"><TaskFiltersForm key={search.toString()} initial={filters} onApply={(next) => { setPageSearch(''); setSearch(next) }} /></Card>
-    <div className="list-toolbar"><p>{tasks.data ? <><strong>{tasks.data.count}</strong> công việc theo bộ lọc trên máy chủ</> : 'Danh sách công việc'}</p><label className="page-search">Tìm trong trang<input className="input" type="search" value={pageSearch} onChange={(e) => setPageSearch(e.target.value)} placeholder="Tên công việc trên trang này" /></label></div>
+    <div className="list-toolbar"><p>{tasks.data ? <><strong>{tasks.data.count.toLocaleString('vi-VN')}</strong> công việc theo bộ lọc trên máy chủ</> : 'Danh sách công việc'}</p><label className="page-search">Tìm trong trang<input className="input" type="search" value={pageSearch} onChange={(e) => setPageSearch(e.target.value)} placeholder="Tên công việc trên trang này" /></label></div>
     {invalidRange ? <Alert kind="error">Khoảng thời hạn trong đường dẫn chưa hợp lệ. Hãy sửa hoặc xóa bộ lọc.</Alert> : tasks.isPending ? <PageSkeleton /> : tasks.isError ? <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} /> : <>{visible.length ? <TaskRows tasks={visible} base={`${base}/tasks`} /> : <EmptyState title="Chưa tìm thấy công việc" description={pageSearch ? 'Không có tên phù hợp trong trang hiện tại. Thử xóa từ khóa hoặc chuyển trang.' : 'Chưa có công việc phù hợp trong không gian và bộ lọc này.'} />}<Pagination page={page} count={tasks.data.count} onPageChange={(next) => { const query = new URLSearchParams(search); query.set('page', String(next)); setSearch(query) }} /></>}
     {context.capabilities.isError && <p className="read-note">Chưa xác minh được quyền thao tác. Các nút chỉnh sửa tạm thời được ẩn.</p>}
   </>

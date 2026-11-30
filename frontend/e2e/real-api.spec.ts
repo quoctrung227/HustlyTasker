@@ -174,12 +174,12 @@ test.describe('Real Django/PostgreSQL integration — no mocked API responses', 
       await expect(page.getByText(profileName, { exact: true }).first()).toBeVisible()
       await verifySurface('dashboard', size.width)
       if (size.width === 375) {
-        await page.getByRole('button', { name: 'Mở menu', exact: true }).click()
+        await page.getByRole('button', { name: 'Mở điều hướng', exact: true }).click()
         await expect(page.getByRole('dialog')).toBeVisible()
         await verifySurface('dashboard-menu', size.width)
         await page.keyboard.press('Escape')
         await expect(page.getByRole('dialog')).not.toBeVisible()
-        await expect(page.getByRole('button', { name: 'Mở menu', exact: true })).toBeFocused()
+        await expect(page.getByRole('button', { name: 'Mở điều hướng', exact: true })).toBeFocused()
       }
       await page.goto(`/profiles/${profileId}/workspaces/${workspaceId}`)
       await expect(page.getByRole('heading', { name: workspaceName, exact: true })).toBeVisible()

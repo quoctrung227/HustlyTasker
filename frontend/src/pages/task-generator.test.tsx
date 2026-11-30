@@ -12,6 +12,8 @@ import { ApiError, apiClient } from '../services/api/client'
 import { notificationApi } from '../services/api/collaboration'
 import { authApi, tenantApi } from '../services/api/queries'
 import type { Profile, User, Workspace } from '../services/api/types'
+import { videoApi } from '../services/api/video-analysis'
+import type { VideoAnalysis, VideoObservation } from '../services/api/video-analysis'
 import { workApi, workKeys } from '../services/api/work-management'
 
 const userId = '00000000-0000-4000-8000-000000000501'
@@ -43,6 +45,28 @@ const liveProposal: AiProposal = { ...available, mode: 'openai_live', scenario_i
   provider: 'openai', model: 'gpt-5.4-mini',
   payload: { ...plan, tasks: plan.tasks.map((task) => ({ ...task, parent_ref: null, estimated_hours: 2.5 })) },
   usage: { status: 'provider_reported', cost_usd: '0.00009750', input_tokens: 150, billable_output_tokens: 75 } }
+const groqAvailability: AiAvailability = { ...liveAvailability, mode: 'groq_live' }
+const videoAvailability = { enabled: true, reason: null, max_size_bytes: 52428800, max_duration_seconds: 120, max_frames: 3 }
+const videoResult: VideoAnalysis = {
+  id: otherProfileId, status: 'SUCCEEDED', created_at: timestamp, expires_at: new Date(Date.now() + 86400000).toISOString(),
+  metadata: { duration_ms: 4000, width: 160, height: 90, container: 'mp4' },
+  frames: [{ id: 'F1', timestamp_ms: 1250 }],
+  observations: [
+    { category: 'GRAPHICS', certainty: 'OBSERVED', description: 'Logo nằm góc phải.', frame_ids: ['F1'] },
+    { category: 'PRODUCTION', certainty: 'INFERRED', description: 'Có thể thêm gạch nhấn vàng.', frame_ids: ['F1'] },
+    { category: 'TRANSITIONS', certainty: 'UNKNOWN', description: 'Chưa đủ dữ liệu để nhận xét chuyển cảnh.', frame_ids: ['F1'] },
+    { category: 'PRODUCTION', certainty: 'UNKNOWN', description: 'Chưa xác định công cụ dựng.', frame_ids: ['F1'] },
+  ],
+  error_code: null, proposal_id: null,
+}
+const verifySecondFrame: VideoObservation = { category: 'VERIFY', certainty: 'UNKNOWN', description: 'Màu chữ chờ xác minh.', frame_ids: ['F2'] }
+const partialVideoResult: VideoAnalysis = {
+  ...videoResult, status: 'PARTIAL',
+  metadata: { duration_ms: 6000, width: 160, height: 90, container: 'mp4' },
+  frames: [...videoResult.frames, { id: 'F2', timestamp_ms: 3000 }],
+  observations: [...videoResult.observations, verifySecondFrame],
+  partial: { expected_frames: 3, failed_frame: { id: 'F3', timestamp_ms: 4800, error_code: 'INVALID_PROVIDER_RESPONSE' } },
+}
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done }); return { promise, resolve } }
 const network = () => new ApiError(0, 'network', 'Kết nối gián đoạn.')
@@ -188,6 +212,174 @@ describe('live Smart Task Generator UI', () => {
   })
 })
 
+describe('video reference generator UI', () => {
+  it('recovers an explicitly consented upload and separates evidence from approved suggestions and manager requirements', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const upload = vi.spyOn(videoApi, 'analyze').mockRejectedValueOnce(network()).mockResolvedValueOnce(videoResult)
+    const groqProposal: AiProposal = { ...liveProposal, mode: 'groq_live', scenario_id: 'groq-live-v1', provider: 'groq', model: 'openai/gpt-oss-120b' }
+    const propose = vi.spyOn(videoApi, 'propose').mockResolvedValue(groqProposal)
+    vi.mocked(aiApi.proposal).mockResolvedValue(groqProposal)
+    const actions = userEvent.setup()
+    renderRoute()
+    const button = await screen.findByRole('button', { name: 'Phân tích video bằng AI' })
+    const file = new File(['synthetic video'], 'video-mau.mp4', { type: 'video/mp4' })
+    await actions.upload(screen.getByLabelText('Tệp video mẫu'), file)
+    expect(button).toBeDisabled()
+    expect(upload).not.toHaveBeenCalled()
+    await actions.click(screen.getByRole('checkbox', { name: /Tôi có quyền chia sẻ/ }))
+    await actions.click(button)
+    const recover = await screen.findByRole('button', { name: 'Khôi phục yêu cầu phân tích' })
+    expect(upload).toHaveBeenCalledTimes(1)
+    await actions.click(recover)
+    await screen.findByRole('heading', { name: 'Kết quả phân tích video mẫu' })
+    expect(upload.mock.calls[0]?.slice(0, 4)).toEqual(upload.mock.calls[1]?.slice(0, 4))
+    expect(screen.getByText('F1 · 00:01,250')).toBeVisible()
+    expect(propose).not.toHaveBeenCalled()
+    const observed = within(screen.getByRole('region', { name: 'Quan sát từ video mẫu' }))
+    const suggestion = within(screen.getByRole('region', { name: 'Gợi ý kỹ thuật dựng' }))
+    const verify = within(screen.getByRole('region', { name: 'Nội dung cần xác minh' }))
+    expect(verify.getByText('Chưa đủ dữ liệu để nhận xét chuyển cảnh.')).toBeVisible()
+    expect(verify.getByText('Chưa xác định công cụ dựng.')).toBeVisible()
+    expect(verify.queryByRole('checkbox')).not.toBeInTheDocument()
+    const include = observed.getByRole('checkbox', { name: 'Dùng quan sát 1 cho bản nháp' })
+    const approve = suggestion.getByRole('checkbox', { name: 'Chấp thuận gợi ý 2 làm yêu cầu' })
+    const draft = screen.getByRole('button', { name: 'Tạo bản nháp công việc' })
+    expect(include).toBeChecked()
+    expect(approve).not.toBeChecked()
+    await actions.click(include)
+    expect(draft).toBeDisabled()
+    await actions.click(approve)
+    expect(draft).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tạo công việc từ mô tả' })).toBeVisible()
+    await actions.click(include)
+    expect(draft).toBeEnabled()
+    expect(screen.getByText('Đã chọn 1 quan sát, chấp thuận 1 gợi ý.')).toBeVisible()
+    const manager = within(screen.getByRole('region', { name: 'Yêu cầu bổ sung của quản lý' }))
+    await actions.type(manager.getByLabelText('Nội dung yêu cầu'), 'Giữ màu nền.')
+    await actions.click(draft)
+    expect(await screen.findByLabelText('Tên công việc 1')).toBeVisible()
+    expect(propose).toHaveBeenCalledWith(profileId, workspaceId, videoResult.id, {
+      observations: [videoResult.observations[0]], approved_suggestions: [1], requirements: 'Giữ màu nền.',
+    }, expect.any(String), expect.any(AbortSignal))
+    expect(aiApi.confirm).not.toHaveBeenCalled()
+  })
+
+  it('requires explicit partial acceptance and a retained observation before creating a draft', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const lookup = vi.spyOn(videoApi, 'analysis').mockResolvedValue(partialVideoResult)
+    const groqProposal: AiProposal = { ...liveProposal, mode: 'groq_live', scenario_id: 'groq-live-v1', provider: 'groq', model: 'openai/gpt-oss-120b' }
+    const propose = vi.spyOn(videoApi, 'propose').mockResolvedValue(groqProposal)
+    vi.mocked(aiApi.proposal).mockResolvedValue(groqProposal)
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    const heading = await screen.findByRole('heading', { name: 'Kết quả phân tích video mẫu' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByText('Đã phân tích 2/3 khung hình.')).toBeVisible()
+    expect(screen.getByText('Khung F3 (00:04,800) chưa phân tích được. Dịch vụ AI trả dữ liệu không hợp lệ.')).toBeVisible()
+    const verify = within(screen.getByRole('region', { name: 'Nội dung cần xác minh' }))
+    expect(verify.getByText('Màu chữ chờ xác minh.')).toBeVisible()
+    expect(verify.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Khung hình đã phân tích' })).getAllByRole('listitem')).toHaveLength(2)
+    const consent = screen.getByRole('checkbox', { name: 'Tôi chấp nhận dùng kết quả phân tích một phần để tạo bản nháp.' })
+    const draft = screen.getByRole('button', { name: 'Tạo bản nháp công việc' })
+    expect(consent).not.toBeChecked()
+    expect(draft).toBeDisabled()
+    fireEvent.submit(screen.getByRole('form', { name: 'Rà soát kết quả phân tích video' }))
+    expect(propose).not.toHaveBeenCalled()
+    await actions.click(consent)
+    const useObservation = screen.getByRole('checkbox', { name: 'Dùng quan sát 1 cho bản nháp' })
+    await actions.click(useObservation)
+    await actions.click(screen.getByRole('checkbox', { name: 'Chấp thuận gợi ý 2 làm yêu cầu' }))
+    await actions.type(screen.getByLabelText('Nội dung yêu cầu'), 'Giữ màu nền.')
+    expect(draft).toBeDisabled()
+    await actions.click(useObservation)
+    expect(draft).toBeEnabled()
+    await actions.click(draft)
+    expect(await screen.findByLabelText('Tên công việc 1')).toBeVisible()
+    expect(propose).toHaveBeenCalledExactlyOnceWith(profileId, workspaceId, videoResult.id, {
+      observations: [videoResult.observations[0]], approved_suggestions: [1], requirements: 'Giữ màu nền.', accept_partial: true,
+    }, expect.any(String), expect.any(AbortSignal))
+    expect(lookup).toHaveBeenCalledOnce()
+    expect(aiApi.confirm).not.toHaveBeenCalled()
+  })
+
+  it('shows all recorded frame failures and requires consent for the surviving observation', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const firstFailure = { id: 'F1', timestamp_ms: 0, error_code: 'INVALID_PROVIDER_RESPONSE' }
+    const lastFailure = { id: 'F3', timestamp_ms: 4800, error_code: 'RATE_LIMITED' }
+    vi.spyOn(videoApi, 'analysis').mockResolvedValue({
+      ...partialVideoResult,
+      frames: [{ id: 'F2', timestamp_ms: 3000 }],
+      observations: [{ category: 'GRAPHICS', certainty: 'OBSERVED', description: 'Ba thanh màu san hô.', frame_ids: ['F2'] }],
+      partial: { expected_frames: 3, failed_frame: firstFailure, failed_frames: [firstFailure, lastFailure] },
+    })
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    const consent = await screen.findByRole('checkbox', { name: /Tôi chấp nhận dùng kết quả/ })
+    const draft = screen.getByRole('button', { name: 'Tạo bản nháp công việc' })
+    expect(consent).toHaveAccessibleDescription(/Đã phân tích 1\/3 khung hình.*Khung F1.*Khung F3/)
+    expect(screen.getByText('Khung F1 (00:00,000) chưa phân tích được. Dịch vụ AI trả dữ liệu không hợp lệ.')).toBeVisible()
+    expect(screen.getByText('Khung F3 (00:04,800) chưa phân tích được. Lượt phân tích đã chạm hạn mức AI.')).toBeVisible()
+    expect(screen.queryByText(/khung hình chưa được xử lý/)).not.toBeInTheDocument()
+    const successes = within(screen.getByRole('list', { name: 'Khung hình đã phân tích' })).getAllByRole('listitem')
+    expect(successes).toHaveLength(1)
+    expect(successes[0]).toHaveTextContent('F2 · 00:03,000')
+    expect(draft).toBeDisabled()
+    await actions.click(consent)
+    expect(draft).toBeEnabled()
+  })
+
+  it('offers text generation with no submission when the surviving video evidence needs verification', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...partialVideoResult, observations: [verifySecondFrame] })
+    const propose = vi.spyOn(videoApi, 'propose')
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    expect(await screen.findByRole('button', { name: 'Tạo bản nháp công việc' })).toBeDisabled()
+    expect(screen.queryByRole('checkbox', { name: /Tôi chấp nhận dùng kết quả/ })).not.toBeInTheDocument()
+    await actions.click(screen.getByRole('button', { name: 'Tạo công việc từ mô tả' }))
+    expect(await screen.findByLabelText('Mô tả yêu cầu (bắt buộc)')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Dùng mô tả văn bản' })).toHaveFocus()
+    expect(propose).not.toHaveBeenCalled()
+    expect(aiApi.generate).not.toHaveBeenCalled()
+  })
+
+  it('keeps text generation available when video is disabled and only GETs an expired linked result', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue({ ...videoAvailability, enabled: false, reason: 'VIDEO_DECODER_UNAVAILABLE' })
+    const lookup = vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...videoResult, status: 'EXPIRED', metadata: null, frames: [], observations: [] })
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    expect(await screen.findByText('Phân tích đã hết hạn')).toBeVisible()
+    expect(lookup).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp công việc' })).not.toBeInTheDocument()
+    await actions.click(screen.getByRole('button', { name: 'Dùng mô tả văn bản' }))
+    expect(await screen.findByLabelText('Mô tả yêu cầu (bắt buộc)')).toBeVisible()
+  })
+
+  it('clears recovery controls after a GET reveals a terminal synthesis error', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const lookup = vi.spyOn(videoApi, 'analysis').mockResolvedValueOnce(videoResult)
+      .mockResolvedValueOnce({ ...videoResult, synthesis_error_code: 'PROVIDER_TIMEOUT' })
+    const propose = vi.spyOn(videoApi, 'propose').mockRejectedValueOnce(network())
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    await actions.click(await screen.findByRole('button', { name: 'Tạo bản nháp công việc' }))
+    expect(await screen.findByRole('button', { name: 'Gửi lại yêu cầu tạo bản nháp cũ' })).toBeVisible()
+    await actions.click(screen.getByRole('button', { name: 'Kiểm tra bản nháp trên máy chủ' }))
+    expect(await screen.findByText('Không tạo được bản nháp')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Gửi lại yêu cầu tạo bản nháp cũ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp công việc' })).not.toBeInTheDocument()
+    expect(lookup).toHaveBeenCalledTimes(2)
+    expect(propose).toHaveBeenCalledOnce()
+  })
+})
+
 describe('fixture Smart Task Generator UI', () => {
   it('shows manager AI entry alongside ordinary manual creation', async () => {
     renderRoute(base)
@@ -264,8 +456,12 @@ describe('fixture Smart Task Generator UI', () => {
     cache.setQueryData([...sibling, 'tasks'], { private: 'other tenant fixture' })
     cache.setQueryData([...workKeys.scope(profileId, workspaceId), 'tasks'], { old: true })
     await actions.clear(screen.getByLabelText('Tên công việc 1')); await actions.type(screen.getByLabelText('Tên công việc 1'), 'Tên đã sửa')
-    await actions.selectOptions(screen.getByLabelText('Mức ưu tiên 1'), 'HIGH')
-    expect(screen.getByRole('combobox', { name: 'Mức ưu tiên 1' })).toHaveValue('HIGH')
+    await actions.selectOptions(screen.getByLabelText('Độ ưu tiên 1'), 'HIGH')
+    expect(screen.getByRole('combobox', { name: 'Độ ưu tiên 1' })).toHaveValue('HIGH')
+    const deadline = within(screen.getByRole('group', { name: 'Thời hạn 1' }))
+    await actions.type(deadline.getByLabelText('Ngày (dd/mm/yyyy)'), '09/02/2027')
+    await actions.selectOptions(deadline.getByLabelText('Giờ (00–23)'), '10')
+    await actions.selectOptions(deadline.getByLabelText('Phút (00–59)'), '30')
     const dialog = await openConfirmation(actions)
     expect(dialog.getByText('Tên đã sửa', { exact: true })).toBeVisible()
     expect(aiApi.confirm).not.toHaveBeenCalled()
@@ -273,7 +469,8 @@ describe('fixture Smart Task Generator UI', () => {
     expect(await screen.findByRole('heading', { name: 'Đã tạo công việc' })).toBeVisible()
     const call = vi.mocked(aiApi.confirm).mock.calls[0]
     expect(call?.slice(0, 3)).toEqual([profileId, workspaceId, proposalId])
-    expect(call?.[3].payload.tasks[0]).toMatchObject({ title: 'Tên đã sửa', priority: 'HIGH', notes: plan.tasks[0]?.notes })
+    expect(call?.[3].payload.tasks[0]).toMatchObject({ title: 'Tên đã sửa', priority: 'HIGH', notes: plan.tasks[0]?.notes,
+      proposed_deadline: new Date(2027, 1, 9, 10, 30).toISOString() })
     expect(call?.[3].confirmed).toBe(true)
     expect(workApi.createTask).not.toHaveBeenCalled()
     expect(cache.getQueryState([...sibling, 'tasks'])?.isInvalidated).toBe(false)
@@ -405,7 +602,7 @@ describe('fixture Smart Task Generator UI', () => {
     vi.mocked(aiApi.proposal).mockResolvedValue(clone(confirmed))
     renderRoute(`${route}?proposal=${proposalId}`)
     expect(await screen.findByRole('heading', { name: 'Đã tạo công việc' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Mở công việc item_1' })).toHaveAttribute('href', `${base}/${taskId}`)
+    expect(screen.getByRole('link', { name: 'Mở công việc 1' })).toHaveAttribute('href', `${base}/${taskId}`)
     expect(aiApi.generate).not.toHaveBeenCalled()
     expect(aiApi.confirm).not.toHaveBeenCalled()
   })

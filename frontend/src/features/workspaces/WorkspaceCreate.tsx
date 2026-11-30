@@ -71,7 +71,7 @@ export function WorkspaceForm(props: WorkspaceFormProps) {
           if (apiError?.fieldErrors[field]) errors[field] = apiError.fieldErrors[field]
         }
         const uncertain = !apiError || apiError.status === 0 || apiError.status >= 500
-        setFailure({ message: uncertain ? 'Chưa xác nhận được kết quả. Hãy đóng biểu mẫu và kiểm tra danh sách Workspace trước khi thử lại.' : apiError.message, fields: errors })
+        setFailure({ message: uncertain ? 'Chưa xác nhận được kết quả. Hãy đóng biểu mẫu và kiểm tra danh sách không gian làm việc trước khi thử lại.' : apiError.message, fields: errors })
         if (apiError?.kind === 'forbidden' || apiError?.status === 404) props.onDenied?.()
       }
     } finally {

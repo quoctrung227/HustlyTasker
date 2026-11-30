@@ -1,0 +1,65 @@
+{
+    "F1":  {
+               "frame_id":  "F1",
+               "timestamp_ms":  0,
+               "observations":  [
+                                    {
+                                        "category":  "GRAPHICS",
+                                        "certainty":  "OBSERVED",
+                                        "description":  "Khối vuông màu vàng nằm ở góc trên bên phải, cách đều các cạnh khung hình."
+                                    },
+                                    {
+                                        "category":  "GRAPHICS",
+                                        "certainty":  "OBSERVED",
+                                        "description":  "Vạch kẻ ngang màu vàng, chiều dài rộng hơn chữ tiêu đề một chút, nằm ngay dưới chữ \"MỞ ĐẦU\"."
+                                    },
+                                    {
+                                        "category":  "TYPOGRAPHY",
+                                        "certainty":  "OBSERVED",
+                                        "description":  "Chữ \"MỞ ĐẦU\" với tư thế đứng thẳng, font chữ sans-serif đậm màu trắng, cách lề trái tương đương khoảng cách của khối vuông tới lề phải."
+                                    },
+                                    {
+                                        "category":  "TYPOGRAPHY",
+                                        "certainty":  "OBSERVED",
+                                        "description":  "Chữ \"HUSTLYTASKER DEMO 01\" size nhỏ hơn, font sans-serif đậm màu trắng, nằm cách vạch kẻ vàng một khoảng lớn."
+                                    },
+                                    {
+                                        "category":  "PALETTE",
+                                        "certainty":  "OBSERVED",
+                                        "description":  "Màu nền xanh lá sẫm chủ đạo, phối với màu vàng tươi ở khối hình học và gạch chân, tạo tương phản mạnh tốt cho việc đọc chữ màu trắng."
+                                    }
+                                ]
+           },
+    "F2":  {
+               "frame_id":  "F2",
+               "timestamp_ms":  3000,
+               "observations":  [
+                                    {
+                                        "category":  "VERIFY",
+                                        "certainty":  "UNKNOWN",
+                                        "description":  "Màu nền chính là màu xanh dương đậm, chữ chính màu trắng, và biểu đồ dạng cột có 3 thanh màu đỏ cam."
+                                    },
+                                    {
+                                        "category":  "VERIFY",
+                                        "certainty":  "UNKNOWN",
+                                        "description":  "Nội dung chữ chính gồm \u0027BA BƯỚC\u0027 và \u0027HUSTLYTASKER DEMO 02\u0027, tất cả đều là alphabet Latin với dấu thanh tiếng Việt."
+                                    },
+                                    {
+                                        "category":  "VERIFY",
+                                        "certainty":  "UNKNOWN",
+                                        "description":  "Biểu đồ bar chart có 3 thanh, mỗi thanh có chiều cao tăng dần so với thanh bên cạnh."
+                                    }
+                                ]
+           },
+    "F3":  {
+               "frame_id":  "F3",
+               "timestamp_ms":  4800,
+               "observations":  [
+                                    {
+                                        "category":  "VERIFY",
+                                        "certainty":  "UNKNOWN",
+                                        "description":  ""
+                                    }
+                                ]
+           }
+}

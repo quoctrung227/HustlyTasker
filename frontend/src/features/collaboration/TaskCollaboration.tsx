@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { dateTimeLabel } from '../../components/page'
 import { Alert, Button, Card, Dialog, EmptyState, ErrorState, PageSkeleton, Pagination } from '../../components/ui'
 import { isApiError } from '../../services/api/client'
 import { collaborationApi, collaborationKeys, notificationKeys, safeDeliverableUrl } from '../../services/api/collaboration'
@@ -11,20 +12,19 @@ import { workKeys } from '../../services/api/work-management'
 import { analyticsKeys } from '../../services/api/analytics'
 import { ReviewDeliverable, SubmitDeliverable } from './CollaborationActions'
 
-const deliverableLabels: Record<Deliverable['status'], string> = { PENDING: 'Chờ nộp', SUBMITTED: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Cần chỉnh sửa' }
+const deliverableLabels: Record<Deliverable['status'], string> = { PENDING: 'Chờ nộp', SUBMITTED: 'Chờ đánh giá', APPROVED: 'Đã duyệt', REJECTED: 'Cần chỉnh sửa' }
 const reviewLabels: Record<Review['status'], string> = { PENDING: 'Chờ đánh giá', APPROVED: 'Đã phê duyệt', REQUEST_CHANGE: 'Yêu cầu chỉnh sửa' }
 const memberLabel = (id: string | null) => id ? `Thành viên ${id.slice(0, 8)}` : 'Thông tin thành viên không còn khả dụng'
-const dateTime = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 
 function DeliverableCard({ item, children }: { item: Deliverable; children?: ReactNode }) {
   const href = safeDeliverableUrl(item.file_url)
   return <Card className="collaboration-item"><article aria-label={item.revision === null ? 'Sản phẩm bàn giao cũ' : `Phiên bản ${item.revision}`}>
     <div className="section-heading"><h3>{item.revision === null ? 'Bản ghi cũ · chưa có phiên bản' : `Phiên bản ${item.revision}`}</h3><span className="collaboration-status">{deliverableLabels[item.status]}</span></div>
-    <p className="collaboration-meta">{memberLabel(item.uploaded_by_profile_membership_id)} · <time dateTime={item.created_at}>{dateTime(item.created_at)}</time></p>
+    <p className="collaboration-meta">{memberLabel(item.uploaded_by_profile_membership_id)} · <time dateTime={item.created_at}>{dateTimeLabel(item.created_at)}</time></p>
     {href ? <a className="text-link comment-content" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Mở sản phẩm<span className="sr-only"> (mở trong thẻ mới)</span></a>
       : <p className="comment-content">{item.file_url || 'Chưa có đường dẫn sản phẩm.'}</p>}
     {item.review ? <div className="collaboration-review"><h4>{reviewLabels[item.review.status]}</h4>
-      <p className="collaboration-meta">{memberLabel(item.review.reviewer_profile_membership_id)} · <time dateTime={item.review.created_at}>{dateTime(item.review.created_at)}</time></p>
+      <p className="collaboration-meta">{memberLabel(item.review.reviewer_profile_membership_id)} · <time dateTime={item.review.created_at}>{dateTimeLabel(item.review.created_at)}</time></p>
       <p className="comment-content">{item.review.comment || 'Không có nhận xét bổ sung.'}</p>
     </div> : <p className="field__hint">Chưa có quyết định đánh giá cho phiên bản này.</p>}
     {children}
@@ -204,7 +204,7 @@ function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, 
       {!active && <p className="read-note">Không gian hoặc tổ chức đã lưu trữ. Thảo luận được giữ ở chế độ chỉ đọc.</p>}
       {comments.isPending ? <PageSkeleton label="Đang tải bình luận…" /> : comments.isError ? <ErrorState error={comments.error} onRetry={() => void comments.refetch()} /> : <>
         {comments.data.results.length ? <ol className="collaboration-list">{comments.data.results.map((comment) => <li key={comment.id} id={`comment-${comment.id}`}><Card className="collaboration-item"><article aria-label={`Bình luận ${comment.id.slice(0, 8)}`}>
-          <p className="collaboration-meta">{memberLabel(comment.author_profile_membership_id)} · <time dateTime={comment.created_at}>{dateTime(comment.created_at)}</time>{comment.edited_at && <> · Đã chỉnh sửa <time dateTime={comment.edited_at}>{dateTime(comment.edited_at)}</time></>}</p>
+          <p className="collaboration-meta">{memberLabel(comment.author_profile_membership_id)} · <time dateTime={comment.created_at}>{dateTimeLabel(comment.created_at)}</time>{comment.edited_at && <> · Đã chỉnh sửa <time dateTime={comment.edited_at}>{dateTimeLabel(comment.edited_at)}</time></>}</p>
           {comment.is_deleted ? <p className="read-note">Bình luận đã được xóa.</p> : <><p className="comment-content">{comment.content}</p><div className="work-actions">
             {active && comment.can_edit && <Button variant="ghost" onClick={() => setAction({ type: 'edit', comment })}>Chỉnh sửa bình luận</Button>}
             {active && comment.can_delete && <Button variant="ghost" onClick={() => setAction({ type: 'delete', comment })}>Xóa bình luận</Button>}

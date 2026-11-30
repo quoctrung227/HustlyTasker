@@ -111,7 +111,7 @@ function parseCandidate(payload: unknown): WorkspaceAccessCandidate {
 }
 function validatedRole(input: WorkspaceAccessUpdateInput): WorkspaceAccessRole {
   if (!record(input) || !role(input.role)) {
-    throw new ApiError(400, 'validation', 'Vui lòng chọn vai trò Workspace hợp lệ.', { role: 'Chọn vai trò được máy chủ cho phép.' })
+    throw new ApiError(400, 'validation', 'Vui lòng chọn vai trò trong không gian làm việc hợp lệ.', { role: 'Chọn vai trò được máy chủ cho phép.' })
   }
   return input.role
 }

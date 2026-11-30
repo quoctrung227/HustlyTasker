@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, F, IntegerField, Q, Sum
+from django.db.models import Case, Count, F, IntegerField, Q, Sum, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -28,12 +28,13 @@ from .contracts import Scope, ValidationLimits
 from .durable_services import _enabled as _fixture_enabled, _key_digest, _manager
 from .errors import AIError, ErrorCode
 from .feedback_services import _SelectedFeedbackAccess, _focus_text, _scope_id, _selected_sources
-from .groq_adapter import GROQ_MODEL, GroqChatCompletionsAdapter
+from .groq_adapter import GROQ_MODEL, GroqChatCompletionsAdapter, GroqInvalidFrameObservations
 from .live_generator import LIVE_SCENARIOS
 from .models import AiBudgetBucket, AiDispatch, AiDispatchReservation
 from .openai_adapter import LiveOpenAIResponsesAdapter, OpenAIResponsesAdapter, ReportedProviderError
 from .providers import Feature, ProviderRequest, ProviderResult, RequestControl, UsageMetadata
 from .validation import validate_feedback_input, validate_generator_input
+from .video_vision import GroqVisionAdapter, VISION_IMAGE_TOKENS, VISION_MODEL, VisionInput, video_vision_availability_reason
 
 
 _QUANTUM = Decimal("0.00000001")
@@ -109,6 +110,10 @@ class GovernancePolicy:
     groq_requests_per_day: int = 0
     groq_tokens_per_minute: int = 0
     groq_tokens_per_day: int = 0
+    model_requests_per_minute: int = 0
+    model_requests_per_day: int = 0
+    model_tokens_per_minute: int = 0
+    model_tokens_per_day: int = 0
     input_rate_per_million: Decimal = Decimal("1")
     output_rate_per_million: Decimal = Decimal("1")
     lease_seconds: int = 300
@@ -125,13 +130,20 @@ class GovernancePolicy:
         if type(self.execution_mode) is not str:
             _fail()
         if self.execution_mode == _GROQ_MODE:
-            if self.provider != "groq" or self.model != GROQ_MODEL:
+            if self.provider != "groq" or self.model not in (GROQ_MODEL, VISION_MODEL):
                 _fail()
             for value, maximum in (
                 (self.groq_requests_per_minute, 30), (self.groq_requests_per_day, 1000),
                 (self.groq_tokens_per_minute, 8000), (self.groq_tokens_per_day, 200000),
             ):
                 _count(value, maximum)
+            model_limits = (self.model_requests_per_minute, self.model_requests_per_day,
+                            self.model_tokens_per_minute, self.model_tokens_per_day)
+            for value, maximum in zip(model_limits, (30, 1000, 8000, 200000)):
+                _count(value, maximum)
+            if (any(model_limits) and not all(model_limits)
+                    or self.model == VISION_MODEL and (self.controlled_live or not all(model_limits))):
+                _fail()
         elif (self.controlled_live or self.provider != "openai"
               or type(self.model) is not str or not _MODEL.fullmatch(self.model)):
             _fail()
@@ -180,7 +192,8 @@ def _gate(policy):
         _fail(ErrorCode.AI_DISABLED)
     if policy.execution_mode in LIVE_SCENARIOS:
         from .live_runtime import availability_reason, selected_mode
-        if reason := availability_reason():
+        readiness = video_vision_availability_reason if policy.model == VISION_MODEL else availability_reason
+        if reason := readiness():
             _fail(ErrorCode(reason))
         if policy.execution_mode != selected_mode():
             _fail(ErrorCode.AI_DISABLED)
@@ -257,6 +270,12 @@ def _policy_canonical(policy):
                         groq_requests_per_day=policy.groq_requests_per_day,
                         groq_tokens_per_minute=policy.groq_tokens_per_minute,
                         groq_tokens_per_day=policy.groq_tokens_per_day)
+        # Preserve the canonical form for existing text dispatches.
+        if policy.model_requests_per_minute:
+            document.update(model_requests_per_minute=policy.model_requests_per_minute,
+                            model_requests_per_day=policy.model_requests_per_day,
+                            model_tokens_per_minute=policy.model_tokens_per_minute,
+                            model_tokens_per_day=policy.model_tokens_per_day)
     return _canonical(document)
 
 
@@ -266,22 +285,65 @@ def _accounted_cost(policy, reference_cost):
     return Decimal("0") if policy.execution_mode == _GROQ_MODE else reference_cost
 
 
-def _check_groq_quota(policy, now):
-    """Evaluate under the Groq GLOBAL bucket lock before claiming a send."""
+def _rolling_capacity(query, now, limits, next_tokens):
     minute = Q(dispatched_at__gt=now - timedelta(minutes=1))
-    tokens = Coalesce(F("input_tokens") + F("output_tokens"),
-                      F("input_token_limit") + F("output_token_limit"), output_field=IntegerField())
-    usage = AiDispatch.objects.filter(
-        execution_mode=_GROQ_MODE, dispatched_at__gt=now - timedelta(days=1),
-    ).aggregate(minute_requests=Count("pk", filter=minute),
-                minute_tokens=Sum(tokens, filter=minute, default=0),
-                day_requests=Count("pk"), day_tokens=Sum(tokens, default=0))
+    reserved_tokens = F("input_token_limit") + F("output_token_limit")
+    # Keep the full hold for low vision reports in both shared and model windows.
+    # Raw provider counts remain available for metering and the price estimate.
+    tokens = Case(
+        When(feature=Feature.VIDEO_ANALYSIS.value, model=VISION_MODEL,
+             input_tokens__lt=VISION_IMAGE_TOKENS, then=reserved_tokens),
+        default=Coalesce(F("input_tokens") + F("output_tokens"), reserved_tokens, output_field=IntegerField()),
+        output_field=IntegerField(),
+    )
+    usage = query.aggregate(minute_requests=Count("pk", filter=minute),
+                            minute_tokens=Sum(tokens, filter=minute, default=0),
+                            day_requests=Count("pk"), day_tokens=Sum(tokens, default=0))
+    minute_requests, day_requests, minute_tokens, day_tokens = limits
+    return min(minute_requests - usage["minute_requests"], day_requests - usage["day_requests"],
+               (minute_tokens - usage["minute_tokens"]) // next_tokens,
+               (day_tokens - usage["day_tokens"]) // next_tokens)
+
+
+def _groq_capacity(policy, now):
+    """Evaluate model and provider limits under the same Groq GLOBAL lock."""
+    query = AiDispatch.objects.filter(execution_mode=_GROQ_MODE, dispatched_at__gt=now - timedelta(days=1))
     next_tokens = policy.max_input_tokens + policy.max_output_tokens
-    if (usage["minute_requests"] >= policy.groq_requests_per_minute
-            or usage["day_requests"] >= policy.groq_requests_per_day
-            or usage["minute_tokens"] + next_tokens > policy.groq_tokens_per_minute
-            or usage["day_tokens"] + next_tokens > policy.groq_tokens_per_day):
+    common = _rolling_capacity(query, now, (
+        policy.groq_requests_per_minute, policy.groq_requests_per_day,
+        policy.groq_tokens_per_minute, policy.groq_tokens_per_day,
+    ), next_tokens)
+    if common <= 0 or not policy.model_requests_per_minute:
+        return common
+    return min(common, _rolling_capacity(query.filter(model=policy.model), now, (
+        policy.model_requests_per_minute, policy.model_requests_per_day,
+        policy.model_tokens_per_minute, policy.model_tokens_per_day,
+    ), next_tokens))
+
+
+def _check_groq_quota(policy, now):
+    if _groq_capacity(policy, now) < 1:
         _fail(ErrorCode.RATE_LIMITED)
+
+
+def video_frame_capacity(*, actor, profile_id, workspace_id, policy, max_frames):
+    """Plan sequential frames pessimistically. Each send rechecks the quota."""
+    _gate(policy)
+    _outside_business_transaction()
+    if policy.model != VISION_MODEL or type(max_frames) is not int or not 1 <= max_frames <= 3:
+        _fail()
+    with transaction.atomic():
+        workspace = _workspace(actor, profile_id, workspace_id)
+        buckets = _buckets(actor, workspace, policy)
+        if any(bucket.active_count >= bucket.concurrency_limit for bucket in buckets):
+            _fail(ErrorCode.BUDGET_EXCEEDED)
+        capacity = min(max_frames, *(bucket.request_limit - bucket.request_count for bucket in buckets))
+        if capacity < 1:
+            _fail(ErrorCode.BUDGET_EXCEEDED)
+        available = min(capacity, _groq_capacity(policy, timezone.now()))
+        if available < 1:
+            _fail(ErrorCode.RATE_LIMITED)
+        return available
 
 
 @sensitive_variables()
@@ -289,10 +351,12 @@ def _require_controlled_input(request, canonical_input):
     if request.feature is Feature.TASK_PLAN:
         allowed = (request.data == {"brief": _SMOKE_BRIEF, "task_count": 1, "target_deadline": None}
                    and canonical_input.get("brief") == _SMOKE_BRIEF)
-    else:
+    elif request.feature is Feature.FEEDBACK_ANALYSIS:
         allowed = (request.data == {"sources": [{"ref": "S1", "text": _SMOKE_FEEDBACK}], "focus": ""}
                    and canonical_input.get("manual_feedback") == _SMOKE_FEEDBACK
                    and canonical_input.get("sources") == [] and canonical_input.get("focus") == "")
+    else:
+        allowed = False
     if not allowed:
         _fail()
 
@@ -372,7 +436,8 @@ def reserve_dispatch(*, actor, profile_id, workspace_id, feature, idempotency_ke
                      canonical_input, policy):
     _gate(policy)
     _outside_business_transaction()
-    if not isinstance(feature, Feature):
+    if (not isinstance(feature, Feature)
+            or (feature is Feature.VIDEO_ANALYSIS) != (policy.model == VISION_MODEL)):
         _fail()
     key_digest = _key_digest(idempotency_key)
     if type(canonical_input) is not dict:
@@ -528,8 +593,9 @@ def _usage(policy, result):
             or result.usage.cost_usd is not None):
         _fail(ErrorCode.INVALID_PROVIDER_RESPONSE)
     inputs, outputs = result.usage.input_tokens, result.usage.billable_output_tokens
+    minimum_input = 1 if policy.model == VISION_MODEL else 0
     if (inputs is None or outputs is None or type(inputs) is not int or type(outputs) is not int
-            or not 0 <= inputs <= policy.max_input_tokens
+            or not minimum_input <= inputs <= policy.max_input_tokens
             or not 0 <= outputs <= policy.max_output_tokens):
         _fail(ErrorCode.INVALID_PROVIDER_RESPONSE)
     return inputs, outputs, _cost(policy, inputs, outputs)
@@ -612,7 +678,7 @@ def reconcile_dispatch(*, actor, profile_id, workspace_id, dispatch_id, policy,
 
 def _adapter(adapter, policy):
     adapter_type = {
-        _GROQ_MODE: GroqChatCompletionsAdapter,
+        _GROQ_MODE: GroqVisionAdapter if policy.model == VISION_MODEL else GroqChatCompletionsAdapter,
         AiDispatch.ExecutionMode.OPENAI_LIVE: LiveOpenAIResponsesAdapter,
         AiDispatch.ExecutionMode.OPENAI_OFFLINE: OpenAIResponsesAdapter,
     }[policy.execution_mode]
@@ -638,17 +704,17 @@ def _unknown_safely(context, code):
 def _account_failure(context, code, result=None):
     if result is not None and context["policy"].execution_mode in LIVE_SCENARIOS:
         try:
-            _settle_success(**context, result=result, error_code=code)
-            return
+            return _settle_success(**context, result=result, error_code=code)
         except Exception:
             # If authorization or storage changed, preserve the existing hold.
             pass
     _unknown_safely(context, code)
+    return None
 
 
 @sensitive_variables()
 def _execute(*, actor, profile_id, workspace_id, idempotency_key, policy,
-             adapter, request, canonical_input, control, revalidate=None, persist=None):
+             adapter, request, canonical_input, control, revalidate=None, persist=None, provider_failed=None):
     _gate(policy)
     _outside_business_transaction()
     _adapter(adapter, policy)
@@ -681,14 +747,24 @@ def _execute(*, actor, profile_id, workspace_id, idempotency_key, policy,
         return DispatchExecution(claimed)
     result = None
     try:
-        result = adapter.generate(request, control)
+        try:
+            result = adapter.generate(request, control)
+        except AIError as error:
+            if provider_failed is not None and not isinstance(error, ReportedProviderError):
+                provider_failed(error.code)
+            raise
         control.check()
         if revalidate is not None:
             revalidate()
         settled = _settle_success(**context, result=result, persist=persist)
         return DispatchExecution(settled, result)
     except ReportedProviderError as error:
-        _account_failure(context, error.code, ProviderResult("", error.usage, policy.provider, error.model))
+        receipt = _account_failure(context, error.code, ProviderResult("", error.usage, policy.provider, error.model))
+        if provider_failed is not None and receipt is not None:
+            can_continue = (type(request) is VisionInput and type(error) is GroqInvalidFrameObservations
+                            and receipt.status == AiDispatch.Status.RECONCILED
+                            and receipt.usage_status == AiDispatch.UsageStatus.REPORTED)
+            provider_failed(error.code, can_continue=can_continue)
         raise AIError(error.code) from None
     except AIError as error:
         _account_failure(context, error.code, result)
@@ -708,6 +784,23 @@ def execute_generator(*, actor, profile_id, workspace_id, brief, idempotency_key
                     idempotency_key=idempotency_key, policy=policy, adapter=adapter,
                     request=request, canonical_input={"brief": validated.brief},
                     control=control if control is not None else RequestControl())
+
+
+@sensitive_variables()
+def execute_video_frame(*, actor, profile_id, workspace_id, analysis_id, request, idempotency_key,
+                        adapter, policy, control=None, revalidate=None, persist=None, provider_failed=None):
+    _gate(policy)
+    if policy.model != VISION_MODEL or type(request) is not VisionInput or type(analysis_id) is not UUID:
+        _fail()
+    identity = {
+        "analysis_id": str(analysis_id), "frame_id": request.frame_id,
+        "timestamp_ms": request.timestamp_ms, "sha256": request.image_digest,
+    }
+    return _execute(actor=actor, profile_id=profile_id, workspace_id=workspace_id,
+                    idempotency_key=idempotency_key, policy=policy, adapter=adapter,
+                    request=request, canonical_input=identity,
+                    control=control if control is not None else RequestControl(),
+                    revalidate=revalidate, persist=persist, provider_failed=provider_failed)
 
 
 @sensitive_variables("sources", "focus", "snapshot", "request", "canonical")

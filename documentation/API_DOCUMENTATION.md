@@ -1,12 +1,44 @@
 # HUSTLYTASKER API DOCUMENTATION
 
-## HT-AI-MVP live contracts — Groq development schema applied, live acceptance pending
+## Video reference analysis and synthesis
+
+Below the existing `/api/v1/profiles/{profile_id}/workspaces/{workspace_id}/ai/`
+prefix, these routes require authenticated Workspace Task management access.
+Unsafe requests retain Django session CSRF. All responses are scoped and
+non-cacheable.
+
+| Method and path | Request and result |
+|---|---|
+| `OPTIONS video-analyses/` | Reports `video_analysis` readiness, reason and current bytes, seconds and frame caps. Video stays disabled until configuration, decoder and `ai.0005` are ready. |
+| `POST video-analyses/` | Bounded multipart with one `video` file, `share_consent=true` and UUID `Idempotency-Key`. Creates a durable operation and returns 201 when it has a full or partial result to review. A matching key/file returns 200 with current scoped status. A changed file under the same key returns 409. |
+| `GET video-analyses/{analysis_id}/` | Returns `PROCESSING`, `SUCCEEDED`, `PARTIAL`, `FAILED` or projected `EXPIRED`. Full and partial results include only validated frames and observations. Successful frames can be noncontiguous. `PARTIAL` includes `partial.expected_frames` and the first `partial.failed_frame` with `id`, `timestamp_ms` and safe `error_code`. When two or more frames fail, `partial.failed_frames` lists all recorded failures in order. The expected count is the plan after quota limits. Expired rows hide results. |
+| `POST video-analyses/{analysis_id}/propose/` | UUID `Idempotency-Key` and optional `observations`, `approved_suggestions`, `requirements`, `task_count`, `target_deadline`. A new video proposal requires at least one unchanged direct observation chosen from the server result. `approved_suggestions` contains explicitly approved zero-based indices of eligible production suggestions. An unexpired `PARTIAL` result also requires boolean `accept_partial: true`. Both return the existing `ai.v1` proposal. A matching completed replay returns 200. A competing or ambiguously dispatched claim returns 409. |
+
+The server filters uncertain findings out of the required synthesis context
+and verifies selected text, classification and frame references against
+the scoped analysis. An empty observation selection is allowed with an
+approved suggestion or a nonblank manager requirement. The synthesis
+receives approved techniques, manager requirements and trusted metadata
+separately from visual observations. Unsupported technical claims in
+required Task fields fail provider response validation. This reuses the
+existing terminal receipt and idempotency rules.
+
+Video responses contain no binary media and no account data outside the scoped
+result. The proposal is independent of its source analysis after generation.
+It uses the existing detail, reject and explicit confirm routes. No Task or
+Assignment is created by upload or synthesis. The API returns 413 for excess
+upload size, 400 for invalid media/duration/consent, 410 for expired synthesis,
+429 for quota, 503 for unavailable media infrastructure, and 504 for decoder
+or provider timeout. Model-input size rejection uses `INPUT_TOO_LARGE` before
+dispatch. [Video retention and rollout](AI_MVP.md#video-reference-implementation-and-owner-acceptance-2026-11-28)
+
+## HT-AI-MVP live contracts — Groq development schema applied
 
 The shared live path supports Groq and OpenAI with synthetic test transports.
 Development applied `ai.0004_groq_governance` after protected backup and
-restore rehearsal. The live toggle remains off.
-Genuine provider use requires separate
-Owner approval. The server selects mode, checks configuration and verifies migrations.
+restore rehearsal. The live toggle defaults to off. The earlier controlled
+Groq acceptance passed with two synthetic requests. The server selects mode,
+checks configuration and verifies migrations.
 An unavailable live configuration returns a safe error without running the fixture.
 See [AI MVP settings, limits and schemas](AI_MVP.md).
 
@@ -35,6 +67,13 @@ result. Both live responses identify usage as `provider_reported`; `cost_usd` is
 reference estimate from reported token counts and published rates. Groq
 `billed_cost` is unknown. Repeating a scoped dispatch key after a provider
 switch returns 409. Recoverable proposals retain their original provider.
+
+The Analyzer UI can select eligible comments across pages through the scoped
+comments GET. It excludes soft-deleted comments and submits explicit IDs.
+The selection stops with an error if it exceeds 20 sources or 12,000 source
+characters. Server-side checks still use current Task access and source data.
+Both live adapters return HTTP 400 `INPUT_TOO_LARGE` before dispatch when the
+encoded input exceeds the provider limit.
 
 503 covers disabled, unconfigured, schema-not-ready or unavailable provider;
 429 covers request and budget limits, and can include the provider's bounded

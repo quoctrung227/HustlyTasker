@@ -1,6 +1,152 @@
 # PROJECT PROGRESS
 
-## HT-AI-MVP Groq governance development rollout — 2026-11-27
+## HT-AI-MVP first-frame recovery resume — 2026-11-30
+
+**OFFLINE VERIFIED — AWAITING OWNER APPROVAL FOR A NEW LIVE WINDOW.**
+Both paced fake runners passed and cleaned up. The current run verified all
+three frames, one synthesis, the 18,944-token cap and idempotent 3.25-hour
+confirmation. The retained partial run verified continuation after F1's
+recorded empty response. The focused concurrent confirmation test also
+passed in isolated PostgreSQL. Current development remained at 48 migrations
+and unchanged during the resumed run. Zero real requests in this resume.
+[Current checkpoint](HANDOVER.md#ht-ai-mvp-first-frame-recovery-resume--2026-11-30)
+
+## HT-AI-MVP final video live retest — 2026-11-28
+
+**FAIL — F1 RETURNED NO OBSERVATIONS.** One Qwen request returned HTTP 200
+with an empty array. Django returned 502, and the one-shot guard closed
+with zero valid frames. No partial result, synthesis or Task was produced.
+The failed attempt was counted and settled. Cleanup passed, development
+remains at 48 migrations with unchanged fingerprint, and the slot is spent.
+[Current checkpoint](HANDOVER.md#ht-ai-mvp-final-video-live-retest--2026-11-28)
+
+## HT-AI-MVP video partial result resilience — 2026-11-28
+
+The video flow preserves a reviewable subset using the existing 48-migration
+schema. Manager consent and direct evidence are required for partial reuse.
+The replay of the previous F3 failure verified the local validation boundary
+and the 3.25-hour Task readback. Focused backend 53/53, frontend 41/41 and
+browser 2/2 passed. The independent guard tests passed 26/26. Both paced
+fake scenarios passed and cleaned up. The new live window is waiting for
+fresh Owner approval and has sent zero requests.
+[Current checkpoint](HANDOVER.md#ht-ai-mvp-video-partial-result-resilience-and-final-retest--2026-11-28)
+
+## HT-AI-MVP final multi-frame live acceptance — 2026-11-28
+
+**STOPPED — F3 CONTENT VALIDATION FAILED.** The current paced fake run
+passed all four sends and 3.25-hour persistence. The live window consumed
+three Qwen requests and reserved 13,824 tokens. F1 and F2 passed validation.
+F3 returned empty text, so the upload failed with HTTP 502 and the latch
+sealed before GPT-OSS, proposal creation and confirm. The live wrapper
+exited 1, worker exited 2, and cleanup and the read-only post-check passed.
+Development remains at 48 migrations with an empty plan and unchanged
+fingerprint. The next gate is Owner review of the captured content.
+[Evidence and ground truth](AI_MVP.md#final-multi-frame-live-acceptance)
+
+## HT-AI-MVP video analysis quality guard — 2026-11-28
+
+**QUALITY GUARD COMPLETE — PENDING FINAL MULTI-FRAME LIVE ACCEPTANCE.**
+The synthetic provider replay now downgrades one-frame motion and exact
+font claims and rejects the unsupported mandatory draft. Video review
+uses trusted frame selection and explicit technique approval, with separate
+manager requirements. Focused backend, frontend and isolated browser
+verification passed. Final counts were 431 app AI tests, 1,322 frontend
+tests and one isolated browser scenario. Three real extracted frames and
+one synthesis passed through fake transport at 6,000 TPM, with 18,944
+reserved tokens and 61+ seconds between dispatches. Zero real requests.
+[Quality guard and review flow](AI_MVP.md#video-grounding-guard-and-management-review)
+
+## HT-AI-MVP controlled Groq video retest — 2026-11-28
+
+**TECHNICAL PASS — OUTPUT GROUNDING INCOMPLETE.** The new isolated Groq
+Free window completed two requests 62.661 seconds apart. Both passed strict
+validation and Django completed analysis, draft and confirm, with 3.25
+estimated hours persisted. Qwen's 908/303 usage retained the full
+4,608-token quota hold. The visual result contained an unsupported motion
+claim that the draft made into an editing requirement. Owner grounding
+review is pending. The latch is closed and the development fingerprint,
+48 migrations and prior live evidence are preserved.
+[Retest details](AI_MVP.md#live-single-frame-retest-result)
+
+## HT-AI-MVP Groq Vision token accounting fix — 2026-11-28
+
+**FIXED — PENDING CONTROLLED LIVE RETEST.** The adapter and governance
+accept structurally valid below-allowance
+vision usage and preserve the reported counts. The shared and model
+rolling quotas keep the full reservation for that result. Focused video
+20/20 and Groq text/OpenAI 71/71 passed. The separate retest guard passed
+12/12 and the pinned-decoder runner passed all four fake scenarios.
+The full isolated Django suite passed 1,273/1,273, exit 0.
+No provider was called during this fix. The separate live retest needs
+new Owner approval.
+[Accounting contract and evidence](AI_MVP.md#vision-usage-contract-after-the-accounting-fix)
+
+## HT-AI-MVP controlled video acceptance — 2026-11-28
+
+**STOPPED — VISION USAGE RESPONSE REJECTED.** Controlled dispatch guard
+tests passed 10/10 and four full fake rehearsals passed on isolated
+PostgreSQL. The sole real Groq Qwen request returned HTTP 200 and 908
+prompt tokens. Django rejected the result with HTTP 502 because that
+usage is below the 2,048-token vision floor. Synthesis was not sent.
+The single-use window is closed, development remains at 48 migrations
+with identical fingerprints, and isolated resources were cleaned.
+[Acceptance evidence](HANDOVER.md#ht-ai-mvp-controlled-video-acceptance--2026-11-28)
+
+## HT-AI-MVP video analysis development rollout — 2026-11-28
+
+**DEVELOPMENT MIGRATION COMPLETE — PENDING CONTROLLED LIVE ACCEPTANCE.**
+Restored access to the existing PostgreSQL 16.14 instance. Verified a new
+custom backup and isolated restore before applying only
+`ai.0005_video_analysis` on development. History is 48 (from 47), the plan is
+empty and all prior rows were preserved. Django, model drift, the fresh
+isolated AI/Trash regression (460/460) and the local FFmpeg synthetic
+decoder check passed. Zero live provider dispatches. The video lane stays
+off pending a separately approved isolated Groq test.
+[Rollout evidence and safe continuation](HANDOVER.md#ht-ai-mvp-video-analysis-development-rollout--2026-11-28)
+
+## HT-AI-MVP video analysis implementation checkpoint — 2026-11-28
+
+Owner approved the scoped video result and strict vision ledger migration.
+The video lane, local FFmpeg decoder, edited synthesis and TTL scrub are in
+source. At this checkpoint development rollout was still pending.
+Implementation offline runs passed backend AI/Trash 460/460, frontend
+1,322/1,322, and isolated Chrome video 1/1 and Feedback 6/6. All 48 migrations
+applied in the disposable test environment. The development container was
+stopped on resume and the latest readable baseline remains 47 migrations.
+No live calls ran. See [HANDOVER](HANDOVER.md) for current evidence and gates.
+
+## HT-AI-MVP video reference and Vietnamese UX — 2026-11-28
+
+**PARTIAL — VIDEO SCHEMA DESIGN REQUIRES OWNER APPROVAL.** Video remains design
+only. The proposal covers distinct vision dispatch provenance, scoped result
+retention/recovery, FFmpeg isolation, frame evidence and model-specific quota.
+The independent feedback source selection, localized interface, Vietnamese
+prompts and bounded-input error handling passed offline verification. Final
+AI backend 395/395, frontend 1,315/1,315 and Feedback browser 6/6 passed.
+Other isolated regressions and known limits are recorded in [HANDOVER](HANDOVER.md) and
+[AI_MVP](AI_MVP.md#video-reference-feedback-selection-and-vietnamese-ux-2026-11-28).
+
+## HT-AI-MVP resumed Groq controlled live acceptance — 2026-11-27
+
+**PASSED — READY FOR OWNER WEB ACCEPTANCE AND EVALUATION.** Keyless runner
+rehearsal passed 3/3. The new, isolated live window sent exactly two Groq Free
+requests with model `openai/gpt-oss-120b`. Both passed schema and business checks.
+The edited 3.25-hour estimate persisted through explicit confirmation and readback.
+Analyzer quoted all three source issues without changing business rows. Launcher
+and worker exited 0. The development fingerprint matched with 47 migrations,
+empty plan and live off. Test resources were removed. Owner web acceptance and
+the 100-case evaluation remain pending. See [HANDOVER](HANDOVER.md).
+
+## Historical HT-AI-MVP Groq controlled live acceptance — 2026-11-27
+
+**STOPPED — 0 PROVIDER REQUESTS.** Owner confirmed Free tier and headroom.
+The fresh keyless Django guard passed 4/4. The temporary runner stopped
+before dispatch because it checked the superseded `EMAIL_BACKEND` setting.
+Corrected the guard and verified it offline. Development before/after
+fingerprints match, 47 migrations and empty plan. Live is off and isolated
+resources are gone. See [HANDOVER](HANDOVER.md).
+
+## Historical HT-AI-MVP Groq governance development rollout — 2026-11-27
 
 **DEVELOPMENT ROLLOUT COMPLETE — PENDING CONTROLLED LIVE ACCEPTANCE.**
 Applied only AI 0004 after protected backup, verified restore and isolated
