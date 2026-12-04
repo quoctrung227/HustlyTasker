@@ -1,5 +1,32 @@
 # HT-AI-MVP — Ngân sách đầu vào synthesis và replay Vision
 
+## Final practical completion — 2026-12-04
+
+Khi validator từ chối nội dung ngoài brief, quản lý có thể dùng form thủ công, xem lại brief và bằng chứng trước khi lưu. Kết quả Synthesis live gần nhất vẫn FAIL. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)
+
+## Final live acceptance — 2026-12-04
+
+Final live synthesis returned exactly one Vietnamese Task but added 30 FPS, H.264, bitrate and pixel measurements. The API rejected it before a proposal was available. The raw completion and two-slot accounting are retained. [Live evidence](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+The current one-frame acceptance rehearsal passed with fake transport and isolated PostgreSQL (exit 0). [Run status and receipts](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+## Video pipeline reliability hardening — 2026-12-04
+
+Replay tám quan sát phát hiện bản prompt đầu vượt ngân sách đầu vào. Bản rút gọn giữ nguyên giới hạn encoder và qua 73/73 test Video cô lập. Ngôn ngữ và độ chính xác của bản nháp vẫn cần quản lý đánh giá trực tiếp. [Contract and acceptance criteria](AI_MVP.md#video-pipeline-reliability-hardening-2026-12-04)
+
+**Checkpoint mới 04/12/2026.** Prompt Video Synthesis làm rõ ngôn ngữ đầu ra
+và cấm thêm thông số ngoài brief. Encoder, kiểm tra grounding và replay đã
+qua bộ PostgreSQL 55/55, Playwright 3/3 với fake transport và diễn tập cô
+lập (exit 0). Run live `f38cb67765944896a1423b6b4365d24f` dừng ở Vision do
+hai mô tả dài 496 ký tự, vượt giới hạn 240. Một lượt Qwen đã đối soát,
+0 HELD, không dispatch synthesis. Kết quả trực tiếp của prompt mới vẫn
+chưa có. [Kiểm thử, biên nhận và bàn giao](AI_MVP.md#video-synthesis-blocker-resolution-2026-12-04)
+
+**Cập nhật 04/12/2026.** Nghiệm thu cuối đã dispatch đúng một lượt
+synthesis với `count=1` và nhận đúng một Task. Replay xác minh giới hạn
+đầu vào và cấu trúc đã qua, còn grounding chặn bitrate ngoài nguồn
+trong mô tả. [Kết quả cuối và biên nhận](AI_MVP.md#final-acceptance-and-handover-2026-12-04)
+
 **SYNTHESIS INPUT BUDGET FIX PASS — REAL VISION REPLAY PASS — READY FOR SYNTHESIS LIVE REVIEW.**
 
 Ngày 02/12/2026, giờ Việt Nam. Phạm vi là kiểm thử offline sau run

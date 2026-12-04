@@ -7,7 +7,7 @@ import { dateTimeLabel, PageHeader } from '../components/page'
 import { VideoGenerator, VideoGeneratorSteps, videoMessage } from '../features/ai/VideoGenerator'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useWorkContext } from '../features/workspaces/useWorkContext'
-import { formatLocalDeadline, parseLocalDeadline } from '../features/tasks/TaskForms'
+import { formatLocalDeadline, parseLocalDeadline, TaskCreate } from '../features/tasks/TaskForms'
 import { TaskDeadlineInput } from '../features/tasks/TaskDeadlineInput'
 import { formatEstimatedHours, parseEstimatedHoursInput } from '../features/tasks/estimated-hours'
 import { taskPriorityLabels as priorityLabels } from '../features/tasks/task-labels'
@@ -357,6 +357,10 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
           availability={videoAvailability.data} onAnalysis={(id) => setSearch({ method: 'video', ...(id ? { analysis: id } : {}) }, { replace: true })}
           onProposal={(value, sourceAnalysisId) => { receive(value); openVideoProposal(value.proposal_id, sourceAnalysisId) }}
           onExistingProposal={openVideoProposal} onBusyChange={setVideoBusy} onTouched={setVideoTouched} onDenied={context.denied}
+          manualForm={(description) => <TaskCreate profileId={profileId} workspaceId={workspaceId} canCreate={canManage}
+            label="Tạo công việc thủ công" initialDescription={description} onDenied={context.denied}
+            onCreate={(input, signal) => workApi.createTask(profileId, workspaceId, input, signal)}
+            onSaved={(task) => { context.invalidate(); navigate(`${base}/${task.id}`) }} />}
           onUseText={() => { textMethodButton.current?.focus(); selectMethod('text') }} />
         : <Card className="ai-brief-card"><form className="work-form" noValidate aria-label="Yêu cầu đề xuất công việc" onSubmit={(event) => { event.preventDefault(); void generate() }}>
           <h2>{live ? 'Nhập yêu cầu công việc' : 'Nhập yêu cầu giả lập'}</h2>

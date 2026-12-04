@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## Final practical completion — 2026-12-04
+
+Reuse the ordinary Task dialog in the Video workflow so managers can edit and save a manual description from the brief and selected frame evidence when generation fails. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)
+
+## Video pipeline reliability hardening — 2026-12-04
+
+Document projected Groq schema limits in the Video prompts and reject repeated Vision descriptions across categories. [Contract and acceptance criteria](AI_MVP.md#video-pipeline-reliability-hardening-2026-12-04)
+
+## Unreleased — 2026-12-04 — Video synthesis briefing
+
+- Ask for Video Task titles and descriptions in the manager brief's language
+  unless the brief requests a different language. Treat approved observations
+  as guidance and omit technical details beyond the brief and supported
+  evidence. Grounding and replay checks remain enforced.
+  [Verification and live blocker](AI_MVP.md#video-synthesis-blocker-resolution-2026-12-04)
+
+## Unreleased — 2026-12-04 — Video Task count and development activation
+
+- Enable Video on development with the pinned decoder after Evaluation
+  cleanup. Clarify the requested Task count in the Video-only synthesis
+  prompt and keep steps in descriptions. The local validator still rejects
+  mismatched counts. The live rejection and offline regression are recorded
+  in [AI MVP](AI_MVP.md#consolidated-acceptance-2026-12-04).
+
 ## Unreleased — 2026-12-03 — Compact Dashboard
 
 - Bring recent authorized organizations above the work indicators. Show three

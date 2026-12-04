@@ -82,6 +82,7 @@ class VideoPartialReplayTests(VideoData, APITestCase):
         self.draft_title = "Dựng intro theo khung F1"
         self.draft_description = "Giữ nét vàng dưới tiêu đề ở F1 và thêm phụ đề."
         self.draft_refs = ["O1"]
+        self.draft_count = 1
         real_now = timezone.now
         self.enterContext(patch("apps.ai.governance.timezone.now", side_effect=lambda: real_now() + self.elapsed))
         self.addCleanup(self.openai_send.assert_not_called)
@@ -105,7 +106,7 @@ class VideoPartialReplayTests(VideoData, APITestCase):
                 "title": self.draft_title,
                 "description": self.draft_description,
                 "priority": "MEDIUM", "estimated_hours": None, "completion_refs": self.draft_refs,
-            }], "assumptions": [], "warnings": []}
+            } for _ in range(self.draft_count)], "assumptions": [], "warnings": []}
         self.slots.append(slot)
         if self.pace_frames:
             self.elapsed += timedelta(seconds=61)
@@ -238,6 +239,37 @@ class VideoPartialReplayTests(VideoData, APITestCase):
         self.assertEqual(self.synthesis_wire["frames"], TIMESTAMPS)
         self.assertEqual(len(self.synthesis_wire["observations"]), 3)
         self.assertEqual(self.slots, [*TIMESTAMPS, "text"])
+
+    @override_settings(AI_VIDEO_MAX_FRAMES=1)
+    def test_four_tasks_for_one_video_task_are_reconciled_without_retry(self):
+        @contextmanager
+        def first_frame(upload, *, max_frames):
+            with pinned_frames(upload, max_frames=max_frames) as video:
+                yield PreparedVideo(video.metadata, video.frames[:1])
+
+        self.decode.side_effect = first_frame
+        self.draft_count = 4
+        self.vision["F1"]["observations"] = [{
+            "category": "GRAPHICS", "certainty": "OBSERVED",
+            "description": "Hình vuông vàng ở bên phải.",
+        }]
+        response = self.upload()
+        self.assertEqual(response.status_code, 201, response.data)
+        analysis = response.data
+        key = uuid4()
+        first = self.synth(analysis, key=key, observations=[analysis["observations"][0]], task_count=1)
+        self.assertEqual((first.status_code, first.data["code"]), (502, "INVALID_PROVIDER_RESPONSE"))
+        self.assertEqual(self.synthesis_wire["count"], 1)
+        prompt = self.synthesis_envelope["messages"][0]["content"]
+        self.assertIn("Exact count/deadline; steps in desc.", prompt)
+        second = self.synth(analysis, key=key, observations=[analysis["observations"][0]], task_count=1)
+        self.assertEqual((second.status_code, second.data["code"]), (409, "ALREADY_DISPATCHED"))
+        self.assertEqual(self.slots, ["F1", "text"])
+        dispatch = AiDispatch.objects.get(feature="task_plan")
+        self.assertEqual((dispatch.status, dispatch.usage_status), ("RECONCILED", "REPORTED"))
+        self.assertEqual(dispatch.reservations.filter(status="SETTLED").count(), 3)
+        self.assertFalse(AiProposal.objects.exists())
+        self.assertFalse(Task.objects.exists())
 
     def test_live_empty_first_frame_keeps_later_successes_and_confirms_once(self):
         self.replay_empty_first_frame()

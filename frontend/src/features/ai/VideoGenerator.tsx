@@ -1,6 +1,6 @@
 import { FileVideoIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { DragEvent, FormEvent } from 'react'
+import type { DragEvent, FormEvent, ReactNode } from 'react'
 import { dateTimeLabel } from '../../components/page'
 import { Alert, Button, Card, FormField, Input, PageSkeleton } from '../../components/ui'
 import type { AiProposal } from '../../services/api/ai'
@@ -91,13 +91,14 @@ function ambiguous(error: unknown) {
 type Operation = 'upload' | 'lookup' | 'propose'
 type ProposalAttempt = { input: VideoProposalInput; key: string }
 type Props = {
+  manualForm: (description: string) => ReactNode
   profileId: string; workspaceId: string; analysisId: string; availability?: VideoAvailability
   onAnalysis: (id: string) => void; onProposal: (proposal: AiProposal, analysisId: string) => void
   onExistingProposal: (proposalId: string, analysisId: string) => void
   onBusyChange: (busy: boolean) => void; onTouched: (touched: boolean) => void; onDenied: () => void; onUseText: () => void
 }
 
-export function VideoGenerator({ profileId, workspaceId, analysisId, availability, onAnalysis, onProposal, onExistingProposal, onBusyChange, onTouched, onDenied, onUseText }: Props) {
+export function VideoGenerator({ profileId, workspaceId, analysisId, availability, onAnalysis, onProposal, onExistingProposal, onBusyChange, onTouched, onDenied, onUseText, manualForm }: Props) {
   const id = useId()
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
@@ -447,6 +448,12 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
         <Button type="submit" busy={pending === 'upload'} aria-describedby={availability?.enabled ? `${id}-frame-limit` : undefined}
           disabled={!file || !share || !!pending || fileTooLong || !availability?.enabled}>{uploadAttempt.current ? 'Khôi phục yêu cầu phân tích' : 'Phân tích video bằng AI'}</Button>
       </form>}
+    {!pending && !analysis?.proposal_id && (failure || analysis) && <section className="work-form">
+      <p className="field__hint">Bạn có thể nhập và lưu công việc thủ công. Hãy kiểm tra mô tả trước khi lưu.</p>
+      {manualForm([requirements.trim(), showResult && canPropose
+        ? ['Quan sát video đã chọn để tham khảo', ...observations.map(item => `- ${item.frame_ids.join(', ')}: ${item.description}`)].join('\n')
+        : 'Không sử dụng bằng chứng video.'].filter(Boolean).join('\n\n'))}
+    </section>}
   </Card>
 }
 

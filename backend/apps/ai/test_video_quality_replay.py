@@ -67,6 +67,7 @@ class VideoQualityReplayTests(VideoData, APITestCase):
         else:
             self.assertEqual(doc["model"], GROQ_MODEL)
             self.assertEqual(doc["response_format"]["json_schema"]["name"], "hustlytasker_video_task_plan_v2")
+            self.synthesis_prompt = doc["messages"][0]["content"]
             self.synthesis_wire = json.loads(doc["messages"][1]["content"])
             output, inputs, outputs = self.draft, 726, 512
         return GroqTransportResponse(200, json.dumps({
@@ -122,13 +123,27 @@ class VideoQualityReplayTests(VideoData, APITestCase):
         self.assertFalse(AiProposal.objects.exists())
         self.assertEqual(self.send.call_count, 2)
 
+    def test_unrequested_default_bitrate_is_rejected_without_retry(self):
+        self.draft = deepcopy(VERIFIED_DRAFT)
+        self.draft["tasks"][0]["description"] += " Xuất bản với bitrate mặc định."
+        analysis = self.analysis()
+        key = uuid4()
+        with self.after_quota_window():
+            response = self.synth(analysis, key=key, requirements="Thêm phụ đề.")
+            self.assertEqual((response.status_code, response.data["code"]), (502, "INVALID_PROVIDER_RESPONSE"))
+            self.assertEqual(self.synth(analysis, key=key, requirements="Thêm phụ đề.").status_code, 409)
+        self.assertEqual(self.send.call_count, 2)
+        self.assertFalse(AiProposal.objects.exists())
+        self.assertFalse(Task.objects.exists())
+
     def test_approval_keeps_provenance_and_nullable_hours_until_single_confirm(self):
         self.vision["observations"].append({
             "category": "PRODUCTION", "certainty": "INFERRED", "description": TECHNIQUE,
         })
         self.draft = deepcopy(VERIFIED_DRAFT)
         self.draft["tasks"][0]["completion_refs"] = ["O1", "P1", "MANAGER", "MEDIA"]
-        self.draft["tasks"][0]["description"] += " Xuất ở 24 fps."
+        self.draft["tasks"][0]["description"] += " Xuất ở 24 fps và bitrate 4 Mbps."
+        brief = "Add subtitles. Export at 24 fps and 4 Mbps. Write the title and description in Vietnamese."
         analysis = self.analysis()
         findings = analysis["observations"]
         approved = next(index for index, row in enumerate(findings) if row["description"] == TECHNIQUE)
@@ -143,15 +158,22 @@ class VideoQualityReplayTests(VideoData, APITestCase):
 
         with self.after_quota_window():
             proposal = self.synth(analysis, observations=[observed], approved_suggestions=[approved],
-                                  requirements="Thêm phụ đề. Xuất video ở 24 fps.")
+                                  requirements=brief)
             self.assertEqual(proposal.status_code, 201, proposal.data)
             self.assertEqual(len(self.synthesis_wire["observations"]), 1)
             self.assertEqual(self.synthesis_wire["observations"][0][2], "F1")
             self.assertIn(["F1", TECHNIQUE], self.synthesis_wire["approved"])
+            self.assertEqual(self.synthesis_wire["requirements"], brief)
+            self.assertIn("Title/desc: brief language unless requested", self.synthesis_prompt)
+            self.assertIn("Brief sets needs; evidence guides.", self.synthesis_prompt)
+            self.assertIn("No extra bitrate/codec/FPS/size/duration/FX/audio.", self.synthesis_prompt)
+            self.assertIn("1-4 unique refs incl O", self.synthesis_prompt)
             self.assertFalse(Task.objects.exists())
             payload = proposal.data["payload"]
             self.assertIsNone(payload["tasks"][0]["estimated_hours"])
             description = payload["tasks"][0]["description"]
+            self.assertEqual(payload["tasks"][0]["title"], VERIFIED_DRAFT["tasks"][0]["title"])
+            self.assertIn("24 fps và bitrate 4 Mbps", description)
             self.assertIn("Tiêu chí hoàn thành", description)
             self.assertIn(f"Khớp với quan sát F1 «{observed['description']}»", description)
             self.assertIn(f"Thực hiện gợi ý đã duyệt F1 «{TECHNIQUE}»", description)

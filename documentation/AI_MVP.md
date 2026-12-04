@@ -1,10 +1,308 @@
 # HT-AI-MVP
 
+## Final practical completion — 2026-12-04
+
+**Hoàn tất phạm vi MVP theo quyết định Owner.** Quản lý có thể bỏ nhận xét sai của một khung tĩnh, sửa bản nháp AI hợp lệ và xác nhận Task, hoặc chọn **Tạo công việc thủ công** ngay trong màn hình Video. Form thủ công mang theo brief và các quan sát trực tiếp đang chọn kèm frame ID khi phân tích còn hiệu lực. Với kết quả một phần, việc dùng bằng chứng cần chấp thuận partial. Khi thiếu bằng chứng, mô tả ghi rõ điều đó và cho phép nhập brief. Người dùng kiểm tra lại tiêu đề và mô tả rồi bấm **Tạo công việc** để lưu vào đúng Workspace.
+
+Chọn đường thủ công cho kết quả bị backend từ chối vì API không cấp proposal có thể chỉnh sửa trong trường hợp này. Raw output chứa bitrate, codec hoặc FPS ngoài brief vẫn chỉ nằm trong biên nhận lịch sử. Bản nháp AI hợp lệ vẫn dùng luồng sửa giờ, confirm và replay hiện có. MAE N/A. Authentication, RBAC, parser, quota và ledger vẫn do backend thực thi.
+
+Sửa giao diện tại `frontend/src/features/ai/VideoGenerator.tsx`, `frontend/src/pages/task-generator.tsx` và `frontend/src/features/tasks/TaskForms.tsx`. Bổ sung kiểm chứng trong `frontend/src/pages/task-generator.test.tsx` và `frontend/e2e/video-analysis.spec.ts`. Hai suite Vitest mục tiêu đạt 101/101, Biome và build gồm typecheck đạt (exit 0). Playwright Video đạt 3/3 với Django, PostgreSQL cô lập và fake transport (exit 0), gồm lưu thủ công một Task sau NO_EVIDENCE. Run `c8bbf4da61504ff38b945e2c3fa39dce` đã dọn tài nguyên. Backend đã khởi động bằng launcher chính thức, OPTIONS có quyền trả 200, một khung mỗi upload, 48 migrations, plan trống, 0 HELD. Vite phục vụ mã tích hợp mới, session ẩn danh qua proxy trả 403. Scheduler Trash Ready. Phiên này dùng 0 lượt provider, 0 token.
+
+Nghiệm thu live gần nhất vẫn FAIL ở Synthesis. Vision cung cấp một quan sát F1 dùng được. Text Generator và Feedback Analyzer đã đạt luồng chức năng; Evaluation 100/100 Owner-reviewed, 100 contract hợp lệ, 68/68 trích dẫn đúng. Chất lượng nội dung và độ chính xác về thời gian vẫn cần quản lý xem xét.
+
+## Final live acceptance — 2026-12-04
+
+**Final live result: FAIL at synthesis (exit 2).** Run `8732502a57884c64a73d98aaf0fd2459`, isolated PostgreSQL `7715357726267555886`. F1 returned four distinct descriptions of 76/86/111/104 characters. The synthetic manager retained only the grounded large white uppercase title. The subtitle was unnecessary for the brief, the palette description was imprecise and the reported central upright rectangle conflicts with the right-hand square. Vision passed the single-frame evidence gate. GPT-OSS returned one Vietnamese Task with O1 and 0.5 estimated hours. Its instructions introduced 30 FPS, H.264, bitrate, 4–5 px thickness, 40×40 px geometry and audio restrictions beyond the brief. Django rejected the output (502). No live proposal, confirmation, 3.25-hour readback or replay occurred. Existing isolated persistence evidence still applies. MAE remains N/A.
+
+Qwen HTTP 200 / Django 201, 963 ms, 916 input + 220 output, reserve 4,608. GPT-OSS HTTP 200 / Django 502, 2,242 ms, 515 + 594 including 57 reasoning tokens, reserve 5,120. Dispatch interval 62.28 s. Both usage records reported, 0 HELD, total reference USD 0.00204645, billed cost unknown. The sealed guard, raw `provider-response-F1.json`, `provider-response-text.json`, manager review, result and cleanup receipt are in `.local_backups/ht-ai-final-live-hardening-20261204/live-video-8732502a57884c64a73d98aaf0fd2459/`.
+
+The existing PostgreSQL container and volume resumed after disabling the development Trash task and checking for active purge workers. Authorized OPTIONS 200, one frame, 48 migrations, empty plan, 0 HELD. Database dump SHA-256 before and after `62d99d90bf7570bf7780bd82b8a52136e540a9f2101aae04448e5d85df01b1ad`. After isolated cleanup and fingerprint comparison, the scheduler returned from Disabled to its original Ready state, PT15M, identical last-run time. Owner review option: retain the rejection and prepare this Task manually from the brief and reviewed evidence, with zero additional provider calls. Live synthesis reliability remains unverified for acceptable drafts. The pre-dispatch notes below are historical.
+
+**BLOCKED before dispatch.** The development PostgreSQL container `hustlytasker_postgres` was already stopped (exit 0, 14:51:19 Vietnam time, existing volume `docker_postgres_data`). The dry read-only probe was stopped after inspection. The required current ledger and before/after development fingerprint are unavailable while the container is offline. The existing development Trash purge scheduled task is Ready, so restarting PostgreSQL can also resume due production-like data deletions on development. Confirm with the Owner before restoring that service. Decoder image pin verified. Isolated rehearsal passed and cleaned up. Actual provider calls 0, reservations 0, no live latch, usage or billing receipt. Both live quality checks are pending.
+
+Pre-dispatch checkpoint. One-frame rehearsal with the current prompt and existing guarded workflow passed on isolated PostgreSQL, run `95462a7a83f04bbbba5801e21047a681`, exit 0, cleanup confirmed. No provider dispatch yet. Receipts are under `.local_backups/ht-ai-final-live-hardening-20261204/`. Live admission awaits confirmation of the current account quota.
+
 Development checkpoint for Smart Task Generator and Feedback Analyzer.
 The existing implementation had fixture-only React and DRF flows, durable Task
 proposals, an offline Responses API adapter and offline dispatch governance.
 The live mode reuses those boundaries, including Django sessions, CSRF, current
 tenant membership and the existing Task creation service.
+
+## Video pipeline reliability hardening (2026-12-04)
+
+The Vision user message carries the frame ID, timestamp and JPEG. Synthesis
+receives the manager brief, selected observations, approved suggestions,
+frame map, verified media metadata, count and deadline. Both adapters send
+`response_format.type=json_schema` and `strict=true`. The Groq wire schema
+retains object shape, required fields and enums. The adapter projects out
+local length, array and numeric bounds. Historical HTTP 200 responses
+demonstrate that application validation is still necessary.
+
+Vision now states the zero-to-seven observation limit, one fact per finding,
+one-to-240 characters and uniqueness. The parser rejects repeated descriptions
+even across categories, after its existing edge-whitespace and case comparison.
+Raw provider evidence stays intact. Wrong frame IDs, malformed JSON and
+overlength text still fail validation. Empty evidence prevents synthesis.
+Static-frame text, colour, shape and placement require a manager's visual
+check, particularly for mistaken panel boundaries and inferred movement.
+
+Synthesis instructions now also convey distinct evidence refs (one to four,
+including an observation), title and assembled description bounds, limits on
+assumptions and warnings, and the nullable two-decimal hour range. Django
+enforces the requested count, deadline mapping, supported technical claims,
+source references and idempotent confirmation. The interface requires explicit
+partial acceptance and surfaces quota and ambiguous failures. A well-formed
+English draft for a Vietnamese brief can still pass structural validation.
+Language, factual coverage and fidelity to intent require content review.
+
+**Final live scenario, pending approval.** On isolated PostgreSQL, upload the
+pinned synthetic clip and request exactly one Vietnamese intro Task with the
+manager's brief. Allow a single Qwen F1 dispatch (4,608 reserved tokens).
+Compare each complete observation with the frame, discard inaccurate or
+unsupported findings and require at least one manager-approved direct fact.
+Stop if none qualifies. After at least 61 seconds and a quota check, allow one
+GPT-OSS synthesis (5,120 reserved tokens, 6,000 TPM). Pass only for exactly
+one Vietnamese Task with supported requirements, correct references, deadline
+and completion criteria. Reject wrong language or invented bitrate, FPS,
+motion or other technical requirements. For an accepted proposal edit hours
+to 3.25, confirm, reload and verify one PENDING Task, zero assignments and
+idempotent replay. Retain failures and receipts, reconcile usage and close
+the run. Timeout, rate limit, authentication, invalid usage or ambiguous
+dispatch ends the test. This offline checkpoint used zero provider requests.
+
+## Video synthesis blocker resolution (2026-12-04)
+
+**Synthesis prompt regression passed offline. Live acceptance stopped at
+Vision.** The historical synthesis receipt contained exactly one Task, but its
+English prose introduced a default bitrate. Replay of the original response
+confirmed that the out-of-brief bitrate triggered the grounding rejection.
+The Vietnamese manager brief had arrived intact. The earlier system instruction
+requested Vietnamese generally but did not tie both fields to the brief
+language, and its examples of prohibited extrapolation missed bitrate and
+codec. The receipt does not establish the model's internal reasoning.
+
+The new Video-only system instruction uses the brief language for title and
+description unless the manager requests another language, with Vietnamese as
+the default. It makes the brief the source of requirements and approved
+evidence a guide, explicitly restricting extra bitrate, codec, FPS, resolution,
+duration, effects and audio. It still requires exact count and deadline, steps,
+`completion_refs` from the accepted sources, and null hours when uncertain.
+The 332-byte instruction has SHA-256
+`b5b046f12dc6724689607622ba837913af5fbb569d0e6e71c3585b8cc9b17401`.
+The schema, validator, token caps and other AI prompts retain their prior contracts.
+
+| Current check | Result | Exit |
+| --- | --- | ---: |
+| Focused isolated PostgreSQL modules `apps.ai.test_video_partial_replay`, `apps.ai.test_video_quality`, `apps.ai.test_video_quality_replay`, `apps.ai.test_video_api` via `scripts/test-backend.ps1` | 55/55, including encoder bounds, bitrate rejection, authorized FPS/bitrate, persistence and replay | 0 |
+| `playwright test e2e/video-analysis.spec.ts` via `scripts/test-frontend-integration.ps1 -Suite video-analysis` with fake transport on isolated services | 3/3, including selection, partial acceptance and no-evidence fallback | 0 |
+| Existing one-frame keyless runner with real FFmpeg, fake Groq and isolated PostgreSQL, run `59dcf0a8cf0545ef81a54900ed19add0` | Synthesis and confirm HTTP 201, one root PENDING Task with 3.25 hours on readback, replay produced no duplicate, zero Assignments, Projects or Subtasks | 0 |
+| Live replay of the saved F1 response through the exact local Vision validator | Reproduced `INVALID_PROVIDER_RESPONSE` on `description` | 0 |
+
+The previous approved Vision result was no longer usable because its isolated
+database had been removed and its synthesis claim consumed. The new run
+`f38cb67765944896a1423b6b4365d24f` used a fresh F1 via the same Django API
+used by the website. Qwen returned HTTP 200 with `finish_reason=stop`. Its two
+descriptions were identical at 496 characters each, above the 240-character
+schema and validator limit. They correctly mentioned the white “MỞ ĐẦU”
+title and yellow underline but falsely described two panels and multiple
+yellow squares. Django returned 502 `INVALID_PROVIDER_RESPONSE` before any
+observations could be approved. The guard sealed, so GPT-OSS was never
+dispatched and no live proposal or Task was created. The revised synthesis
+prompt's language and grounding quality still lack a live reading.
+
+| Live dispatch | Groq / Django HTTP | Latency | Prompt / completion / total | Reservation | USD reference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `qwen/qwen3.8-27b`, F1 (0 ms) | 200 / 502 | 1,197 ms | 892 / 345 / 1,237 | 4,608 | 0.00209360 |
+
+The application ledger reported `RECONCILED/REPORTED` with 0 HELD and
+`billed_cost=NULL`. The guard recorded a terminal invalid-provider response
+and did not authorize another call. Wrapper exit 2 recorded the stopped run
+with cleanup and unchanged development fingerprint. The receipt SHA-256 is
+`d75fee279c2d2c2b9271839052a266b22f6fc7d2ecefec9af0276b95c59d99fa`.
+Receipts, rehearsal and startup proof are under
+`.local_backups/ht-ai-video-synthesis-blocker-20261204/`. The separate
+Evaluation remains at 100/100 Owner-reviewed, 102/102 settled, 0 HELD.
+
+Development's official launcher restarted Django with the updated source.
+Read-only checks returned Django check exit 0, authorized Video OPTIONS 200
+with one effective frame, React login 200 and anonymous session 403 through
+Django and Vite. Development `hustlytasker_db` retains 48 migrations, an
+empty plan and 0 HELD. The `.env` hash stayed unchanged, and the file is
+ignored and untracked. **Dùng video mẫu** can be opened with the existing
+configuration below. Live end-to-end acceptance stays open at Owner review.
+
+## Final acceptance and handover (2026-12-04)
+
+Historical checkpoint before the synthesis prompt revision above.
+
+Evaluation has 100/100 Owner-approved scores. Generator relevance and
+accuracy are 1.86 and 1.90 out of 2, with 4/50 unsupported-claim cases.
+Feedback scores are 1.54 and 1.66, with 7/50 unsupported-claim cases.
+All 100 responses passed the application contract and all 68 citations
+matched exact source text. F017's summary recognized the sound problem
+but the issue list missed it. F050 correctly omitted issues for positive
+feedback. MAE is unavailable without valid actual-hours pairs.
+[Final Evaluation evidence](AI_EVALUATION_50X50_REPORT.md#chốt-điểm-owner-100100--04122026)
+
+| Function | Acceptance status |
+| --- | --- |
+| Text Generator | PASS for the verified generate/edit/confirm path and 50/50 contracts. Owner marked 4/50 cases with unsupported claims. |
+| Feedback Analyzer | PASS for the tested workflow and 50/50 contracts. Output quality is partial, with 7/50 unsupported-claim cases and the F017 omission. |
+| Video Vision | PASS for sampled F1. The model found the title, teal/yellow palette, square and left/right layout. Overall Vision remains limited to one static frame per upload. |
+| Video Synthesis | FAIL live. The current prompt produced exactly one structurally valid Task, then failed the application grounding check. |
+
+The older analysis `6e543b7a-85d5-43a4-9224-199e4821e3b2` still had time left
+on its TTL. Its PostgreSQL had been removed and its synthesis claim was
+already spent. A fresh one-frame run
+`f2b0f65cf1a14166a0708f4c5044bb4e` used the approved synthetic clip with
+the existing v2 guard and separate PostgreSQL. The synthetic manager
+retained two checked F1 observations and passed the new brief with
+`count=1`. Current quota was Owner-confirmed. The app checked the rolling
+capacity and required current Groq rate headers for the second slot.
+The real dispatches were 62.51 seconds apart.
+[Groq rate limit header definitions](https://console.groq.com/docs/rate-limits#rate-limit-headers)
+
+| Dispatch | Groq / Django HTTP | Latency | Input / output | Reservation | USD reference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `qwen/qwen3.8-27b` F1 | 200 / 201 | 1.198 ms | 892 / 221 | 4.608 | 0,00159760 |
+| `openai/gpt-oss-120b` synthesis | 200 / 502 | 1.179 ms | 555 / 359 | 5.120 | 0,00029865 |
+
+Synthesis used English prose, included an unauthorized default bitrate
+in the Task and guessed 30 FPS in assumptions. Offline replay of the
+unaltered completion passed cardinality and structural validation, then
+reproduced the grounding rejection on `tasks`. The unsupported bitrate
+was the condition that triggered the rejection. The model's 2.5-hour
+estimate was never persisted. The successful keyless FFmpeg rehearsal
+exercised editing to 3.25 and readback of exactly one root PENDING Task,
+with no Assignment and no duplicate on replay. That result demonstrates
+persistence. Accuracy of hour estimates requires usable actual-hours pairs
+and manager review.
+
+The two live calls settled with 0 HELD, references totaling 0,00189625
+USD and `billed_cost=NULL`. Synthesis reasoning tokens (35) are included
+in its output count. Wrapper exit 2 indicated the failed acceptance and
+confirmed isolated cleanup. The receipts and closed SQLite guard are in
+`.local_backups/ht-ai-final-acceptance-20261204/live-video-f2b0f65cf1a14166a0708f4c5044bb4e/`.
+`provider-response-text.json` SHA-256 is
+`d734ae46ecc646e8e7b96b086f8526540d4698548ebeb2b65773782d95b73173`.
+
+Development read-only readiness returned authorized `OPTIONS` 200,
+one effective frame, 48 migrations, empty plan and 0 HELD. The Django
+listener was started after the last runtime source edit. Vite login
+returned 200 and the proxied anonymous session check returned 403.
+The development fingerprint matched before and after. Use the existing
+configuration and workflow below to open **Dùng video mẫu**.
+The UI route and guards keep the existing isolated Playwright evidence.
+This session ran the offline evaluator, a keyless FFmpeg/PostgreSQL
+rehearsal and the exact-response offline replay, all exit 0. The existing
+54/54 focused regression is still the source checkpoint. All approved
+live slots are spent.
+
+## Consolidated acceptance (2026-12-04)
+
+**Evaluation collection complete at 100/100. Video live acceptance failed.**
+The existing Evaluation run reached 102/102 settled dispatches including the
+two historical Vision calls. All 100 text results passed the application
+contract. All 90 Owner scores are preserved. The final ten remain unscored.
+[Evaluation exports, usage and evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Development Video activation
+
+After Evaluation cleanup, the approved local activation set only these values
+in the ignored development `.env`. The launcher runs on loopback port 8000.
+
+```dotenv
+DJANGO_AI_VIDEO_ENABLED=true
+DJANGO_AI_VIDEO_DECODER_IMAGE=sha256:f529c35eed942e689345ce3aa4cd82291b726f0cf142c183f79fe4aa70ab2f21
+```
+
+Existing settings select Groq Free, GPT-OSS 120B and Qwen 3.8 27B. Read-only
+Django checks returned active Video for an authorized manager `OPTIONS` (200),
+48 migrations, empty plan, 0 HELD and one effective frame per upload at 6,000
+TPM. The 50 MiB and 120-second limits remain. Backend's anonymous session
+endpoint returned 403, and Vite at `127.0.0.1:5173` served the login page and
+proxied that API response. Under **Công việc**, open the creation assistant and
+choose **Dùng video mẫu**. Review the static-frame evidence with the brief
+before asking for a draft. Isolated React Playwright exercised this button
+and both complete and partial analysis paths.
+
+The protected `.env` backup and activation receipt are in
+`.local_backups/ht-ai-consolidated-20261204/development-video-config-27ba1839485742db94f1dffff330c768/`.
+The backup SHA-256 is
+`b9c70c522586f586197c4c7b9c23b489fadede9c9c09030cdf0ce414224638be`.
+Development's data fingerprint matched before and after activation and again
+after the isolated live Video window.
+
+### Separate two-slot Video acceptance
+
+Run `bd1974293e1146b7aaeda0d95396a5e0` used the pinned synthetic clip, real
+decoder, Django Session/CSRF endpoints and isolated PostgreSQL. A one-frame
+manifest reused the v2 guard. The synthetic manager kept only the verified
+yellow square on the right, discarded the remaining observations and added a
+brief. The next dispatch was 62.55 seconds after Vision. The browser flows had
+separate fake-transport verification.
+
+| Dispatch | Provider / Django HTTP | Latency | Input / output | Reserve | USD reference |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen F1 | 200 / 201 | 1.227 ms | 892 / 372 | 4.608 | 0,00220160 |
+| GPT-OSS synthesis v2 | 200 / 502 | 1.856 ms | 475 / 560 | 5.120 | 0,00040725 |
+
+Vision remains **PARTIAL**. The portrait and white-lower-region claims are
+false. The teal color observation also introduced red, and the title
+observation misidentified a glyph. Valid details include the main text and
+right-hand yellow square. The test used the single intact observation needed
+for the synthetic brief. No motion, audio, font identity or exact measurements
+were taken from model output. F2/F3 remain historical.
+
+Synthesis received `count=1` and returned four Task objects. The accepted wire
+schema uses arrays with locally enforced item bounds. Replaying the saved
+completion without a provider reproduces rejection on `tasks`. No draft or
+Task was created in the live video run. Django settled both sends (Vision
+`SUCCEEDED/REPORTED`, synthesis `RECONCILED/REPORTED`), 0 HELD. The separate
+guard sealed both slots and the wrapper recorded exit 2 and cleanup PASS.
+The 11 reasoning tokens are included in the 560 output tokens. Price reference
+totals 0,00260885 USD. `billed_cost` remains NULL. Receipts and guard database are
+in `.local_backups/ht-ai-consolidated-20261204/live-video-bd1974293e1146b7aaeda0d95396a5e0/`.
+
+### Remaining issues
+
+| Category | Finding and disposition |
+| --- | --- |
+| Functional | Video synthesis now explicitly says to match the requested Task count and keep steps in the description. Only the Video synthesis prompt changed after Evaluation. Local validation, input cap and adapters stay in place. The new prompt requires live quality evidence in any future approved window. Historical isolated confirmation retained 3.25 hours and replay created one Task. |
+| Security and access | No new access issue observed in the targeted scope. The Feedback fixture now checks an Editor without current Task access (404), an assigned Editor with Task read access (403 for analysis) and a Viewer (403). The separately recorded SMTP credential risk remains unresolved. |
+| Interface | Playwright passed upload, partial review, no-evidence handling and confirmation with fake transport. The current live acceptance stopped before the editable draft because Django returned 502. |
+| Output quality | Vision can mix accurate and false details within one observation. Feedback cases F017 and F050 have no evidence issues emitted under the current contract. Owner review covers judgments on relevance, accuracy and unsupported claims. |
+| Model and quota | Video uses static evidence from at most one frame under current limits. Both authorized slots are spent. A future live verification needs a separately approved window. |
+
+### Focused verification and code scope
+
+- Baseline `2c3c278`. The Editor/Viewer fixture change is in
+  `backend/apps/ai/test_feedback_api.py`. PostgreSQL test run
+  `6f228d0b69934d448454863e09f229c3` passed 148/148 (exit 0) across Video API,
+  Groq integration, quality/partial replays, Feedback API, durable proposal
+  services and Dashboard. Django check and migration drift passed.
+- Vitest passed 101/101 (exit 0) in `task-generator.test.tsx`,
+  `FeedbackAnalyzer.test.tsx`, `video-analysis.test.ts` and `overview.test.tsx`.
+  Isolated Playwright `-Suite video-analysis` passed 3/3 (exit 0), run
+  `8ba6e43dabfe4f709829410e28ac7b93`. Keyless FFmpeg and one-frame guard
+  rehearsal `c751087bd311413789d5b8168009c9ca` passed (exit 0).
+- After the live rejection, changes were confined to
+  `backend/apps/ai/video_services.py` and
+  `backend/apps/ai/test_video_partial_replay.py`. The v2 schema and validators
+  remain in place. Recorded Synthesis was replayed and rejected offline on
+  `tasks` (exit 0 for the verification). The final focused run used
+  `test_video_partial_replay`, `test_video_quality`,
+  `test_video_quality_replay` and `test_video_api`. PostgreSQL passed
+  54/54 (exit 0), run `a3ecb7dbde984ea69a6a0b727cdb0cc4`.
+  The eight-observation wire budget still passes. The four-Task regression
+  settles usage, rejects replay and leaves no proposal or Task.
+  Video synthesis prompt SHA-256 after the change is
+  `6ba5c2772c1c4c65d9ad171bca775764f653cf38090ad7dce479ca842b1fb432`.
+- The development launcher was restarted with the verified final source.
+  The listener and Vite proxy returned the expected anonymous response.
+  Config and database fingerprint matched after restart. Test runners
+  confirmed cleanup. The 12 new requests were the ten Evaluation cases and
+  the two Video calls. No OpenAI request or extra Groq call followed.
 
 ## Vision validation and Evaluation 50+50 (2026-12-03)
 

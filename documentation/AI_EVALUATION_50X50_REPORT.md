@@ -1,5 +1,91 @@
 # HT-AI-MVP — Vision và Evaluation 50+50
 
+## Final live acceptance — 2026-12-04
+
+The final independent Video window closed after two dispatches and 0 HELD. Its failed synthesis is outside the 100-case Evaluation and does not revise Owner scores or MAE. [Live evidence](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+The separate Video acceptance window does not consume Evaluation slots. The original Evaluation has 100 Owner-reviewed cases, 100 valid contracts, 68 valid citations and 102 settled dispatches. MAE is unavailable without paired actual hours.
+
+## Chốt điểm Owner 100/100 — 04/12/2026
+
+Đã đối chiếu checksum dataset, archive và hai bộ kết quả gốc. Toàn bộ 100
+raw output khớp biên nhận từng ca. Giữ nguyên 90 điểm đã có, nhập đúng 10
+điểm Owner vừa phê duyệt cho G046–G050 và F046–F050. Provenance
+**ChatGPT-assisted, Owner-approved**. Evaluator offline exit 0. Cả bốn
+điểm trung bình khớp kỳ vọng.
+
+| Luồng | Đã chấm | Relevance / 2 | Accuracy / 2 | Ca có nhận định thiếu căn cứ |
+| --- | ---: | ---: | ---: | ---: |
+| Text Generator | 50/50 | 1,86 | 1,90 | 4/50 |
+| Feedback Analyzer | 50/50 | 1,54 | 1,66 | 7/50 |
+
+Hợp đồng ứng dụng **100/100**, trích dẫn nguyên văn **68/68**, MAE **N/A**.
+F017 nêu tiếng nền át lời trong phần tóm tắt nhưng bỏ sót vấn đề này khỏi
+`issues`. F050 có nguồn xác nhận bản dựng đã duyệt và không cần chỉnh
+sửa nên `issues` rỗng phù hợp. Evaluation vẫn 102/102 dispatch đã settle,
+0 HELD, và không phát sinh request mới.
+
+Bộ bàn giao nằm trong
+`.local_backups/HT-AI-MVP-EVALUATION/live-9a4346ded9d6451787ae94df0e795dd1/owner-reviewed-100/`.
+
+| Tệp | SHA-256 |
+| --- | --- |
+| `generator-results.json` | `bbdb626645692488c28ec132efeb37e02a064f6360dbf800a9ec1466388dff59` |
+| `feedback-results.json` | `1d37df8465dd800423d7b58de1b14ffd6735eb9d60dfc9ce6749d090c5c78d7d` |
+| `evaluation.json` | `88032489165d29f4f0061c074877aac81a12b83e3e673085dab5e91998e1e434` |
+| `review-provenance.json` | `58c59777655eafcfbf6309c4facfc6ef855aec28913fd321e6dc9c6a8e10de85` |
+
+## Checkpoint lịch sử — chốt thu thập 100/100
+
+**Thu thập hoàn tất. Chờ chấm 10 ca cuối.** Run
+`9a4346ded9d6451787ae94df0e795dd1` được restore từ archive đã pin vào
+PostgreSQL synthetic 16.14, system ID `7715305319961878573`. Restore
+khớp 92 dispatch, 276 reservation SETTLED, 0 HELD, đúng actor/tenant
+và 48 migrations. Dataset khớp checksum. 90 raw output và toàn bộ
+90 điểm **ChatGPT-assisted, Owner-approved** được giữ nguyên. G046–G050
+và F046–F050 đều qua JSON và kiểm tra nghiệp vụ. Giữ nguyên
+Text Generator, Feedback Analyzer, model, encoder và validator của run.
+Không chấm điểm 10 ca mới. MAE N/A vì không có cặp actual_hours hợp lệ.
+
+| Luồng | Ca qua hợp đồng | Latency trung bình | Input / output | Giá tham chiếu USD |
+| --- | ---: | ---: | ---: | ---: |
+| Text Generator | 50/50 | 1.338,12 ms | 27.017 / 15.637 | 0,01343475 |
+| Feedback Analyzer | 50/50 | 1.737,22 ms | 30.807 / 22.931 | 0,01837965 |
+
+Feedback có **68/68 trích dẫn nguyên văn khớp đúng nguồn**, trong 48/50
+ca có dẫn chứng. F017 và F050 trả danh sách vấn đề rỗng, hợp lệ theo
+validator và vẫn cần đánh giá chất lượng. Điểm của 90 ca giữ nguyên bảng
+Owner bên dưới. Chất lượng 10 ca còn lại chưa có điểm.
+
+Owner xác nhận Free tier, quyền model, quota và không có dispatch đồng thời.
+Preflight có 61.899 token nội bộ còn lại trong cửa sổ 24 giờ. Đúng
+10 request mới dùng 5.810 input và 4.214 output token, giá tham chiếu
+0,00339990 USD, giãn ít nhất 62,75 giây. Groq trả 200 cả 10 lượt.
+Generator API trả 201 và Feedback API trả 200. Lượt cuối báo còn 990
+request/ngày và 6.562 token trong cửa sổ phút tại thời điểm phản hồi.
+Trần ứng dụng vẫn 6.000 TPM. Ledger gốc gồm cả hai lượt Vision
+lịch sử đã chạm 102/102 ở GLOBAL, PROFILE và USER, 0 HELD.
+`billed_cost=NULL` là chưa có số tiền thực trả được xác minh.
+
+Evaluator, worker và wrapper đều exit 0. Các file dưới đây nằm trong
+`.local_backups/HT-AI-MVP-EVALUATION/live-9a4346ded9d6451787ae94df0e795dd1/resume-final-010/`.
+Mỗi lượt có biên nhận bắt đầu, dispatch và kết quả, giữ nguyên cả ca thiếu
+vấn đề. `owner-reviewed-090/` và các archive trước giữ nguyên.
+
+| Tệp | SHA-256 |
+| --- | --- |
+| `generator-results.json` | `5d8a05e56652a48ad4b28346f77fa8388c80363b7760a921836f8b896873a2f4` |
+| `feedback-results.json` | `646504048313e364225c424083bb1f9c05acb71519df75dafda1f256b7a81fa1` |
+| `evaluation.json` | `3a55e518a02a417520abc75665dacee5c0c3e85ff4bc4c285167c2c09cd99b50` |
+| `synthetic-evaluation-ledger.dump` | `49560d72c6a8ada54dab36cb78f5e0c17ba4f823d7ff9ba4b44d8dba809cb1b6` |
+
+`wrapper.json` xác nhận cleanup PostgreSQL và bridge. Fingerprint
+development khớp trước/sau Evaluation, 48 migrations, 0 HELD. Sau
+cleanup, Video được bật trên development theo phê duyệt. Hai lượt Video
+có run riêng và không đi vào Evaluation. [Readiness và nghiệm thu Video](AI_MVP.md#consolidated-acceptance-2026-12-04)
+
+## Checkpoint lịch sử — 90 ca, cửa sổ quota chưa mở
+
 **PARTIAL — ĐÃ NHẬP 90 ĐIỂM OWNER, 10 CA CHỜ QUOTA — 03/12/2026.**
 Run `9a4346ded9d6451787ae94df0e795dd1` đã settle **92/102
 dispatch**, gồm hai lượt Vision từ lô 1. Phiên resume gửi 72 lượt
@@ -58,7 +144,7 @@ Biên nhận restore `resume-after-020/owner-090-quota-check-1edd85b50ef841d9a59
 có SHA-256 `559534ae1d68c2fe3acfa78b0ee0bed14aff418a05a8c340053f57d2be54e834`.
 Cleanup đạt. Development vẫn 48 migrations, fingerprint 35 bảng
 và checksum `.env` khớp. Decoder pin đã xác nhận có local.
-[Cấu hình bàn giao nút Dùng video mẫu](#readiness-video-development)
+[Cấu hình bàn giao nút Dùng video mẫu](AI_MVP.md#development-video-activation)
 
 ## Kiểm tra readiness cho 10 ca cuối — 03/12/2026
 
@@ -361,7 +447,7 @@ Qwen báo 2.388 token tổng. Governance vẫn hạch toán bảo thủ
 ảnh. `billed_cost=NULL` theo ledger, chi phí tham chiếu hai lượt
 là 0,00382400 USD. Hai biên nhận lưu nguyên raw synthetic an toàn.
 
-## Readiness Video development
+## Readiness Video development trước khi kích hoạt
 
 Kiểm tra Django chỉ đọc trả `AI_DISABLED` với cấu hình hiện tại.
 DB đúng identity, 48 migrations, `ai.0005_video_analysis` đã applied

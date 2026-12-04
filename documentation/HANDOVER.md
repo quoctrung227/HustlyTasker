@@ -1,5 +1,113 @@
 # HUSTLYTASKER HANDOVER
 
+## Final practical completion — 2026-12-04
+
+**MVP practical completion.** Manual Task creation now works from Video review and failure states using the existing scoped Task dialog. Only brief and eligible selected evidence transfer. Targeted Vitest 101/101 and isolated Playwright 3/3 passed, including an ordinary Task POST after no evidence. Build/typecheck and lint exited 0. Development serves the current frontend, authorized Video readiness passed. Zero new provider calls. Historical synthesis live FAIL remains recorded. Owner can use the manual path immediately. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)
+
+## Final live acceptance — 2026-12-04
+
+**Final result: FAIL at synthesis.** Both approved calls were spent, 0 HELD. Vision supplied one selected grounded observation. GPT-OSS added unauthorized technical requirements. The API rejected the draft and no Task was created. Isolated cleanup passed, development fingerprint matched, and the Trash scheduler returned to Ready at its original 15-minute interval. Owner Review Gate. The blocked checkpoint below is historical. [Live evidence](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+**BLOCKED before dispatch.** The development PostgreSQL container `hustlytasker_postgres` was already stopped (exit 0, 14:51:19 Vietnam time, existing volume `docker_postgres_data`). The dry read-only probe was stopped after inspection. The required current ledger and before/after development fingerprint are unavailable while the container is offline. The existing development Trash purge scheduled task is Ready, so restarting PostgreSQL can also resume due production-like data deletions on development. Confirm with the Owner before restoring that service. Decoder image pin verified. Isolated rehearsal passed and cleaned up. Actual provider calls 0, reservations 0, no live latch, usage or billing receipt. Both live quality checks are pending.
+
+The current one-frame acceptance rehearsal passed with fake transport and isolated PostgreSQL (exit 0). [Run status and receipts](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+## Video pipeline reliability hardening — 2026-12-04
+
+**Offline PASS, 0 provider requests.** Runtime edits are confined to `backend/apps/ai/video_vision.py` and `video_services.py`. Tests changed in `test_video_vision.py`, `test_video_quality_replay.py` and `test_video_partial_replay.py`. The first focused run passed 72/73 and exposed a synthesis prompt exceeding the eight-observation input budget. After shortening it, run `b7edf361a15d4c7c873bd39601a009c2` passed 73/73 (exit 0) across Video vision, API, partial replay, quality and quality replay. The runner removed its isolated database. Browser evidence remains the previous 3/3. Evaluation remains 100/100 Owner-reviewed. Next gate is Owner review of the single-frame live scenario. [Contract and acceptance criteria](AI_MVP.md#video-pipeline-reliability-hardening-2026-12-04)
+
+## HT-AI-MVP — Video synthesis blocker resolution — 2026-12-04
+
+**Offline PASS. Live acceptance stopped at Vision before synthesis.**
+The historical synthesis received the Vietnamese brief intact but returned
+English Task text and an unrequested bitrate, which triggered Django 502.
+Only `backend/apps/ai/video_services.py` changes runtime behavior. The Video
+synthesis prompt now ties both title and description to the manager's
+language request and distinguishes brief requirements from approved
+evidence. Its regression tests are in `test_video_partial_replay.py` and
+`test_video_quality_replay.py` under `backend/apps/ai/`.
+
+- Current checks passed: targeted PostgreSQL 55/55, isolated fake Playwright
+  3/3 and keyless FFmpeg/PostgreSQL rehearsal, all exit 0. The rehearsal
+  confirmed one PENDING Task with 3.25 hours, zero Assignments and no replay
+  duplicate. Exact local replay of the live Vision receipt also exited 0
+  after reproducing the rejection on `description`.
+- Live run `f38cb67765944896a1423b6b4365d24f` used 1/2 authorized dispatches.
+  Qwen F1 returned HTTP 200 with two identical 496-character descriptions,
+  beyond the 240-character contract. Django returned 502 before approval;
+  GPT-OSS received zero calls. Qwen reported 1,237 tokens. The closed
+  latch, wrapper exit 2, ledger `RECONCILED/REPORTED` and 0 HELD are
+  recorded under `.local_backups/ht-ai-video-synthesis-blocker-20261204/`.
+  Isolated cleanup passed.
+- The restarted development backend returned authorized Video OPTIONS 200
+  with one effective frame. React login returned 200, anonymous session
+  returned 403, Django system check exited 0. Development fingerprint
+  matched, with 48 migrations, empty plan and 0 HELD. The local `.env`
+  hash stayed unchanged. Evaluation stays 100/100 Owner-reviewed, 102/102
+  settled and 0 HELD.
+
+**Owner review.** Keep the closed run and existing evidence. The live
+synthesis language and grounding checks are pending a valid Vision result.
+For a purely offline check, run the same four Video modules or the isolated
+Playwright Video suite listed in the evidence section. [Checks, receipts and website configuration](AI_MVP.md#video-synthesis-blocker-resolution-2026-12-04)
+
+## HT-AI-MVP — Final acceptance and handover — 2026-12-04
+
+**Evaluation COMPLETE. Video Vision PASS for the sampled F1. Video synthesis
+live acceptance FAIL.** The offline
+evaluator matched Generator relevance 1.86 and accuracy 1.90, Feedback
+relevance 1.54 and accuracy 1.66. The new export is `owner-reviewed-100/`
+inside the original run. All original results, receipts and ledger are
+preserved, with 102/102 settled and 0 HELD. The evaluator and artifact
+verification exited 0.
+
+Development read-only readiness passed (Video enabled, one effective frame,
+48 migrations, empty plan, 0 HELD, backend source current). The prior F1
+isolated database was removed and its synthesis claim was consumed.
+The final run `f2b0f65cf1a14166a0708f4c5044bb4e` therefore used a fresh F1
+and one synthesis, both settled. The guard is sealed and cleanup passed.
+The response contained exactly one Task, but the grounding guard refused
+unapproved bitrate in its description (Django 502). The draft was also
+in English and assumed 30 FPS. Offline replay isolated the bitrate check
+(exit 0). No Task confirmation occurred in the live run. The keyless
+rehearsal `a833cecb1cdb42e984113be5eceef525` passed with real FFmpeg, fake
+Groq and isolated PostgreSQL, including confirmation and 3.25-hour readback.
+
+The final source matches the 54/54 offline prompt and replay checkpoint.
+Only documentation and restricted local artifacts changed here. Keep
+both closed Video latches. Any future live decision belongs to the Owner.
+[Final evidence and operating configuration](AI_MVP.md#final-acceptance-and-handover-2026-12-04)
+
+## HT-AI-MVP — Historical consolidated acceptance — 2026-12-04
+
+**Evaluation collection COMPLETE. Development Video ENABLED. Live Video FAIL
+at synthesis.** The original Evaluation run closed with 100/100 text cases
+and 102/102 settled dispatches including two historical Vision calls, 0 HELD.
+All 90 approved scores are preserved. The ten remaining scores belong to
+Owner review. The evaluator and wrapper exited 0. The three result files
+are under `live-9a4346ded9d6451787ae94df0e795dd1/resume-final-010/`.
+[Evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+- Video was enabled after Evaluation cleanup. Authorized development
+  `OPTIONS` returned 200 with one effective frame per upload and the pinned
+  decoder. Django is on loopback 8000 and React/Vite is on 5173. Screens
+  and role checks were exercised with isolated Playwright. Development's
+  database fingerprint, 48 migrations and empty plan were preserved.
+- Separate Video run `bd1974293e1146b7aaeda0d95396a5e0` used two approved
+  requests. Vision remains PARTIAL. The synthetic reviewer used the verified
+  yellow square and excluded the other findings. Synthesis returned four
+  Tasks for `count=1` and was rejected with HTTP 502. Both calls settled,
+  0 HELD, guard sealed, owned cleanup passed.
+- The post-run change clarifies count and steps only in the Video synthesis
+  prompt. The backend continues to reject wrong counts. The final backend
+  was restarted. Source changes are `video_services.py`,
+  `test_video_partial_replay.py` and `test_feedback_api.py` under `backend/apps/ai/`.
+- PostgreSQL 148/148, Vitest 101/101, Playwright 3/3, and keyless one-frame
+  rehearsal passed. Final prompt/replay regression passed 54/54.
+  `git diff --check` passed. Review the final ten Evaluation cases and the
+  remaining Video quality limits. Both live windows are closed.
+  [Configuration and live receipts](AI_MVP.md#consolidated-acceptance-2026-12-04)
+
 ## HT-DASHBOARD — Wider layout — 2026-12-03
 
 **COMPLETE in isolation.** Dashboard alone uses a 1680 px main container cap.

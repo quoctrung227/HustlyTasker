@@ -177,6 +177,9 @@ class FeedbackAnalysisApiTests(APITestCase):
                 self.assertEqual(self.analyze().status_code, 200)
 
     def test_editor_and_viewer_cannot_obtain_analysis_with_read_access(self):
+        self.client.force_authenticate(self.editor)
+        self.assert_private_error(self.analyze(), 404)
+        TaskAssignment.objects.create(task=self.task, user=self.editor)
         for actor in (self.editor, self.viewer):
             with self.subTest(role=actor.username):
                 self.client.force_authenticate(actor)

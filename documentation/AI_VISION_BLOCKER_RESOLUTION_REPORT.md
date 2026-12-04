@@ -1,5 +1,24 @@
 # HT-AI-MVP — Điều tra và xử lý blocker Video Vision
 
+## Final practical completion — 2026-12-04
+
+Quản lý chọn quan sát phù hợp hoặc nhập công việc thủ công khi thiếu bằng chứng. Việc lưu Task thủ công đã kiểm chứng qua trình duyệt trên PostgreSQL cô lập. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)
+
+## Final live acceptance — 2026-12-04
+
+Current live F1 passed structure with four distinct observations, lengths 76/86/111/104. The reviewer selected the white uppercase title. Overall accuracy remains partial, particularly shape and placement. [Live evidence](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+The current one-frame acceptance rehearsal passed with fake transport and isolated PostgreSQL (exit 0). [Run status and receipts](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+## Video pipeline reliability hardening — 2026-12-04
+
+Đã ghi giới hạn 0–7 mục, 1–240 ký tự và một nhận định riêng cho mỗi mục vào prompt. Validator chặn mô tả lặp giữa các nhãn. Nghiệm thu offline đạt 73/73, gồm cả replay lịch sử. Chất lượng nhận diện thực tế vẫn cần đối chiếu với ảnh. [Contract and acceptance criteria](AI_MVP.md#video-pipeline-reliability-hardening-2026-12-04)
+
+**Cập nhật 04/12/2026.** Lượt F1 cuối đạt phạm vi ảnh tĩnh, có bằng chứng
+đúng về chữ, màu, hình vuông vàng và bố cục trái/phải. Quản lý synthetic
+giữ hai mục đã đối chiếu. Synthesis vẫn FAIL độc lập vì thêm bitrate
+ngoài nguồn vào Task. [Biên nhận nghiệm thu cuối](AI_MVP.md#final-acceptance-and-handover-2026-12-04)
+
 **PARTIAL — ĐÃ KHẮC PHỤC NHÃN QUAN SÁT — VISION CÒN SAI NỘI DUNG.**
 Ngày 02/12/2026, giờ Việt Nam. Phạm vi một frame F1 từ clip synthetic
 đã pin. Bằng chứng đạt của Feedback, Text Generator, Video Synthesis

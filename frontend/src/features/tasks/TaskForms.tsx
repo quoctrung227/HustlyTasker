@@ -43,6 +43,8 @@ export function formatLocalDeadline(value: string | null): string {
 type SavedProps = { onSaved?: (task: Task) => void; onDenied?: () => void }
 type ScopeProps = { profileId: string; workspaceId: string }
 type TaskCreateProps = ScopeProps & SavedProps & {
+  initialDescription?: string
+  label?: string
   canCreate?: boolean
   onCreate: (input: TaskCreateInput, signal?: AbortSignal) => Promise<Task>
 }
@@ -58,7 +60,7 @@ type TaskStartProps = ScopeProps & SavedProps & {
   onStart: (signal?: AbortSignal) => Promise<Task>
 }
 type FormProps = { onCancel: () => void; onPendingChange: (pending: boolean) => void } & SavedProps & (
-  | { mode: 'create'; onSubmit: TaskCreateProps['onCreate'] }
+  | { mode: 'create'; initialDescription?: string; onSubmit: TaskCreateProps['onCreate'] }
   | { mode: 'edit'; task: Task; onSubmit: TaskEditProps['onUpdate'] }
 )
 type Field = 'title' | 'description' | 'priority' | 'deadline' | 'parent_id' | 'target_profile_membership_id' | TaskDocumentField | 'estimated_compensation_vnd'
@@ -93,7 +95,7 @@ function TaskForm(props: FormProps) {
   const [initial] = useState(props.mode === 'edit' ? props.task : null)
   const id = useId()
   const [title, setTitle] = useState(initial?.title ?? '')
-  const [description, setDescription] = useState(initial?.description ?? '')
+  const [description, setDescription] = useState(props.mode === 'create' ? props.initialDescription ?? '' : initial?.description ?? '')
   const [priority, setPriority] = useState<TaskPriority>(initial?.priority ?? 'MEDIUM')
   const initialDeadline = formatMinuteDeadline(initial?.deadline ?? null)
   const [deadline, setDeadline] = useState(initialDeadline)
@@ -206,18 +208,17 @@ export function TaskCreate(props: TaskCreateProps) {
   return <ScopedTaskCreate key={`${props.profileId}:${props.workspaceId}`} {...props} />
 }
 
-function ScopedTaskCreate({ profileId, workspaceId, canCreate = false, onCreate, onSaved, onDenied }: TaskCreateProps) {
+function ScopedTaskCreate({ profileId, workspaceId, canCreate = false, initialDescription, label = 'Tạo công việc', onCreate, onSaved, onDenied }: TaskCreateProps) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const allowed = canCreate && Boolean(profileId) && Boolean(workspaceId)
   useEffect(() => { if (!allowed) { setOpen(false); setPending(false) } }, [allowed])
   if (!allowed) return null
-  const label = 'Tạo công việc'
   const close = () => { if (!pending) setOpen(false) }
   return <>
     <Button onClick={() => setOpen(true)}>{label}</Button>
     {open && <Dialog open busy={pending} title={label} className="task-form-dialog" onClose={close}>
-      <TaskForm mode="create" onSubmit={onCreate} onPendingChange={setPending} onCancel={close} onDenied={onDenied}
+      <TaskForm mode="create" initialDescription={initialDescription} onSubmit={onCreate} onPendingChange={setPending} onCancel={close} onDenied={onDenied}
         onSaved={(task) => { setOpen(false); onSaved?.(task) }} />
     </Dialog>}
   </>

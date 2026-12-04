@@ -1,5 +1,57 @@
 # PROJECT PROGRESS
 
+## Final practical completion — 2026-12-04
+
+Closed the AI MVP scope with a tested manual recovery path. Historical 100/100 Evaluation and the real synthesis failure are preserved. Targeted Vitest 101/101, browser 3/3, lint and build passed. No new live dispatches. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)
+
+## Final live acceptance — 2026-12-04
+
+**Final run closed, exit 2.** Vision passed the F1 selection gate. Synthesis failed grounding. Both dispatches reconciled, 0 HELD, development data fingerprint matched and the original 15-minute scheduler resumed. Earlier pre-dispatch notes below are historical. [Live evidence](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+**BLOCKED before dispatch, 0 calls.** Development PostgreSQL was already stopped. The live wrapper cannot verify the current ledger and database fingerprint. Owner review is required before restarting development with its existing Trash scheduler ready.
+
+The current one-frame acceptance rehearsal passed with fake transport and isolated PostgreSQL (exit 0). [Run status and receipts](AI_MVP.md#final-live-acceptance--2026-12-04)
+
+## Video pipeline reliability hardening — 2026-12-04
+
+Five targeted Video modules passed 73/73 on isolated PostgreSQL with fake transport (exit 0). The eight-observation replay fits the existing encoder budget. No live dispatch occurred. The earlier live failure remains the latest real model evidence. [Contract and acceptance criteria](AI_MVP.md#video-pipeline-reliability-hardening-2026-12-04)
+
+## HT-AI-MVP — Video synthesis blocker resolution — 2026-12-04
+
+Video-only synthesis prompt regression passed on PostgreSQL 55/55, isolated
+Playwright 3/3 and the keyless confirmation/readback rehearsal, all exit 0.
+Live run `f38cb67765944896a1423b6b4365d24f` stopped with exit 2 at Vision
+before calling GPT-OSS. Its one Qwen dispatch returned repeated observations
+above the schema's length limit. Exact local replay reproduced the rejection.
+The guard closed with 0 HELD and isolated resources were cleaned up.
+Development serves the revised source with Video enabled at one frame.
+Fingerprint and `.env` checks matched, migrations remain 48 and the plan
+is empty. Evaluation remains 100/100 Owner-reviewed. The live end-to-end
+criterion remains open at Owner review. [Evidence and next checkpoint](AI_MVP.md#video-synthesis-blocker-resolution-2026-12-04)
+
+## HT-AI-MVP — Final acceptance and handover — 2026-12-04
+
+**Evaluation COMPLETE with all 100 Owner scores.** Contracts 100/100 and
+citations 68/68. Original run stays settled at 102/102 with 0 HELD.
+Development Video remains enabled with one effective frame. The final
+two-slot Video retest passed F1 quality and returned one synthesis Task,
+but rejected that Task's unsupported bitrate. Video remains PARTIAL
+overall and synthesis live acceptance FAIL. Offline verification confirmed
+the exact rejecting rule and the unchanged confirm/readback flow.
+The final latch is closed and cleanup passed.
+[Final handover and evidence](AI_MVP.md#final-acceptance-and-handover-2026-12-04)
+
+## HT-AI-MVP — Consolidated acceptance — 2026-12-04
+
+Evaluation collection completed at **50 Generator + 50 Feedback**. All 100
+results passed the contract. The 90 Owner scores are preserved and ten
+remain for review. The same ledger closed at 102/102 settled and 0 HELD.
+Video is enabled on development at one effective frame per upload.
+The separate live Video result is **FAIL at synthesis**, with Vision
+remaining PARTIAL. The revised Video-only prompt and rejection/replay
+regression passed 54/54 offline. The backup, read-only development evidence,
+isolated cleanup, and test results are in the [AI MVP handover](AI_MVP.md#consolidated-acceptance-2026-12-04).
+
 ## HT-DASHBOARD — Wider layout — 2026-12-03
 
 **COMPLETE in isolation.** Dashboard content is 1593 px wide at 1920 px in
