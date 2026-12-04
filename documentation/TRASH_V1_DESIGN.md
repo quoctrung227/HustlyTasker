@@ -1,6 +1,90 @@
 # HT-TRASH-V1 — deletion, retention and purge design
 
-## Current development activation — 2026-11-20
+## Current retention policy — Owner-approved 2026-12-03
+
+The 30-day window starts at explicit soft deletion. A manager with restore
+authority and an available parent can restore the entry until the deadline.
+An active Profile Owner can confirm irreversible manual removal as soon as the
+entry is in Trash, including after the deadline. Manual purge of a confirmed
+aggregate may include its independently deleted children. An active or only
+implicitly deleted object cannot be purged directly.
+
+Automatic purge requires the target and every independently deleted descendant
+to be at or after its own deadline. The worker rereads deletion state and
+deadline after taking the same locks as restore and manual purge. Its audit
+record uses a null user and `automatic: true`. The Owner's ID is recorded
+only for a manual purge. Both paths honor the existing protection of Review,
+financial/completed history, Invitation retention, unresolved AI/FKs, global
+accounts, audit records and original deliverable media. These holds can keep
+some data past 30 days. The restore window still closes at the deadline.
+
+## Historical manual development activation — 2026-12-03
+
+The Owner approved manual permanent deletion on development. The Git-ignored
+`.env` now sets `DJANGO_TRASH_PURGE_ENABLED=true`, which the existing launcher
+loads when starting Django. The source default remains false. The flag applies
+to the manual UI/API and permits the existing management command only if it is
+explicitly executed. No command execution or scheduler registration occurred.
+
+At that activation checkpoint, manual purge still required 720 hours. The
+current policy above replaces that gate. The active Owner requirement,
+exact-name confirmation for Workspace/Profile and dependency holds still apply.
+All five development Trash entries were still within the 30-day window.
+Confirmation eligibility beyond that window was exercised with synthetic UI
+responses in this session and with isolated PostgreSQL in the previous session.
+The activation used only read-only checks on development.
+
+Purge removes eligible Deliverable database rows and their URL references.
+Other records sharing a URL or legacy path retain their references. The
+application has no ownership record or physical deletion contract for the
+referenced media, so the original files remain at their source.
+[Activation evidence and config backup](HANDOVER.md#ht-trash--final-development-activation--2026-12-03)
+
+## Manual permanent delete hardening — 2026-12-03
+
+This earlier hardening remains in place. Manual purge revalidates active Profile ownership on the locked target.
+A linked parent in a different Workspace blocks purge, including
+when the reference points outward from the proposed deletion set. An unsafe
+notification or hierarchy no longer interrupts the rest of a Trash page. That row
+reports a blocker, with an empty `affected_counts` map when scope cannot be proven.
+The UI treats that map as unavailable impact information. Foreign-key inspection
+failures also block purge for the affected row.
+
+`Deliverable.file_url` stores a reference. Purge removes in-scope Deliverable
+rows and typed Notifications within the same transaction. It never dereferences
+the URL or removes a file from local or external storage. A legacy path or a URL
+may be shared with another Task. Existing AuditLog records, global accounts,
+unrelated Notifications and protected history retain their current policy.
+A committed purge creates one metadata-only audit event. A second manual
+request for the removed UUID returns 404.
+
+The React confirmation requires acknowledgement and exact names where
+applicable. After a scope or eligibility refusal or an uncertain purge response,
+React closes the dialog, reports the outcome and refreshes the list. Further
+attempts require fresh confirmation. The client never automatically repeats the
+POST.
+
+The existing setting `DJANGO_TRASH_PURGE_ENABLED` defaults to false. The
+development activation recorded above requires no new migration and registers
+no scheduler. Other environments require their own approval.
+
+### Isolated verification
+
+| Command | Result |
+|---|---|
+| `scripts/test-backend.ps1 -TestLabel @('apps.trash','apps.tasks.test_trash_access')` | 61/61 PostgreSQL PASS, exit 0. Django system check, migration graph/history/model drift and test database cleanup passed. Run `70c19758f301479e93f036f35be12060`. |
+| `npm.cmd test -- src/pages/trash.test.tsx src/services/api/trash.test.ts` | 63/63 PASS, exit 0. Includes capability refresh after 403, 404, 409 and ambiguous network failure. |
+| `npm.cmd run lint` and `npm.cmd run build` in `frontend` | Both exit 0. Build includes typecheck. Vite emitted a bundle-size warning. |
+| `scripts/test-frontend-integration.ps1 -Suite trash` with a temporary Playwright config using Vite port 5174 | 7/7 Chromium PASS, Playwright/launcher/isolated Django exit 0. Verified real Task/Workspace/Profile confirmation and list refresh, keyboard interaction and four viewports with axe. Run `0481067764494a7b9bd59f2814578e45`. |
+
+The first backend run had one fixture error because the second Workspace used
+the same Profile period. The rerun used a different period. Playwright startup
+on 5173 collided with development Vite. The final run used 5174 and removed
+its temporary configuration. Owned test databases and Docker resources were
+removed. The existing backend and frontend launchers were reused. No full
+regression was run. [Development preservation](HANDOVER.md)
+
+## Historical development migration rollout — 2026-11-20
 
 **HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
 
@@ -9,14 +93,15 @@ after backup, actual isolated restore/rehearsal and exact-target gates. Developm
 has 43 migrations and 31 tables, with all original rows/hash projections preserved
 and nine new legacy-NULL metadata columns. AI0002 remains unapplied. This changes
 the earlier migration-approval boundary only; all retention, tenant and business
-policies below remain. Actual purge flag is false and no scheduler is registered
-or enabled. No development purge command or business fixture was run.
+policies below remain. At that migration checkpoint the purge flag was false
+and no scheduler was registered or enabled. No development purge command or
+business fixture was run.
 
 [TRASH_V1_ROLLOUT](TRASH_V1_ROLLOUT.md) records backup/checksum, actual schema,
 fresh 59-test verification, startup/read-only smoke and the manual acceptance
-checklist. Full 1,168/1,295/44 suite results below are the historical implementation
-checkpoint, not tests rerun by this database rollout. Manual acceptance and any
-later purge/scheduler activation remain separate Owner gates.
+checklist. Full 1,168/1,295/44 suite results below belong to the historical
+implementation checkpoint. Manual feature activation was approved later and
+is recorded above. Scheduler activation remains a separate Owner gate.
 
 ## Historical implementation-only boundary — resumed 2026-11-20
 
@@ -30,8 +115,8 @@ This exception grants no live provider call or persistent AI schema change.
 The Owner selected conservative V1 retention: preserve AuditLog; do not introduce
 a financial ledger; block all remaining Review history, completed/financial data,
 Invitation retention and unresolved-reference purge. A blocked row stays deleted
-and retained, with an explicit reason. Thirty
-days makes an object eligible for evaluation, not permission to override retention.
+and retained, with an explicit reason. The 30-day deadline makes these objects
+eligible for automatic evaluation only if the applicable holds are resolved.
 
 ## Storage and effective deletion
 
@@ -48,9 +133,10 @@ including the existing bounded Task hierarchy. Children deleted independently
 retain their own timestamps. Restore clears only the target's deletion metadata;
 it never rewrites child flags, business status, assignments or membership activity.
 Restore requires current management authority, a live parent and `now < purge_after`.
-After the deadline, an expired/retention-held object is not silently revived.
-Purge of a parent also checks independently deleted descendants: a child's own
-unexpired 30-day deadline prevents the parent from removing it prematurely.
+After the deadline, an expired/retention-held object cannot be restored.
+Automatic purge of a parent respects each independently deleted child's
+deadline. Manual purge applies the same dependency checks across the confirmed
+scope, with no age gate for that scope.
 
 Normal model managers remain unchanged. Ordinary API access and mutation services
 must explicitly repeat effective-deletion predicates in their live tenant scope.
@@ -65,8 +151,8 @@ and may resolve an explicitly deleted Profile without granting normal tenant acc
 | Profile delete/restore | Current active Profile OWNER |
 | Workspace delete/restore | Current active Profile OWNER/ADMIN |
 | Task delete/restore | Current active Profile OWNER/ADMIN or effective Workspace ADMIN |
-| Any manual permanent purge | Current active Profile OWNER only, after720hours |
-| Automatic purge | Explicit execution command, global enable flag, same retention/dependency checks |
+| Any manual permanent purge | Current active Profile OWNER, explicitly deleted target, confirmation and enabled purge |
+| Automatic purge | Explicit execution command, enabled purge, elapsed 720 hours on target and explicitly deleted descendants, system audit |
 
 `GET /api/v1/trash/` supports `object_type=TASK|WORKSPACE|PROFILE`, bounded search,
 optional authorized `profile_id`, positive page and fixed20-row pagination.
@@ -138,18 +224,59 @@ references before deleting. Explicit ordered deletion avoids generic Collector
 queries against unapplied AI tables. Database FKs remain the final fail-closed
 barrier; there is no disabled constraint, forced CASCADE or manual FK-null bypass.
 
-`TRASH_PURGE_ENABLED` defaultsFalse. Both API and command enforce it. Management
-command defaults to dry-run; `--execute` requires the flag and the720-hour boundary.
-No scheduler is enabled by this task. A documented Windows scheduled command can
-be approved later; a powered-off development machine cannot execute its schedule.
-No user request/on_commit callback is described as a durable scheduler.
+`TRASH_PURGE_ENABLED` defaults to false and gates both paths. Development
+keeps its previously approved enabled flag. The management command defaults to
+dry-run and evaluates the automatic path. `--execute` requires the flag and
+the 720-hour deadline. Use `scripts/purge-trash.ps1` without switches for the
+pre-activation preview and review the affected IDs and associated holds before
+approval. Recheck just before enabling.
+
+The existing Windows exporter emits Git-ignored disabled XML for a repeat every
+15 minutes, `IgnoreNew`, `StartWhenAvailable`, an interactive lowest-privilege
+account and a 10-minute execution limit. The next healthy idle scan starts
+within 15 minutes of expiry, with up to 10 additional minutes to process the
+entry in that run. The 100-eligible default batch, contention, data holds,
+workstation downtime or a signed-out runner can extend the delay. There is no
+unconditional time-to-purge guarantee. Approval of the affected list and the
+schedule is separate from manual activation.
+[Windows repetition interval](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-interval-repetitiontype-element)
+
+### Development Task Scheduler
+
+The Owner approved development registration on 2026-12-03.
+`\HustlyTasker-Trash-Purge-Development` is enabled. Its action runs the
+existing `scripts/purge-trash.ps1 -Execute` from `D:\da\HustlyTasker` using
+the backend virtualenv and Git-ignored development configuration. It records
+sanitized purge counters and exit status in the account-restricted
+`.local_backups/HT-TRASH-V1/scheduler-development/run.jsonl`. A failed or
+missing command summary produces a nonzero task result. Scheduler-level
+failure history can be inspected with `Get-ScheduledTaskInfo`. The Windows
+Operational log was disabled at activation and its setting was preserved.
+
+Run cadence is 15 minutes with a 10-minute execution limit. `IgnoreNew`
+prevents a new instance while the same task is running. The runner requires
+an active interactive Windows session. Current settings prevent starting
+on battery and stop on transition to battery. A sleeping or signed-out
+machine, unavailable PostgreSQL or retention hold can delay deletion.
+[Windows task overlap policy](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-multipleinstancespolicy-settingstype-element) · [Windows interactive logon](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-logontype-simpletype)
+
+```powershell
+Get-ScheduledTaskInfo -TaskPath '\' -TaskName 'HustlyTasker-Trash-Purge-Development'
+Disable-ScheduledTask -TaskPath '\' -TaskName 'HustlyTasker-Trash-Purge-Development'
+```
+
+Disabling pauses future starts. Check any in-flight run separately. The manual
+purge flag can stay enabled. Production requires its own approval.
+[Dry-run and first verified sweep](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
+
 Due candidates are streamed in bounded chunks; the command limit counts eligible
 evaluations, not an oldest blocked prefix, so retained records cannot starve later
 eligible records. Task and Invitation self-references are deleted as a closed
 bulk set, with immediate FK verification inside the purge transaction.
 Command output is sanitized JSON with dry_run/scanned/eligible/purged/blocked,
 already_absent/errors and allowlisted blocker_counts. A concurrent already-gone
-target is a safe no-op. Unexpected errors produce a nonzero command result and
+target is a safe no-op, and a restored target is reported as blocked.
+Unexpected errors produce a nonzero command result and
 do not label the failed transaction as purged. Retention-held rows remain for
 later evaluation; permanent holds require a separately approved retention policy.
 

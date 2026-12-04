@@ -59,7 +59,7 @@ class TaskCompensationRbacTests(APITestCase):
             profile=cls.foreign_profile, owner=cls.foreign, name="Other tenant month", period=date(2026, 11, 1),
         )
         cls.task = Task.objects.create(
-            workspace=cls.workspace, created_by=cls.owner, title="Confidential expected pay", status=Task.Status.ASSIGNED,
+            workspace=cls.workspace, created_by=cls.owner, title="Confidential expected pay", status=Task.Status.WORKING,
             estimated_compensation_vnd=AMOUNT, script_url="https://example.test/script",
         )
         cls.child = Task.objects.create(
@@ -117,22 +117,24 @@ class TaskCompensationRbacTests(APITestCase):
         self.task.refresh_from_db()
         self.assertEqual(self.task.estimated_compensation_vnd, Decimal(AMOUNT))
 
-    def test_unassigned_member_and_viewer_keep_task_and_urls_but_get_null_pay(self):
-        for actor in (self.member, self.viewer):
-            with self.subTest(actor=actor.username):
-                self.login(actor)
-                response = self.client.get(self.url(self.task))
-                self.assert_redacted(response)
-                self.assertEqual(response.data["script_url"], "https://example.test/script")
-                self.assertEqual(response.data["title"], self.task.title)
-                self.assertFalse(can_view_task_compensation(actor, self.task))
+    def test_unassigned_editor_cannot_read_and_viewer_retains_redacted_read(self):
+        self.login(self.member)
+        self.assertEqual(self.client.get(self.url(self.task)).status_code, 404)
+        self.assertEqual(self.client.get(self.url()).data["results"], [])
+        self.assertFalse(can_view_task_compensation(self.member, self.task))
+        self.login(self.viewer)
+        response = self.client.get(self.url(self.task))
+        self.assert_redacted(response)
+        self.assertEqual(response.data["script_url"], "https://example.test/script")
+        self.assertEqual(response.data["title"], self.task.title)
+        self.assertFalse(can_view_task_compensation(self.viewer, self.task))
 
     def test_list_filter_and_detail_apply_the_same_field_policy(self):
-        for actor, visible in ((self.owner, True), (self.admin, True), (self.manager, True), (self.assignee, True), (self.member, False), (self.viewer, False)):
+        for actor, visible in ((self.owner, True), (self.admin, True), (self.manager, True), (self.assignee, True), (self.viewer, False)):
             with self.subTest(actor=actor.username):
                 self.login(actor)
                 detail = self.client.get(self.url(self.task))
-                listed = self.client.get(self.url(), {"status": "ASSIGNED", "ordering": "priority", "include_compensation": "true"})
+                listed = self.client.get(self.url(), {"status": "WORKING", "ordering": "priority", "include_compensation": "true"})
                 self.assertEqual(listed.status_code, 200)
                 row = next(row for row in listed.data["results"] if str(row["id"]) == str(self.task.pk))
                 self.assertEqual(row["estimated_compensation_vnd"], AMOUNT if visible else None)
@@ -140,19 +142,21 @@ class TaskCompensationRbacTests(APITestCase):
 
     def test_assignment_is_specific_to_each_task_not_parent_or_sibling(self):
         self.login(self.assignee)
-        self.assert_redacted(self.client.get(self.url(self.child)))
+        self.assertEqual(self.client.get(self.url(self.child)).status_code, 404)
         children = self.client.get(self.url(self.task, route="task-subtask-list"))
         self.assertEqual(children.status_code, 200)
-        self.assertIsNone(children.data["results"][0]["estimated_compensation_vnd"])
+        self.assertEqual(children.data["results"], [])
         self.login(self.manager)
         self.assertEqual(self.client.get(self.url(self.task, route="task-subtask-list")).data["results"][0]["estimated_compensation_vnd"], "123456")
 
     def test_historical_assignment_does_not_grant_visibility_or_multiply_pay(self):
         TaskAssignment.objects.filter(pk=self.assignment.pk).update(is_active=False)
         TaskAssignment.objects.create(task=self.task, user=self.member)
-        for actor, visible in ((self.assignee, False), (self.member, True), (self.owner, True)):
+        self.login(self.assignee)
+        self.assertEqual(self.client.get(self.url(self.task)).status_code, 404)
+        for actor in (self.member, self.owner):
             self.login(actor)
-            self.assertEqual(self.client.get(self.url(self.task)).data["estimated_compensation_vnd"], AMOUNT if visible else None)
+            self.assertEqual(self.client.get(self.url(self.task)).data["estimated_compensation_vnd"], AMOUNT)
         self.assertEqual(TaskAssignment.objects.filter(task=self.task).count(), 2)
         self.task.refresh_from_db()
         self.assertEqual(self.task.estimated_compensation_vnd, Decimal(AMOUNT))
@@ -192,15 +196,15 @@ class TaskCompensationRbacTests(APITestCase):
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.admin, role="MEMBER")
         self.assertIsNone(self.serialized(self.admin, context=context)["estimated_compensation_vnd"])
         self.login(self.admin)
-        self.assert_redacted(self.client.get(self.url(self.task)))
+        self.assertEqual(self.client.get(self.url(self.task)).status_code, 404)
 
     def test_workspace_manager_downgrade_revokes_field_visibility_before_response(self):
         context = self.context(self.manager)
         WorkspaceMember.objects.filter(workspace=self.workspace, user=self.manager).update(role="MEMBER")
         self.assertIsNone(self.serialized(self.manager, context=context)["estimated_compensation_vnd"])
         self.login(self.manager)
-        self.assert_redacted(self.client.get(self.url(self.task)))
-        self.assertEqual(self.client.patch(self.url(self.task), {"title": "stale form", "estimated_compensation_vnd": None}, format="json").status_code, 403)
+        self.assertEqual(self.client.get(self.url(self.task)).status_code, 404)
+        self.assertEqual(self.client.patch(self.url(self.task), {"title": "stale form", "estimated_compensation_vnd": None}, format="json").status_code, 404)
 
     def test_inactive_account_is_denied_even_when_python_user_object_is_stale(self):
         context = self.context(self.assignee)
@@ -239,7 +243,7 @@ class TaskCompensationRbacTests(APITestCase):
         self.login(self.assignee)
         self.assertEqual(self.client.get(self.url(self.task)).data["estimated_compensation_vnd"], AMOUNT)
         TaskAssignment.objects.filter(pk=self.assignment.pk).update(is_active=False)
-        self.assert_redacted(self.client.get(self.url(self.task)))
+        self.assertEqual(self.client.get(self.url(self.task)).status_code, 404)
 
     def test_missing_mismatched_or_anonymous_serializer_context_is_fail_closed(self):
         for context in ({}, {"request": SimpleNamespace(user=self.owner)},
@@ -294,6 +298,7 @@ class TaskCompensationRbacTests(APITestCase):
             self.assertEqual(assigned.data["estimated_compensation_vnd"], AMOUNT)
 
     def test_start_response_returns_pay_only_to_the_current_assignee(self):
+        Task.objects.filter(pk=self.task.pk).update(status=Task.Status.ASSIGNED)
         self.login(self.assignee)
         response = self.client.post(self.url(self.task, route="task-start"), {}, format="json")
         self.assertEqual(response.status_code, 200)
@@ -303,12 +308,13 @@ class TaskCompensationRbacTests(APITestCase):
     def test_member_viewer_and_assignee_cannot_inject_pay_writes_or_tenant_fields(self):
         for actor in (self.member, self.viewer, self.assignee):
             self.login(actor)
+            expected_status = 404 if actor == self.member else 403
             for payload in ({"estimated_compensation_vnd": None}, {"estimated_compensation_vnd": "1"},
                             {"estimated_compensation_vnd": "1", "workspace_id": str(self.foreign_workspace.pk)}):
                 response = self.client.patch(self.url(self.task), payload, format="json")
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, expected_status)
                 self.assertNotIn(AMOUNT, json.dumps(response.data, default=str))
-            self.assertIn(self.client.put(self.url(self.task), {"estimated_compensation_vnd": "1"}, format="json").status_code, (403, 405))
+            self.assertIn(self.client.put(self.url(self.task), {"estimated_compensation_vnd": "1"}, format="json").status_code, (expected_status, 405))
             self.assertEqual(self.client.post(self.url(), {"title": "Forged pay", "estimated_compensation_vnd": "1"}, format="json").status_code, 403)
         self.task.refresh_from_db()
         self.assertEqual(self.task.estimated_compensation_vnd, Decimal(AMOUNT))
@@ -346,23 +352,22 @@ class TaskCompensationRbacTests(APITestCase):
             small = self.client.get(self.url(), {"page_size": 50})
         self.assertEqual(small.status_code, 200)
         for index in range(12):
-            task = Task.objects.create(workspace=self.workspace, created_by=self.owner, title=f"Pay page {index}", estimated_compensation_vnd=AMOUNT)
+            task = Task.objects.create(workspace=self.workspace, created_by=self.owner, title=f"Pay page {index}", status=Task.Status.WORKING, estimated_compensation_vnd=AMOUNT)
             if index % 2:
                 TaskAssignment.objects.create(task=task, user=self.assignee)
         with CaptureQueriesContext(connection) as second:
             large = self.client.get(self.url(), {"page_size": 50})
         self.assertEqual(large.status_code, 200)
-        self.assertEqual(len(large.data["results"]), 14)
+        self.assertEqual(len(large.data["results"]), 7)
         self.assertEqual(len(second), len(first))
         rows = {str(row["id"]): row["estimated_compensation_vnd"] for row in large.data["results"]}
         self.assertEqual(rows[str(self.task.pk)], AMOUNT)
-        self.assertIsNone(rows[str(self.child.pk)])
+        self.assertNotIn(str(self.child.pk), rows)
 
     def test_related_comment_deliverable_and_notification_responses_never_contain_pay(self):
         self.login(self.assignee)
         comment = self.client.post(self.url(self.task, route="task-comment-list"), {"content": "Safe unrelated comment"}, format="json")
         self.assertEqual(comment.status_code, 201)
-        self.assertEqual(self.client.post(self.url(self.task, route="task-start"), {}, format="json").status_code, 200)
         submitted = self.client.post(self.url(self.task, route="task-deliverable-list"), {"file_url": "https://example.test/finished"}, format="json")
         self.assertEqual(submitted.status_code, 201)
         self.login(self.owner)
@@ -395,7 +400,7 @@ class TaskCompensationRbacTests(APITestCase):
             }, format="json")
             self.assertEqual(assigned.status_code, 200)
         self.login(self.assignee)
-        self.assert_redacted(self.client.get(self.url(task_id)))
+        self.assertEqual(self.client.get(self.url(task_id)).status_code, 404)
         notifications = self.client.get("/api/v1/notifications/")
         self.assertEqual(notifications.status_code, 200)
         self.assertTrue(any(str(row["task_id"]) == str(task_id) for row in notifications.data["results"]))

@@ -1513,7 +1513,7 @@ Store discussion inside task.
 
 Table:
 
-task_comments
+`tasks_taskcomment` (Django model `tasks.TaskComment`).
 
 
 Fields:
@@ -1526,6 +1526,9 @@ Fields:
 | user_id | FK (`PROTECT`) |
 | content | text |
 | created_at | timestamp |
+| updated_at | timestamp |
+| edited_at | nullable timestamp |
+| deleted_at | nullable timestamp |
 
 
 

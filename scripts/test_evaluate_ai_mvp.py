@@ -69,3 +69,14 @@ class EvaluationTests(unittest.TestCase):
             evaluate({"cases": [case]}, saved, generator_validator, "live")
         with self.assertRaisesRegex(EvaluationError, "DUPLICATE_CASE_ID"):
             evaluate({"cases": [case, case]}, saved, generator_validator, "mock")
+
+    def test_namespaced_model_labels_do_not_relax_case_ids(self):
+        manifest = {"cases": [{"id": "G1", "input": {"brief": "Synthetic brief."}}]}
+        saved = {"mode": "mock", "model": "openai/gpt-oss-120b", "results": []}
+        self.assertEqual(evaluate(manifest, saved, generator_validator, "mock")["model"], saved["model"])
+        for model in ("qwen//model", "../model", "https://example.test/model", "openai/" + "a" * 64):
+            with self.subTest(model=model), self.assertRaisesRegex(EvaluationError, "INVALID_MODEL_LABEL"):
+                evaluate(manifest, dict(saved, model=model), generator_validator, "mock")
+        manifest["cases"][0]["id"] = "group/G1"
+        with self.assertRaisesRegex(EvaluationError, "INVALID_CASE_ID"):
+            evaluate(manifest, saved, generator_validator, "mock")

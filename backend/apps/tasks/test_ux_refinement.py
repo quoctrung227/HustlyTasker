@@ -179,9 +179,12 @@ class TaskUxRefinementApiTests(APITestCase):
         self.assertEqual(TaskAssignment.objects.filter(task=self.task, is_active=True).count(), 1)
         self.assertEqual(TaskAssignment.objects.filter(task=self.task).count(), 2)
         self.login(self.editor)
-        row = self.client.get(self.url()).data
-        self.assertEqual(row['active_assignment']['display_name'], 'Bình Trần')
-        self.assertIsNone(row['estimated_compensation_vnd'])
+        self.assertEqual(self.client.get(self.url()).status_code, 404)
+        self.login(self.next_editor)
+        rows = self.client.get(self.url('task-list')).data['results']
+        row = next(row for row in rows if row['id'] == str(self.task.pk))
+        self.assertEqual(row['active_assignment'], {'display_name': 'Bình Trần'})
+        self.assertNotIn('estimated_compensation_vnd', row)
 
     def test_cached_user_or_assignment_cannot_restore_revoked_name(self):
         context = self.context(self.viewer)

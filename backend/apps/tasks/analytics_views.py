@@ -43,6 +43,8 @@ class AnalyticsSummaryView(AnalyticsViewMixin, generics.GenericAPIView):
 class AnalyticsEmployeeListView(AnalyticsViewMixin, generics.GenericAPIView):
     def get(self, request, *args, **kwargs):
         scope = self.analytics_context()
+        if scope.mode == "editor":
+            raise NotFound()
         can_money = _can_read_money(scope)
         ordering = self.analytics_filters["ordering"]
         if "approved_value" in ordering and not can_money:
@@ -56,6 +58,8 @@ class AnalyticsEmployeeListView(AnalyticsViewMixin, generics.GenericAPIView):
 class AnalyticsEmployeeDetailView(AnalyticsViewMixin, generics.GenericAPIView):
     def get(self, request, *args, **kwargs):
         scope = self.analytics_context()
+        if scope.mode == "editor":
+            raise NotFound()
         try:
             membership = analytics_employees(scope).filter(pk=self.kwargs["membership_id"]).first()
         except (ValidationError, ValueError, TypeError):

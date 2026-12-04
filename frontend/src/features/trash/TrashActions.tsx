@@ -52,7 +52,7 @@ export function TrashDeleteAction({ objectType, objectId, title, canDelete, onDe
       <p>Bạn muốn chuyển <strong>{title}</strong> vào Thùng rác?</p>
       <p>Dữ liệu và lịch sử được giữ lại. Bạn có thể khôi phục trong 30 ngày nếu còn đủ quyền và đối tượng cha khả dụng.</p>
       {objectType !== 'TASK' && <p>Các không gian hoặc công việc bên trong sẽ tạm không khả dụng. Những mục đã xóa riêng không tự được khôi phục cùng đối tượng cha.</p>}
-      <p className="field__hint">Sau 30 ngày, mục này đến hạn xóa vĩnh viễn nếu đủ điều kiện bảo toàn dữ liệu.</p>
+      <p className="field__hint">Chủ sở hữu có thể xóa vĩnh viễn trước hạn nếu đủ điều kiện. Mục này đến hạn tự động xóa sau 30 ngày.</p>
       <div className="work-actions">
         <Button variant="danger" busy={pending} disabled={uncertain} onClick={() => void submit()}>Xác nhận chuyển vào Thùng rác</Button>
         <Button variant="secondary" disabled={pending} onClick={close}>Hủy</Button>

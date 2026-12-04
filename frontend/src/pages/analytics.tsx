@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { ChartBarIcon, CheckCircleIcon, ClockIcon, ListChecksIcon, UserMinusIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, CheckCircleIcon, ClockIcon, ListChecksIcon, PlayCircleIcon, UserMinusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Alert, Button, Card, EmptyState, ErrorState, PageSkeleton, Pagination } from '../components/ui'
 import { PageHeader } from '../components/page'
 import { useAuth } from '../features/auth/AuthProvider'
@@ -26,7 +26,7 @@ export function AnalyticsPage() {
   const profileId = search.get('profile_id') || profiles.data?.results[0]?.id || ''
   const selected = useQuery({ queryKey: queryKeys.profile(profileId), queryFn: ({ signal }) => tenantApi.profile(profileId, signal), enabled: !!profileId && profiles.isSuccess })
   return <>
-    <PageHeader eyebrow="GÓC NHÌN CÔNG VIỆC" title="Thống kê" description="Hiệu suất công việc và thù lao của tổ chức" />
+    <PageHeader eyebrow="GÓC NHÌN CÔNG VIỆC" title="Thống kê" description="Theo dõi công việc và thù lao theo phạm vi truy cập" />
     {profiles.isPending ? <PageSkeleton /> : profiles.isError ? <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} /> : !profiles.data.count ? <EmptyState title="Chưa có tổ chức để thống kê" description="Tạo hoặc tham gia một tổ chức để bắt đầu theo dõi công việc." action={<Link className="button button--primary" to="/profiles">Xem tổ chức</Link>} /> : <>
       <Card className="analytics-profile-filter"><label className="field">Chọn tổ chức<select className="input" value={profileId} onChange={(event) => { setSearch({ profile_id: event.target.value }) }}>
         {selected.data && !profiles.data.results.some((row) => row.id === profileId) && <option value={profileId}>{selected.data.name}</option>}{profiles.data.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
@@ -37,6 +37,7 @@ export function AnalyticsPage() {
 }
 
 function ScopedAnalytics({ profileId }: { profileId: string }) {
+  const actorId = useAuth().user?.id ?? ''
   const cache = useQueryClient()
   const [search, setSearch] = useSearchParams(), [workspacePage, setWorkspacePage] = useState(1)
   const defaults = monthDateRange(currentHcmMonth())
@@ -51,7 +52,12 @@ function ScopedAnalytics({ profileId }: { profileId: string }) {
   }, [signature])
   const workspaces = useQuery({ queryKey: queryKeys.workspaces(profileId, workspacePage), queryFn: ({ signal }) => tenantApi.workspaces(profileId, workspacePage, signal) })
   const selectedWorkspace = useQuery({ queryKey: queryKeys.workspace(profileId, workspaceId), queryFn: ({ signal }) => tenantApi.workspace(profileId, workspaceId, signal), enabled: !!workspaceId })
-  const summary = useQuery({ queryKey: analyticsKeys.summary(profileId, filters), queryFn: ({ signal }) => analyticsApi.summary(profileId, filters, signal), enabled: valid && !activeDenial })
+  const summary = useQuery({
+    queryKey: analyticsKeys.summary(profileId, filters, actorId),
+    queryFn: ({ signal }) => analyticsApi.summary(profileId, filters, signal),
+    enabled: !!actorId && valid && !activeDenial,
+    refetchOnMount: 'always',
+  })
   const authority = summary.isSuccess ? analyticsAuthority(summary.data) : 'unresolved'
   const previousAuthority = useRef<string | null>(null)
   useEffect(() => { if (summary.isError) onDenied(summary.error) }, [summary.isError, summary.error, onDenied])
@@ -64,7 +70,7 @@ function ScopedAnalytics({ profileId }: { profileId: string }) {
   useEffect(() => {
     if (!summary.isSuccess) return
     const previous = previousAuthority.current; previousAuthority.current = authority
-    if (previous && previous !== authority) {
+    if (previous !== authority) {
       const stale = { predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === 'work' && query.queryKey[1] === profileId.toLowerCase() && query.queryKey[2] === 'analytics' && ['employees', 'employee'].includes(String(query.queryKey[3])) && query.queryKey[4] !== authority }
       void cache.cancelQueries(stale).then(() => cache.removeQueries(stale))
     }
@@ -76,7 +82,7 @@ function ScopedAnalytics({ profileId }: { profileId: string }) {
     </select></label>{workspaces.isError && <ErrorState error={workspaces.error} onRetry={() => void workspaces.refetch()} />}{workspaces.data && workspaces.data.count > 20 && <Pagination label="Phân trang không gian làm việc" page={workspacePage} count={workspaces.data.count} onPageChange={setWorkspacePage} />}</div>
       <TimeFilters key={`${from}:${to}`} from={from} to={to} onApply={(range) => { const next = new URLSearchParams(search); next.set('profile_id', profileId); next.set('from', range.from); next.set('to', range.to); setSearch(next) }} />
     </Card>
-    {!valid ? <Alert kind="error">Khoảng ngày trong đường dẫn chưa hợp lệ. Chọn lại khoảng ngày bắt đầu và kết thúc.</Alert> : selectedWorkspace.isError ? <ErrorState error={selectedWorkspace.error} /> : activeDenial ? <ErrorState error={activeDenial.error} onRetry={() => setDenial(null)} /> : summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : !summary.isSuccess || unavailableWorkspace ? <PageSkeleton label="Đang tính thống kê từ dữ liệu thực…" /> : <AnalyticsContent key={`${profileId}:${workspaceId}:${from}:${to}:${authority}`} profileId={profileId} filters={filters} summary={summary.data} onDenied={onDenied} />}
+    {!valid ? <Alert kind="error">Khoảng ngày trong đường dẫn chưa hợp lệ. Chọn lại khoảng ngày bắt đầu và kết thúc.</Alert> : selectedWorkspace.isError ? <ErrorState error={selectedWorkspace.error} /> : activeDenial ? <ErrorState error={activeDenial.error} onRetry={() => setDenial(null)} /> : summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> : !summary.isSuccess || !summary.isFetchedAfterMount || unavailableWorkspace ? <PageSkeleton label="Đang tính thống kê từ dữ liệu thực…" /> : <AnalyticsContent key={`${profileId}:${workspaceId}:${from}:${to}:${authority}`} profileId={profileId} filters={filters} summary={summary.data} onDenied={onDenied} />}
   </div>
 }
 
@@ -96,7 +102,41 @@ function TimeFilters({ from, to, onApply }: { from: string; to: string; onApply:
   </form>
 }
 
+type KpiCard = { label: string; value: number; Icon: typeof ListChecksIcon; hint?: string; warning?: boolean }
+
+function AnalyticsKpis({ cards, label }: { cards: KpiCard[]; label: string }) {
+  return <section className="analytics-kpis" aria-label={label}>
+    {cards.map(({ label, value, Icon, hint, warning }) => <Card className={`analytics-kpi${warning ? ' analytics-kpi--warning' : ''}`} key={label}>
+      <div className="analytics-kpi-label"><Icon aria-hidden="true" /><h2>{label}</h2></div>
+      <strong className="analytics-kpi-number">{countLabel(value)}</strong>
+      {hint && <p>{hint}</p>}
+    </Card>)}
+  </section>
+}
+
+function EditorAnalytics({ filters, summary }: { filters: AnalyticsFilters; summary: AnalyticsSummary }) {
+  const counts = Object.fromEntries(summary.distribution.map(({ status, count }) => [status, count]))
+  const { total_tasks: total, overdue_tasks: overdue } = summary.kpis
+  const cards = [
+    { label: 'Tổng công việc', value: total, Icon: ListChecksIcon },
+    { label: 'Chưa bắt đầu', value: counts.ASSIGNED ?? 0, Icon: PlayCircleIcon },
+    { label: 'Đang thực hiện', value: counts.WORKING ?? 0, Icon: ChartBarIcon },
+    { label: 'Chờ duyệt', value: counts.REVIEW ?? 0, Icon: ClockIcon },
+    { label: 'Đã hoàn thành', value: counts.COMPLETED ?? 0, Icon: CheckCircleIcon },
+    { label: 'Quá hạn', value: overdue, Icon: WarningCircleIcon, warning: true, hint: 'Có thể trùng với nhóm công việc khác.' },
+  ]
+  return <>
+    <Alert title="Thống kê của tôi">Công việc bạn đang được giao ở các không gian làm việc có quyền Editor.</Alert>
+    <div className="analytics-scope-note"><p>Số lượng công việc theo ngày tạo từ {taskDateText(filters.from)} đến {taskDateText(filters.to)}.</p></div>
+    <AnalyticsKpis label="Chỉ số công việc của tôi" cards={cards} />
+    {total === 0 && <EmptyState title="Chưa có công việc được giao trong khoảng thời gian này" description="Chọn khoảng ngày hoặc không gian làm việc khác để xem công việc." />}
+    {summary.kpis.unverified_completed_tasks > 0 && <Alert>{countLabel(summary.kpis.unverified_completed_tasks)} công việc đã hoàn thành chưa có bằng chứng phê duyệt để đối chiếu tiền công.</Alert>}
+    {summary.finance && <FinanceSection summary={summary} self />}
+  </>
+}
+
 function AnalyticsContent({ profileId, filters, summary, onDenied }: { profileId: string; filters: AnalyticsFilters; summary: AnalyticsSummary; onDenied: (error: unknown) => void }) {
+  if (summary.scope.mode === 'editor') return <EditorAnalytics filters={filters} summary={summary} />
   const self = summary.scope.mode === 'self'
   const cards = [
     { key: 'total_tasks', label: 'Tổng công việc', Icon: ListChecksIcon, hint: 'Công việc được tạo trong khoảng ngày đã chọn, bao gồm dữ liệu công việc con trước đây.' },
@@ -109,7 +149,7 @@ function AnalyticsContent({ profileId, filters, summary, onDenied }: { profileId
   return <>
     {self && <Alert title="Thống kê của tôi">Chỉ gồm công việc và thù lao bạn được phép xem của chính mình. Chọn không gian làm việc bạn quản lý để xem thống kê quản lý trong phạm vi đó.</Alert>}
     <div className="analytics-scope-note"><p><strong>Chỉ số và phân bổ:</strong> Công việc được tạo từ {taskDateText(filters.from)} đến {taskDateText(filters.to)}. Trạng thái và phân công tại thời điểm xem.</p><p><strong>Nghiệm thu theo tháng và giá trị nghiệm thu:</strong> lượt đánh giá được phê duyệt trong kỳ, kể cả công việc tạo ngoài kỳ. Một công việc có thể xuất hiện trong nhiều chỉ số.</p></div>
-    <section className="analytics-kpis" aria-label="Sáu chỉ số công việc">{cards.map(({ key, label, Icon, hint }) => <Card className={`analytics-kpi${key === 'overdue_tasks' ? ' analytics-kpi--warning' : ''}`} key={key}><div className="analytics-kpi-label"><Icon aria-hidden="true" /><h2>{label}</h2></div><strong className="analytics-kpi-number">{countLabel(summary.kpis[key])}</strong><p>{hint}</p></Card>)}</section>
+    <AnalyticsKpis label="Sáu chỉ số công việc" cards={cards.map(({ key, label, Icon, hint }) => ({ label, value: summary.kpis[key], Icon, hint, warning: key === 'overdue_tasks' }))} />
     {summary.kpis.unverified_completed_tasks > 0 && <Alert>{countLabel(summary.kpis.unverified_completed_tasks)} công việc đã hoàn thành nhưng chưa đối chiếu được đánh giá phê duyệt, nên chưa tính vào chỉ số nghiệm thu.</Alert>}
     {summary.kpis.unattributed_approved_tasks > 0 && <Alert>{countLabel(summary.kpis.unattributed_approved_tasks)} lượt nghiệm thu chưa đối chiếu được thành viên trong tổ chức. Tổng nghiệm thu có thể chưa được phân bổ đầy đủ vào bảng nhân viên; không suy đoán người hoàn thành.</Alert>}
     {summary.capabilities.can_view_financial_totals && summary.finance && <><FinanceSection summary={summary} self={self} /><p className="read-note">Giá trị đã nghiệm thu giữ lại lịch sử của công việc hoặc không gian đã chuyển vào Thùng rác; số lượng công việc đang hoạt động không bao gồm các mục đó.</p></>}
@@ -121,12 +161,36 @@ function AnalyticsContent({ profileId, filters, summary, onDenied }: { profileId
 function FinanceSection({ summary, self }: { summary: AnalyticsSummary; self: boolean }) {
   const finance = summary.finance
   if (!finance) return null
-  return <section className="analytics-finance" aria-label={self ? 'Thù lao dự kiến của tôi' : 'Tài chính công việc'}><div><p className="eyebrow">{self ? 'TRONG PHẠM VI CỦA BẠN' : 'TÀI CHÍNH CÔNG VIỆC'}</p><h2>{self ? 'Thù lao dự kiến của tôi' : 'Thù lao dự kiến'}</h2><p>Giá trị công việc, không phải xác nhận đã thanh toán.</p></div><div className="analytics-finance-values"><div><h3>Tổng thù lao dự kiến</h3><strong>{formatAnalyticsVnd(finance.estimated_total_vnd)}</strong><p>Giá trị hiện tại của công việc tạo trong kỳ.</p><small>Số công việc chưa nhập thù lao: {countLabel(finance.estimated_unpriced_tasks)}</small></div><div><h3>Giá trị đã nghiệm thu</h3><strong>{formatAnalyticsVnd(finance.approved_total_vnd)}</strong><p>Theo sự kiện nghiệm thu trong kỳ và giá trị được ghi nhận khi phê duyệt.</p><small>Chưa nhập tại lúc nghiệm thu: {countLabel(finance.approved_unpriced_tasks)}</small></div></div>{finance.approved_unknown_tasks > 0 && <Alert>{countLabel(finance.approved_unknown_tasks)} lượt nghiệm thu cũ chưa xác định được thù lao lịch sử. Giá trị trên chưa bao gồm các lượt này; không dùng giá hiện tại để suy đoán lịch sử.</Alert>}</section>
+  const editor = summary.scope.mode === 'editor'
+  const title = editor ? 'Thù lao của tôi' : self ? 'Thù lao dự kiến của tôi' : 'Thù lao dự kiến'
+  return <section className="analytics-finance" aria-label={self ? title : 'Tài chính công việc'}>
+    <div>
+      {!editor && <p className="eyebrow">{self ? 'TRONG PHẠM VI CỦA BẠN' : 'TÀI CHÍNH CÔNG VIỆC'}</p>}
+      <h2>{title}</h2>
+      <p>{editor ? 'Số tiền theo công việc. Trạng thái thanh toán chưa được theo dõi.' : 'Giá trị công việc, không phải xác nhận đã thanh toán.'}</p>
+    </div>
+    <div className="analytics-finance-values">
+      <div>
+        <h3>Tổng thù lao dự kiến</h3>
+        <strong>{formatAnalyticsVnd(finance.estimated_total_vnd)}</strong>
+        <p>{editor ? 'Công việc tạo trong kỳ đã bắt đầu và đang thực hiện hoặc chờ duyệt.' : 'Giá trị hiện tại của công việc tạo trong kỳ.'}</p>
+        <small>Số công việc chưa nhập thù lao: {countLabel(finance.estimated_unpriced_tasks)}</small>
+      </div>
+      <div>
+        <h3>{editor ? 'Thù lao công việc hoàn thành' : 'Giá trị đã nghiệm thu'}</h3>
+        <strong>{formatAnalyticsVnd(finance.approved_total_vnd)}</strong>
+        <p>{editor ? 'Theo số tiền ghi nhận lúc duyệt sản phẩm của bạn trong kỳ, kể cả công việc tạo trước kỳ.' : 'Theo sự kiện nghiệm thu trong kỳ và giá trị được ghi nhận khi phê duyệt.'}</p>
+        <small>Chưa nhập tại lúc nghiệm thu: {countLabel(finance.approved_unpriced_tasks)}</small>
+      </div>
+    </div>
+    {finance.approved_unknown_tasks > 0 && <Alert>{countLabel(finance.approved_unknown_tasks)} lượt nghiệm thu cũ chưa xác định được thù lao lịch sử. Giá trị trên chưa bao gồm các lượt này; không dùng giá hiện tại để suy đoán lịch sử.</Alert>}
+  </section>
 }
 
 function Employees({ profileId, filters, self, showFinance, authority, onDenied }: { profileId: string; filters: AnalyticsFilters; self: boolean; showFinance: boolean; authority: string; onDenied: (error: unknown) => void }) {
+  const actorId = useAuth().user?.id ?? ''
   const [search, setSearch] = useState(''), [submittedSearch, setSubmittedSearch] = useState(''), [ordering, setOrdering] = useState<EmployeeOrdering>('-active_tasks'), [page, setPage] = useState(1), [selected, setSelected] = useState('')
-  const rows = useQuery({ queryKey: analyticsKeys.employees(profileId, filters, submittedSearch, ordering, page, authority), queryFn: ({ signal }) => analyticsApi.employees(profileId, filters, submittedSearch, ordering, page, signal) })
+  const rows = useQuery({ queryKey: analyticsKeys.employees(profileId, filters, actorId, submittedSearch, ordering, page, authority), queryFn: ({ signal }) => analyticsApi.employees(profileId, filters, submittedSearch, ordering, page, signal) })
   useEffect(() => { if (rows.isError) onDenied(rows.error) }, [rows.isError, rows.error, onDenied])
   return <section className="analytics-employees" aria-label={self ? 'Hiệu suất của tôi' : 'Hiệu suất nhân viên'}><div className="section-heading"><div><p className="eyebrow">{self ? 'CÔNG VIỆC CỦA BẠN' : 'GÓC NHÌN NHÂN VIÊN'}</p><h2>{self ? 'Hiệu suất của tôi' : 'Hiệu suất nhân viên'}</h2><p className="field__hint">Đang nhận: người đang phụ trách công việc tạo trong kỳ. Đã nghiệm thu: người đã nộp phiên bản được duyệt trong kỳ.</p></div></div>
     <Card><form className="analytics-employee-controls" onSubmit={(event) => { event.preventDefault(); setSubmittedSearch(search.trim()); setPage(1); setSelected('') }}><label className="field">Tìm nhân viên<input className="input" type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Họ tên hoặc tên đăng nhập" /></label><Button type="submit" variant="secondary">Tìm kiếm</Button><label className="field">Sắp xếp nhân viên<select className="input" value={ordering} onChange={(event) => { setOrdering(event.target.value as EmployeeOrdering); setPage(1); setSelected('') }}>{employeeOrderings.filter((value) => showFinance || !value.includes('value')).map((value) => <option key={value} value={value}>{orderingLabels[value]}</option>)}</select></label></form>
@@ -136,8 +200,9 @@ function Employees({ profileId, filters, self, showFinance, authority, onDenied 
 }
 
 function EmployeePanel({ profileId, membershipId, filters, showFinance, authority, onDenied, onClose }: { profileId: string; membershipId: string; filters: AnalyticsFilters; showFinance: boolean; authority: string; onDenied: (error: unknown) => void; onClose: () => void }) {
+  const actorId = useAuth().user?.id ?? ''
   const [page, setPage] = useState(1), heading = useRef<HTMLHeadingElement>(null)
-  const detail = useQuery({ queryKey: analyticsKeys.employee(profileId, filters, membershipId, page, authority), queryFn: ({ signal }) => analyticsApi.employee(profileId, membershipId, filters, page, signal) })
+  const detail = useQuery({ queryKey: analyticsKeys.employee(profileId, filters, actorId, membershipId, page, authority), queryFn: ({ signal }) => analyticsApi.employee(profileId, membershipId, filters, page, signal) })
   useEffect(() => { if (detail.isError) onDenied(detail.error) }, [detail.isError, detail.error, onDenied])
   useEffect(() => { if (detail.isSuccess) heading.current?.focus() }, [detail.isSuccess])
   if (detail.isError) return <Card><ErrorState error={detail.error} /><Button variant="secondary" onClick={onClose}>Đóng chi tiết</Button></Card>

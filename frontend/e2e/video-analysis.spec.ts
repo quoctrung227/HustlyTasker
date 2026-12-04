@@ -7,6 +7,7 @@ import { countTasks, login, openTasksFromNavigation, required, scope } from './a
 // provider transports; these bytes are a synthetic marker for that fake decoder.
 const file = { name: 'video-mau.mp4', mimeType: 'video/mp4', buffer: Buffer.from('synthetic-video-decoder-marker') }
 const partialFile = { name: 'video-ba-khung.mp4', mimeType: 'video/mp4', buffer: Buffer.from('synthetic-video-partial-replay') }
+const noEvidenceFile = { name: 'video-thieu-bang-chung.mp4', mimeType: 'video/mp4', buffer: Buffer.from('synthetic-video-no-evidence') }
 const viewports = [{ width: 375, height: 812 }, { width: 768, height: 1024 },
   { width: 1440, height: 1000 }, { width: 812, height: 375 }]
 
@@ -22,9 +23,23 @@ test('uploads with consent, selects grounded draft inputs and confirms one edite
   await page.getByRole('button', { name: 'Dùng mô tả văn bản', exact: true }).click()
   await expect(page.getByLabel('Mô tả yêu cầu (bắt buộc)', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Dùng video mẫu', exact: true }).click()
+  const availability = await page.request.fetch(analysisPath, { method: 'OPTIONS' })
+  expect(availability.status()).toBe(200)
+  expect(await availability.json()).toMatchObject({ video_analysis: { max_frames: 3, max_frames_per_upload: 1 } })
   const upload = page.getByRole('button', { name: 'Phân tích video bằng AI', exact: true })
-  await page.getByLabel('Tệp video mẫu', { exact: true }).setInputFiles(file)
+  await expect(upload).toHaveAccessibleDescription(/Hạn mức hiện tại cho phép tối đa 1 khung hình mỗi lần tải lên/)
+  await page.getByLabel('Tệp video mẫu', { exact: true }).setInputFiles({ name: 'ghi-chu.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic') })
+  await expect(page.getByText('Không đọc được video. Hãy kiểm tra định dạng, chất lượng tệp và codec.', { exact: true })).toBeVisible()
+  await expect(page.getByText('ghi-chu.txt', { exact: true })).toHaveCount(0)
+  const dropped = await page.evaluateHandle(({ name, mimeType, marker }) => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([marker], name, { type: mimeType }))
+    return transfer
+  }, { name: file.name, mimeType: file.mimeType, marker: file.buffer.toString() })
+  await page.locator('.ai-video-drop').dispatchEvent('drop', { dataTransfer: dropped })
+  await dropped.dispose()
   await expect(page.getByText(file.name, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Xem trước video mẫu', { exact: true })).toHaveAttribute('src', /^blob:/)
   await expect(upload).toBeDisabled()
   await page.getByRole('checkbox', { name: /Tôi có quyền chia sẻ/ }).check()
   const uploaded = page.waitForResponse((response) => new URL(response.url()).pathname === analysisPath && response.request().method() === 'POST')
@@ -47,6 +62,7 @@ test('uploads with consent, selects grounded draft inputs and confirms one edite
   await page.reload()
   expect((await restored).status()).toBe(200)
   const analysis = page.getByRole('form', { name: 'Rà soát kết quả phân tích video' })
+  await expect(analysis.getByText('Đã phân tích 1 khung hình.', { exact: true })).toBeVisible()
   await expect(analysis.getByText('F1 · 00:01,250', { exact: true })).toBeVisible()
   const observed = analysis.getByRole('region', { name: 'Quan sát từ video mẫu', exact: true })
   const suggestions = analysis.getByRole('region', { name: 'Gợi ý kỹ thuật dựng', exact: true })
@@ -131,7 +147,8 @@ test('continues past the recorded empty first frame and requires partial accepta
   const result = await response.json() as { id: string; status: string }
   expect(result).toMatchObject({
     status: 'PARTIAL', frames: [{ id: 'F2', timestamp_ms: 3000 }, { id: 'F3', timestamp_ms: 4800 }],
-    partial: { expected_frames: 3, failed_frame: { id: 'F1', timestamp_ms: 0, error_code: 'INVALID_PROVIDER_RESPONSE' } },
+    partial: { expected_frames: 3, frame_warnings: [{ id: 'F2', timestamp_ms: 3000, error_code: 'INVALID_OBSERVATION_DESCRIPTION' }] },
+    no_evidence_frames: [{ id: 'F1', timestamp_ms: 0 }],
   })
   await expect(page).toHaveURL(new RegExp(`[?&]analysis=${result.id}`))
   const recovered = page.waitForResponse((reply) => new URL(reply.url()).pathname === `${analysisPath}${result.id}/` && reply.request().method() === 'GET')
@@ -139,8 +156,9 @@ test('continues past the recorded empty first frame and requires partial accepta
   expect(await (await recovered).json()).toEqual(result)
   const analysis = page.getByRole('form', { name: 'Rà soát kết quả phân tích video' })
   await expect(analysis.getByText('Kết quả phân tích một phần', { exact: true })).toBeVisible()
-  await expect(analysis.getByText('Đã phân tích 2/3 khung hình.', { exact: true })).toBeVisible()
-  await expect(analysis.getByText(/Khung F1.*00:00,000.*Dịch vụ AI trả dữ liệu không hợp lệ/)).toBeVisible()
+  await expect(analysis.getByText('Có nhận xét từ 2/3 khung hình.', { exact: true })).toBeVisible()
+  await expect(analysis.getByText(/Khung F1.*00:00,000.*không có quan sát/)).toBeVisible()
+  await expect(analysis.getByText(/Khung F2.*00:03,000.*thiếu mô tả đã được loại bỏ/)).toBeVisible()
   const observed = analysis.getByRole('region', { name: 'Quan sát từ video mẫu', exact: true })
   const verify = analysis.getByRole('region', { name: 'Nội dung cần xác minh', exact: true })
   await expect(observed.getByText('Hình vuông viền ngọc lam bên phải.', { exact: true })).toBeVisible()
@@ -204,5 +222,35 @@ test('continues past the recorded empty first frame and requires partial accepta
   expect(await countTasks(page.request, actor)).toBe(before + 1)
   const task = await page.request.get(`${apiTasks}${saved.created_tasks.item_1}/`)
   expect(task.status()).toBe(200)
-  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', parent_id: null, active_assignment: null, status: 'PENDING' })
+  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', parent_id: null, active_assignment: null, status: 'PENDING',
+    description: expect.stringMatching(/Tiêu chí hoàn thành[\s\S]*Hình vuông viền ngọc lam/) })
+})
+
+test('shows a completed upload with no evidence and offers the text workflow without dispatching synthesis', async ({ page }) => {
+  await login(page, 'ai_manager')
+  await openTasksFromNavigation(page)
+  const before = await countTasks(page.request)
+  const analysisPath = scope().apiAi.replace('task-proposals/', 'video-analyses/')
+  const mutations: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.startsWith(analysisPath)) mutations.push(new URL(request.url()).pathname)
+  })
+  await page.getByRole('link', { name: 'Tạo công việc bằng AI', exact: true }).click()
+  await page.getByRole('button', { name: 'Dùng video mẫu', exact: true }).click()
+  await page.getByLabel('Tệp video mẫu', { exact: true }).setInputFiles(noEvidenceFile)
+  await page.getByRole('checkbox', { name: /Tôi có quyền chia sẻ/ }).check()
+  const uploaded = page.waitForResponse((reply) => new URL(reply.url()).pathname === analysisPath && reply.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Phân tích video bằng AI', exact: true }).click()
+  const response = await uploaded
+  expect(response.status()).toBe(201)
+  expect(await response.json()).toMatchObject({
+    status: 'NO_EVIDENCE', frames: [], observations: [], error_code: null,
+    no_evidence_frames: [{ id: 'F1', timestamp_ms: 0 }], partial: { expected_frames: 1 },
+  })
+  await expect(page.getByText('Không đủ bằng chứng từ video', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tạo bản nháp công việc', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tạo công việc từ mô tả', exact: true }).click()
+  await expect(page.getByLabel('Mô tả yêu cầu (bắt buộc)', { exact: true })).toBeVisible()
+  expect(mutations).toEqual([analysisPath])
+  expect(await countTasks(page.request)).toBe(before)
 })

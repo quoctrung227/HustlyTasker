@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import BooleanField, Case, Exists, OuterRef, Q, Value, When
 from apps.common.deletion import task_live_q
 
 from apps.workspace.access import (
@@ -14,7 +14,25 @@ from apps.workspace.models import ProfileMembership, WorkspaceMember
 from .models import Task, TaskAssignment
 
 
-def tasks_visible_to(context):
+STARTED_TASK_STATUSES = (Task.Status.WORKING, Task.Status.REVIEW, Task.Status.COMPLETED)
+
+
+def editor_in_workspace(user_id, workspace_id):
+    """Live Editor role, excluding Profile managers with incidental Workspace rows."""
+    return WorkspaceMember.objects.filter(
+        workspace_id=workspace_id, user_id=user_id, role=WorkspaceMember.Role.MEMBER,
+        is_active=True, user__is_active=True,
+        workspace__profile__memberships__user_id=user_id,
+        workspace__profile__memberships__is_active=True,
+        workspace__profile__memberships__role=ProfileMembership.Role.MEMBER,
+    )
+
+
+def current_task_assignment(user_id, task_id):
+    return TaskAssignment.objects.filter(task_id=task_id, user_id=user_id, is_active=True)
+
+
+def tasks_visible_to(context, *, include_unstarted=False):
     """Return Tasks inside a resolver-produced, currently readable Workspace.
 
     The Workspace subquery repeats the actor's live Profile/Workspace
@@ -32,16 +50,32 @@ def tasks_visible_to(context):
         id=context.workspace_id,
     ).values("id")
 
-    return Task.objects.filter(task_live_q()).filter(
-        workspace_id__in=visible_workspace_ids,
+    return readable_tasks_in_workspaces(visible_workspace_ids, context.user_id, include_unstarted=include_unstarted)
+
+
+def readable_tasks_in_workspaces(authorized_workspace_ids, user_id, *, include_unstarted=False):
+    """Apply live Task access to a queryset of already-authorized Workspace IDs."""
+    queryset = Task.objects.filter(task_live_q(), workspace_id__in=authorized_workspace_ids).alias(
+        _task_editor=Exists(editor_in_workspace(user_id, OuterRef("workspace_id"))),
+        _current_editor_assignment=Exists(current_task_assignment(user_id, OuterRef("pk"))),
     )
+    # One ACTIVE assignment per Task is enforced in PostgreSQL. Every transfer
+    # sets ASSIGNED again, so only that assignment can unlock detail by starting.
+    details = Q(_task_editor=False) | Q(_current_editor_assignment=True, status__in=STARTED_TASK_STATUSES)
+    if not include_unstarted:
+        return queryset.filter(details)
+    return queryset.filter(
+        details | Q(_current_editor_assignment=True, status=Task.Status.ASSIGNED),
+    ).annotate(_task_details_visible=Case(
+        When(details, then=Value(True)), default=Value(False), output_field=BooleanField(),
+    ))
 
 
-def resolve_task_in_scope(context, task_id):
+def resolve_task_in_scope(context, task_id, *, include_unstarted=False):
     """Resolve one Task through its verified nested Workspace scope."""
 
     try:
-        task = tasks_visible_to(context).filter(id=task_id).first()
+        task = tasks_visible_to(context, include_unstarted=include_unstarted).filter(id=task_id).first()
     except (TypeError, ValueError, ValidationError, AttributeError):
         raise TenantAccessNotFound() from None
 
@@ -141,7 +175,7 @@ def task_assignee_display_values(user, context, task_ids):
     ):
         return TaskAssignment.objects.none().values("id")
     try:
-        visible_tasks = tasks_visible_to(context).filter(pk__in=task_ids).values("pk")
+        visible_tasks = tasks_visible_to(context, include_unstarted=True).filter(pk__in=task_ids).values("pk")
     except (TenantAccessNotFound, AttributeError, TypeError, ValueError, ValidationError):
         return TaskAssignment.objects.none().values("id")
     memberships = ProfileMembership.objects.filter(

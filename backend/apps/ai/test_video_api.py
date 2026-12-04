@@ -23,7 +23,7 @@ from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 from apps.tasks.models import Task, TaskAssignment
 
 from .groq_adapter import GROQ_MODEL, GroqTransportResponse
-from .models import AiDispatch, AiProposal, AiVideoAnalysis
+from .models import AiBudgetBucket, AiDispatch, AiProposal, AiVideoAnalysis
 from .test_groq_integration import SETTINGS, GroqData
 from .video_media import PreparedVideo, VideoFrame
 from .video_vision import VISION_MODEL
@@ -49,13 +49,14 @@ def fake_groq(*, vision_usage=(2248, 80), **kwargs):
                    "description": "Logo ở góc phải."}]}
         prompt_tokens, output_tokens = vision_usage
     else:
-        assert name == "hustlytasker_video_task_plan_v1" and wire["model"] == GROQ_MODEL
+        assert name == "hustlytasker_video_task_plan_v2" and wire["model"] == GROQ_MODEL
         data = json.loads(wire["messages"][1]["content"])
         assert data["frames"] == {"F1": 1250}
         assert data["observations"][0][2] == "F1"
         assert data["requirements"] == "Thêm phụ đề." and data["count"] == 1
         payload = {"tasks": [{"title": "Dựng theo video mẫu", "description": "Đặt logo tại F1 và thêm phụ đề.",
-                              "priority": "MEDIUM", "estimated_hours": 2.5}], "assumptions": [], "warnings": []}
+                              "priority": "MEDIUM", "estimated_hours": 2.5, "completion_refs": ["O1"]}],
+                   "assumptions": [], "warnings": []}
         prompt_tokens, output_tokens = 300, 80
     return GroqTransportResponse(200, json.dumps({
         "object": "chat.completion", "model": wire["model"],
@@ -87,7 +88,8 @@ class VideoData(GroqData):
              format="multipart", HTTP_IDEMPOTENCY_KEY=str(key or uuid4()))
 
     def synth(self, result, *, key=None, **edited):
-        payload = {"task_count": 1, "requirements": "Thêm phụ đề.", **edited}
+        payload = {"task_count": 1, "requirements": "Thêm phụ đề.",
+                   "observations": result.get("observations", []), **edited}
         return self.client.post(self.video_url("propose", analysis_id=result["id"]), payload,
                                 format="json", HTTP_IDEMPOTENCY_KEY=str(key or uuid4()))
 
@@ -97,11 +99,15 @@ class VideoAPITests(VideoData, APITestCase):
     def setUp(self):
         self.prepare_video_case()
 
-    @override_settings(AI_GROQ_TOKENS_PER_MINUTE=6000, AI_VISION_TOKENS_PER_MINUTE=6000)
+    @override_settings(AI_VIDEO_MAX_FRAMES=3, AI_GROQ_TOKENS_PER_MINUTE=6000, AI_VISION_TOKENS_PER_MINUTE=6000)
     def test_low_usage_video_to_approved_task_and_recovery_do_not_repeat_sends(self):
         self.send.side_effect = partial(fake_groq, vision_usage=(908, 355))
         available = self.client.options(self.video_url())
         self.assertTrue(available.data["video_analysis"]["enabled"])
+        self.assertEqual(available.data["video_analysis"]["max_frames"], 3)
+        self.assertEqual(available.data["video_analysis"]["max_frames_per_upload"], 1)
+        self.assertFalse(AiBudgetBucket.objects.exists())
+        self.assertFalse(AiDispatch.objects.exists())
         key = uuid4()
         with self.assertLogs("apps.ai.video_vision", level="WARNING"):
             upload = self.upload(key=key)
@@ -143,6 +149,7 @@ class VideoAPITests(VideoData, APITestCase):
         self.assertFalse(Task.objects.exists())
         self.assertEqual(self.send.call_count, 2)
         self.assertEqual(self.decode.call_count, 1)
+        self.assertEqual(self.decode.call_args.kwargs["max_frames"], 1)
         self.assertFalse(self.openai_send.called)
         self.assertEqual(set(AiDispatch.objects.values_list("feature", "model")),
                          {("video_analysis", VISION_MODEL), ("task_plan", GROQ_MODEL)})
@@ -156,6 +163,18 @@ class VideoAPITests(VideoData, APITestCase):
         self.assertEqual(self.client.get(self.task_url(task.pk)).data["estimated_hours"], "3.25")
         self.assertFalse(TaskAssignment.objects.exists())
         self.assertEqual(self.send.call_count, 2)
+
+    @override_settings(AI_GROQ_TOKENS_PER_MINUTE=4096)
+    def test_readiness_blocks_configuration_that_cannot_reserve_a_single_frame(self):
+        response = self.client.options(self.video_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["video_analysis"]["max_frames_per_upload"], 0)
+        self.assertEqual(response.data["video_analysis"]["reason"], "AI_NOT_CONFIGURED")
+        self.assertFalse(response.data["video_analysis"]["enabled"])
+        self.assertFalse(AiBudgetBucket.objects.exists())
+        self.assertFalse(AiDispatch.objects.exists())
+        self.assertFalse(self.decode.called)
+        self.assertFalse(self.send.called)
 
     def test_expiry_hides_result_before_manual_cleanup_and_keeps_ledger(self):
         uploaded = self.upload()

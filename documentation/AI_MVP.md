@@ -6,6 +6,182 @@ proposals, an offline Responses API adapter and offline dispatch governance.
 The live mode reuses those boundaries, including Django sessions, CSRF, current
 tenant membership and the existing Task creation service.
 
+## Vision validation and Evaluation 50+50 (2026-12-03)
+
+The daily API throttle defaults to 20 for development and
+production. An explicitly configured text Evaluation process
+with an isolated loopback PostgreSQL target may set
+`DJANGO_AI_EVALUATION_API_REQUESTS_PER_DAY=102`. This uses
+the existing rolling cache and leaves provider and lifetime
+quota checks in place. Five focused tests passed. The same
+ledger reached 92/102 dispatches and 90/100 text cases. The
+rolling 100,000-token window stopped dispatch before G046.
+The evaluator exported all 90 collected cases with
+ChatGPT-assisted, Owner-approved scores. The separate
+`owner-reviewed-090/` export preserves the first 18 scores
+and adds 72, with all raw hashes verified. Ten cases remain,
+and Vision stays PARTIAL. The local pinned decoder is present
+and the Owner activation settings remain documented below.
+The final-ten readiness restore confirmed 92/102 dispatches
+and 0 HELD. The next case awaits a rolling window with at
+least 5,120 tokens available. The 13:30 ICT checkpoint on
+03/12/2026 still had 4,416 tokens and zero new calls.
+[Evaluation setup and evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical checkpoint before the Evaluation API override
+
+Owner confirmed Groq Free and approved 102 lifetime requests in the
+Evaluation process only. API attempts still share 20/day per user.
+F2 and F3 passed validation with 3/8 usable whole observations.
+The first live batch used 20/102 slots. The evaluator accepted
+9 Generator and 9 Feedback cases, with 13/13 exact quotes.
+All 18 collected cases have Owner-approved, ChatGPT-assisted
+scores in a separate evaluator artifact. The fixed HTTP limit of
+20/day is still in effect, so the resume added 0 live cases and
+82 remain. The retained ledger passed an isolated restore and
+preserves the lifetime counters for the next API window.
+The development readiness
+probe needs the Video toggle and
+pinned decoder ID in the launch configuration. Both are already
+supported, and the process-only read-only check returned enabled.
+[Current evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical preflight before Owner confirmation
+
+Owner approved the synthetic input dataset. Checksum and encoder
+preflight passed for all 100 cases. Offline FFmpeg matched F2/F3
+and an isolated Django mock rehearsal settled one Vision frame and
+one case per text feature. Current account quota and access remain
+unverified. Live count is 0 and no output is available for quality
+scoring this round. The application enforces lifetime request
+limits of 60 GLOBAL, 30 PROFILE and 20 USER, shared across Groq
+features. Keep the prior implementation and acceptance evidence.
+[Evaluation report](AI_EVALUATION_50X50_REPORT.md)
+
+## Vision blocker resolution (2026-12-02)
+
+The older 502 cannot be attributed to a specific validation
+branch without its raw completion. A Vision-only diagnostic
+captured that Qwen paired VERIFY with OBSERVED on all six items.
+The prompt now explicitly pairs observed text, color, shapes
+and layout with their existing categories. The validator and
+provider limits are unchanged.
+
+The second F1 result used all four categories. It retained a
+footer transcription error and an unsupported white region.
+Vision quality is partial. Both authorized requests settled
+and are closed. Feedback, Text, synthesis and persistence keep
+their tested-path results. Evaluation stays at input preflight.
+[Vision blocker report](AI_VISION_BLOCKER_RESOLUTION_REPORT.md)
+
+## Targeted quality completion (2026-12-02)
+
+Owner retains both AI features and the existing Groq Free models.
+The revised Vision prompt orders visible text, color, shape and
+layout. Its single-frame live request returned HTTP 502 after valid
+usage was reconciled. The rejected raw response is unavailable to
+score. Feedback passed on the detailed subtitle and music sources
+with blank focus, and React persisted one explicitly sent comment.
+The separate Text, synthesis and Task persistence results stay in
+their historical reports. Feature scope remains frozen at Owner
+Review with both approved dispatches consumed.
+
+The draft synthetic 50+50 dataset passed checksums, input validation
+and Groq encoder bounds. Batch evaluation still needs Owner review
+and authorization. [Completion report](AI_TARGETED_QUALITY_COMPLETION_REPORT.md)
+
+## Final targeted website retest (2026-12-02)
+
+Text retains its historical PASS. Vision still grouped attributes
+and missed key details. The synthetic manager selected one grounded
+style observation. Live GPT-OSS synthesis and the React confirmation
+passed for that scope, with a single PENDING Task returning 3.25 hours
+on reload and replay. Feedback cited the two sources accurately but
+treated their synthetic labels as the entire input. The content
+review stopped before any comment transfer or write.
+
+Overall website acceptance remains **FAIL** at Owner Review. The
+approved three-slot session is closed. Suggested MVP scope is the
+verified Text workflow, optional human-reviewed static-frame Video
+drafting, and manual Review/comments for Feedback. The 50+50
+evaluation still needs the Owner dataset.
+[Final targeted retest report](AI_FINAL_TARGETED_RETEST_REPORT.md)
+
+## Targeted Vision and Feedback quality fix (2026-12-02)
+
+The Vision prompt asks for independent observations grounded in the
+image. The Feedback prompt directs the model to analyze selected
+source text even when focus is blank and tie quotes to the issue.
+Input caps, evidence selection, synthesis and the explicit comment
+submit path retain their contracts. Historical replay preserved the
+saved outputs. The focused fake-transport suite passed 75/75 on
+isolated PostgreSQL. The new prompts have no live quality evidence
+yet. Review the proposed three-slot website check separately.
+[Quality fix report](AI_FINAL_QUALITY_FIX_REPORT.md)
+
+## Final website acceptance (2026-12-02)
+
+The approved four-slot website session closed after three Groq Free
+calls. Text Generator passed through confirmation, 3.25-hour Task
+readback and idempotent replay. One-frame Video failed the ground-truth
+review on Qwen output. No usable observation remained selected, so the
+site blocked synthesis. Feedback passed exact quotation checks but its
+analysis failed to address the sources. A separate UI check used the
+captured response and verified an edited comment saved once with
+explicit submit. Overall website acceptance is **FAIL**. The feature
+scope stays frozen. Phase 3B remains a separate historical FAIL and the
+50+50 evaluation awaits the Owner dataset.
+[Final website report](AI_FINAL_WEBSITE_ACCEPTANCE_REPORT.md)
+
+## Earlier development checkpoints
+
+The current Video AI core contract and scoped offline evidence are in the
+[Phase 1 report](AI_PHASE1_VIDEO_CORE_REPORT.md). Phase 2 adds the website
+behaviors below and records its keyless verification in the
+[Phase 2 report](AI_PHASE2_WEBSITE_INTEGRATION_REPORT.md). The remaining
+rollout dates and live results are historical. The latest
+[Phase 3A QA report](AI_PHASE3_FINAL_QA_REPORT.md) and
+[controlled live plan](AI_PHASE3_LIVE_ACCEPTANCE_PLAN.md) cover the
+original v1/v2 incompatibility and the current Owner gate. The compatible
+guard, runner and launcher now have 13 keyless end-to-end rehearsals.
+Keep all prior latches and receipts. The Owner accepted the narrow
+historical F1 exception for preflight, with settlement still
+`UNVERIFIED`. Final keyless preflight passed. The approved Phase 3B
+attempt stopped before dispatch on a PowerShell variable type collision.
+The launcher fix passed with fake transport and isolated PostgreSQL.
+The Owner then approved one rebaselined live window. All three Vision
+requests settled. Synthesis hit the existing input limit before a
+fourth dispatch, so end-to-end live acceptance failed. The ledger is
+sealed and the development fingerprint matches.
+[Guard v2 report](AI_PHASE3_CONTROLLED_LIVE_V2_REPORT.md) ·
+[Phase 3B execution report](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+The offline input budget fix compacts only the synthesis prompt.
+Django validates the exact encoder budget before claiming synthesis and
+the Generator retains the review when the input is too large. The
+historical live run remains failed at synthesis. The later website
+acceptance above superseded the synthesis-only proposal.
+[Offline replay report](AI_PHASE3B_SYNTHESIS_BUDGET_FIX_REPORT.md)
+
+## Phase 2 website integration (2026-12-01)
+
+For a normal upload, the page announces the server's `max_frames_per_upload`
+before submission. It is the configured per-upload ceiling and can shrink
+with active usage and budgets. One Vision request reserves 4,608 tokens.
+With 6,000 TPM, a fresh window allows one frame even when `max_frames` is 3.
+The synchronous website route does not pause for a new window. The isolated
+v2 rehearsal intentionally samples three synthetic frames and paces sends
+across separate windows with fake transport. These are distinct test modes.
+
+On Task Detail, edit the Analyzer's suggested actions and choose **Đưa gợi ý
+vào bình luận**. Only those edited actions are transferred to the existing
+comment composer. Typed text is kept and the composer receives focus. The
+manager can edit the draft again or leave it unsent. **Gửi bình luận** is
+the normal scoped, CSRF-protected comment POST and persists the current
+composer content in `tasks_taskcomment.content` with authenticated authorship.
+The Analyzer response and transfer do not change Task or Review. Advisory
+fixture results remain read-only examples.
+
 ## Video reference implementation and Owner acceptance (2026-11-28)
 
 Owner approved `ai.0005_video_analysis` and the standalone 24-hour analysis
@@ -50,8 +226,9 @@ access and free quota must be checked before any authorized live test.
 [Rate limits](https://console.groq.com/docs/rate-limits)
 
 A completed analysis stores bounded structured observations and server-owned
-frame provenance. The three-stage UI allows edited Vietnamese observations
-and optional requirements, target count and deadline before a proposal.
+frame provenance. The three-stage UI allows the manager to select Vietnamese
+observations and enter optional requirements, target count and deadline
+before a proposal.
 Generation creates no Task or Assignment. The preview links each finding to
 a valid sampled frame, distinguishing observed, inferred and unknown content.
 Fonts, palette and motion can be approximate. Audio and continuous playback
@@ -459,30 +636,80 @@ describe the Owner's manual setup after review.
 
 [Ground truth and acceptance criteria](../scripts/ai-video-multiframe-criteria.md)
 
+### Vision dispatch design for phase 1
+
+Groq's public documentation checked on 2026-12-01 lists up to three images
+per `qwen/qwen3.8-27b` request and 2,048 input tokens per image. Its model
+card lists a context window near 131K. The strict JSON Schema documentation
+lists Qwen and GPT-OSS support and specifies required properties and closed
+objects. Provider tables cover RPM, RPD, TPM and TPD. Actual project quotas
+should be checked in the account's Limits page for any future live test.
+The application continues to use its 6,000 TPM ceiling and actual reported
+usage, with conservative local reservation for unusual reports.
+[Groq Vision](https://console.groq.com/docs/vision) ·
+[Qwen model card](https://console.groq.com/docs/model/qwen/qwen3.8-27b) ·
+[Structured Outputs](https://console.groq.com/docs/structured-outputs) ·
+[Rate limits](https://console.groq.com/docs/rate-limits)
+
+| Dispatch option | Reservation implications | Recovery |
+| --- | --- | --- |
+| One JPEG per request | One vision hold is 4,096 input and 512 output, 4,608 total. Three vision holds and one 5,120-token synthesis hold reserve up to 18,944 across eligible windows. Ordinary upload plans only the capacity currently available. | Timestamp, usage and idempotency belong to each frame. An accounted content failure can leave other frame results usable. |
+| Two JPEGs in one request | Images alone need 4,096 input tokens, consuming the current full input budget before prompt, schema or framing. Even the 512-token framing and 512-token output allowances already require 5,120 before prompt/schema; the existing wire and reservation would need changes. | Saves one request but both frames share transport, JSON decoding, usage and timeout. Application parsing could still handle individual malformed rows if the envelope survives. |
+| Three JPEGs in one request | Images alone need 6,144 input tokens, exceeding the 6,000 TPM ceiling before framing or output. | One timeout or invalid envelope affects all three frames. |
+
+Phase 1 retains one JPEG per request. The decoder supplies sampled stills
+with observed timestamps. The workflow can compare visible differences
+among selected samples and review optional editing suggestions. Sparse
+samples do not establish motion paths, easing, audio, exact cut times, or
+font identity. A future evaluation would need temporal evidence to validate
+those claims. The application does not add time-based guesses to the brief.
+
 ### Partial video results
 
-The API retains validated frames for the same 24-hour window. It can
-continue after an empty observation list or blank description for the
-expected frame when Groq's usage was validated and reconciled in the ledger.
-Timeouts, authentication and quota failures, invalid usage, mismatched frame
-identity and unexpected errors stop further dispatches. `PARTIAL` reports
-the planned count and first failed frame, and includes all failures when
-there is more than one. Successful frame IDs can have gaps. The failed and
-unprocessed frames provide no observations. Upload replay sends no provider
-requests. Zero valid frames cannot produce a video proposal.
+The API retains scoped frames for the same 24-hour window. Valid responses
+with an empty observation array are accounted as successful provider calls
+and recorded in `no_evidence_frames`. Empty findings add no inferred details.
+If no direct observation remains, HTTP 201 returns `NO_EVIDENCE`, including
+any verify-only findings for review. The UI offers the text generator.
+
+For malformed JSON content or a blank-only frame, continued analysis
+requires valid outer response provenance, reported usage and successful
+ledger reconciliation. When the only defect is a blank description in a
+frame with valid siblings, Django discards that observation and retains the
+rest, with a safe warning in `partial.frame_warnings`. The retained frame
+still counts toward coverage. Transport, authentication, quota, invalid
+usage, wrong frame identity and safety errors stop further dispatches.
+`PARTIAL` reports the planned count and any failed frame. When there are
+multiple failures it includes all of them. Validated frame IDs can be
+noncontiguous.
+Upload replay sends no provider requests. If every frame fails validation,
+the operation returns its failure rather than a synthetic analysis.
 
 The reviewer can deselect an incorrect finding, add a separate requirement
 and explicitly accept the partial result. The server needs a selected direct
 observation for every new video proposal and binds partial consent to the
-synthesis operation. Only
-cited successful frames go into a partial synthesis. The text generator is
+synthesis operation. Only cited frames go into synthesis. The text generator is
 available if the remaining observations are insufficient. User authorization,
 TTL and the one-proposal boundary are checked as before.
 
-The Qwen prompt asks for one to four concrete observations, starting with
-the clearest visual detail. It uses `VERIFY/UNKNOWN` to express uncertainty
-and separates visible text, color, shape and placement from inferred intent
-or motion.
+The Qwen prompt asks for specific visible detail, including relative type
+size and approximate colors. It uses `VERIFY/UNKNOWN` to express uncertainty
+and separates direct evidence from inferred intent or motion. Unmeasured
+HEX codes from model observations are removed. A manager can explicitly
+require a color code for the new Task. That code is attributed to the
+manager in synthesized prose. Vision remains on `strict: true`. Its local
+schema and semantic validator bound array and description length.
+Unsupported keyword behavior is not assumed on the wire.
+
+The video synthesis wire schema `hustlytasker_video_task_plan_v2` requires
+each draft to select one to four unique completion references, including a
+direct observation. The reference enum is built from reviewed observations,
+explicitly approved production suggestions, the manager's requirements and
+verified metadata. Django renders the criteria in the existing editable Task
+description. The model prose is labeled as a suggested plan and rejected
+when it introduces recognized unsupported technical claims. The guard cannot
+certify arbitrary prose against pixels. The selected deadline is copied by
+the server, and the manager can edit the estimated hours before confirmation.
 Strict structured output stays on the model's documented schema subset.
 Support for `minLength` on this exact route/model is unverified, so the
 application retains its required nonempty validation. [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)

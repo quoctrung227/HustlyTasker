@@ -1,5 +1,26 @@
 # HustlyTasker frontend guide
 
+## HT-DASHBOARD — Compact workspace overview
+
+The Dashboard shows the greeting and Vietnam date, compact brand banner,
+organization shortcuts, four indicators and the attention/activity panels in
+that order. The indicator links filter the three-row attention preview and focus
+its heading. Each Task link opens its authorized Workspace list with the
+matching status, so an assigned Editor uses the ordinary **Bắt đầu công việc**
+button. The unread indicator and activity link open the existing Notifications
+page. Summary failures display an error and a retry. Loading or failed counts
+use a dash until a current successful response supplies a number.
+
+The latest 20 successful Profile visits are stored as UUIDs in browser-local
+storage keyed by account. A successful Profile API read from a Profile route or
+its descendants updates that order. The server validates the preview against
+current membership before returning up to three cards. The Profile onboarding
+action is available when the authorized organization list is empty.
+
+Use the owned Playwright launcher with `-Suite dashboard` for management and
+Editor screenshots. Run IDs, evidence and verified viewport heights are in
+[HANDOVER](HANDOVER.md#ht-dashboard--compact-workspace-overview--2026-12-03).
+
 ## HT-AI-MVP
 
 Task list opens the Generator. The manager can enter a brief, count and deadline,
@@ -18,16 +39,23 @@ for private backend configuration and live acceptance gates. For isolated
 browser verification, use `scripts/test-frontend-integration.ps1 -Suite ai-mvp`.
 The suite uses a fake HTTPS transport with real React, Django and PostgreSQL.
 
-## Trash V1 development rollout — Owner manual acceptance pending
+## Trash V1 on development
 
-**HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
+**HT-TRASH — MANUAL PERMANENT DELETE ENABLED ON DEVELOPMENT.**
+
+As of 2026-12-03, the approved development configuration sets
+`DJANGO_TRASH_PURGE_ENABLED=true`. An active Profile Owner can permanently
+delete an eligible entry as soon as it is in Trash. The displayed 30-day
+deadline closes the restore window and marks the earliest automatic purge.
+Safety holds still apply. Confirmation requires acknowledgement and the exact
+Workspace or Profile name where applicable.
+[Current policy](TRASH_V1_DESIGN.md#current-retention-policy--owner-approved-2026-12-03)
 
 The approved workspace0006/tasks0006 migrations are now APPLIED on development;
 all original data is preserved. The official backend and Vite were started on
 loopback 8000/5173 after the post-migration gate. Open
-`http://127.0.0.1:5173`, refresh and reuse those servers at this checkpoint.
-The expected generic warning about pending AI0002 is not permission to run
-`migrate`; AI0002 remains forbidden on development.
+`http://127.0.0.1:5173`, refresh and reuse those servers. The activation
+checkpoint has 48 applied migrations and an empty plan.
 
 If the recorded servers have since stopped, use two terminals from the repository
 without creating a new environment or running migrations:
@@ -43,8 +71,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 Do not start duplicates on occupied ports. The existing backend launcher safely
-loads the local configuration; no secret values or manual repeated environment
-entry are needed. This rollout did not edit `.env` or change credentials.
+loads the local configuration, including the purge flag.
 
 For manual acceptance, log in with current legitimate management authority,
 soft-delete a non-critical Task through **Xóa**, inspect **Thùng rác**, then restore
@@ -52,10 +79,10 @@ within 30 days and verify state/history/access. Optionally repeat on a Workspace
 or Profile while checking descendants and independently deleted children. These
 are real development mutations made deliberately by the Owner. Use the full
 [acceptance checklist](TRASH_V1_ROLLOUT.md#owner-manual-acceptance-and-next-gate).
-Do not test permanent deletion first: actual purge flag is false, no scheduler
-is registered/enabled, and permanent purge requires separate approval.
+Use isolated data for tests that commit permanent deletion. Scheduler activation
+remains separately gated.
 
-Fresh rollout verification: isolated 59/59 (11.389 seconds), 46 existing-identity
+Historical migration verification: isolated 59/59 (11.389 seconds), 46 existing-identity
 READ ONLY handler GETs and 27 real HTTP GET direct/proxy checks passed, exits 0.
 No authenticated development browser login/session or UI mutation was automated.
 Earlier full frontend/backend/browser results below are implementation evidence,
@@ -109,20 +136,18 @@ management rather than changing the Invitation V2 business contract.
 These are automated isolated browser results, not manual development acceptance.
 Prior Invitation browser counts are historical, not reused as Trash evidence.
 
-Future operations, **only after separate Owner migration/purge approval**:
-`scripts/purge-trash.ps1` previews due entries, `-Execute` requests enabled purge;
-`scripts/export-trash-purge-schedule.ps1` exports disabled XML only. No job is
-registered or enabled by export. A powered-off/logged-out development workstation
-cannot promise continuous scheduling; later approved operations must account for
-missed runs and inspect command results. Do not run purge against development
-during this implementation task, including using current real records as fixtures.
+The separately approved development task
+`HustlyTasker-Trash-Purge-Development` runs every 15 minutes.
+`scripts/purge-trash.ps1` without switches previews due entries. Use isolated
+data when testing writes. A powered-off or signed-out workstation can miss
+scheduled scans. See [operation and pause instructions](TRASH_V1_DESIGN.md#development-task-scheduler).
 
-The Python setting is `TRASH_PURGE_ENABLED`; the local environment name is
-`DJANGO_TRASH_PURGE_ENABLED`, defaultfalse. The existing loader accepts the explicit
-flag and clears inherited values; this task does not edit the local file or
-enable it. Export defaults to Git-ignored disabled Task Scheduler XML: daily03:00
-machine-local time, StartWhenAvailable and IgnoreNew overlap policy. Export is
-not registration; the management command is not a durable scheduler.
+The Python setting is `TRASH_PURGE_ENABLED` and the local environment name is
+`DJANGO_TRASH_PURGE_ENABLED`. The source defaults to false. Development keeps
+its approved value of true. The exporter writes Git-ignored disabled Task
+Scheduler XML with a 15-minute interval, StartWhenAvailable and IgnoreNew.
+Export leaves the task unregistered. See the
+[timing limits](TRASH_V1_DESIGN.md#transaction-fk-and-scheduler-safeguards).
 Inspect its sanitized JSON summary and blocker_counts; a blocked item is retained,
 an already-gone concurrent target is a no-op, and an unexpected error exits nonzero
 without reporting the failed item as purged. Do not treat a due date or a dry-run
@@ -340,6 +365,15 @@ while retaining all history; transfer keeps the existing ASSIGNED transition. Pe
 not offer these mutations. Old submissions/reviews/comments remain intact.
 
 ### Analytics route and semantics
+
+In Editor scope the Analytics page keeps the current Workspace and Vietnam date
+filters. Six personal cards show the total, four workflow statuses and overdue
+work. The finance section shows estimated value for started work and approved
+value from the completion snapshot. The page makes only the summary request
+for Analytics data in this mode. Account, Profile, Workspace and date scope
+drive cache keys. A fresh summary decides the visible scope. The same card grid,
+teal finance section, responsive layouts and semantic filter controls are reused.
+See [Editor personal statistics](TASK_REASSIGN_ANALYTICS_V1.md#editor-personal-statistics--2026-12-03).
 
 Sidebar order is Tổ chức → **Thống kê** → Thông báo. Protected route `/analytics`
 uses existing Profile selection and query parameters profile_id, optional
@@ -584,11 +618,10 @@ No public deployment, genuine mail/AI call, or production-readiness claim.
 ## HT-FE-TASK-COMPENSATION-RBAC-01 — Current pay visibility
 
 Owner-approved policy now restricts expected compensation to current authorized
-Profile Owner/Admin, Workspace Admin/manager and the effective current assignee.
-Ordinary unassigned MEMBER/VIEWER does not receive its value in Task list/detail
-or action responses. Backend returns NULL for redacted or unset pay, with no
-new browser-side identity inference. Existing manager-only Create/Edit remains;
-an assigned Editor may read pay but cannot edit it. No amount is multiplied.
+Profile Owner/Admin, Workspace Admin/manager, and the effective current Editor
+after Start. A Viewer receives `null` for hidden or unset pay. An unassigned
+Editor cannot access the Task. The assigned Editor's pre-start list row omits
+pay and other detail fields. Only managers may create or edit Task metadata.
 
 Task Detail hides the entire pay card for NULL; Task list does not render pay.
 Explicit new NULL responses replace prior cache values. User/tenant-scoped keys,
@@ -604,12 +637,11 @@ This RBAC implementation itself did not change schema; ai.0002 stays UNAPPLIED.
 No SMTP/Invitation/inheritance/AI change. Its earlier isolated test results remain
 historical in HANDOVER; current development rollout checks are recorded separately.
 
-Owner acceptance AFTER separately approved rollout: Manager creates a paid Task
-and assigns an eligible MEMBER; assignee reads exact VND without Edit control.
-Another MEMBER and VIEWER read the Task/URLs but no pay section; inspect Network
-detail/list for NULL, not the amount. Reassign; former assignee's next refresh
-must return NULL/hide pay. Unauthorized PATCH remains denied. These are future
-manual steps, not development writes or manual verification already performed.
+For Owner acceptance after rollout, use a designated Task with pay and assign
+an eligible Editor. Check the limited card and a `404` on the direct URL. Start
+from the list and check exact VND without Edit control. A Viewer still gets a
+readable Task with `null` pay. Reassign and check the former Editor's list and
+direct URL. The new Editor must start before reading pay.
 
 ## HT-FE-TASK-BRIEF-24H-VI-01 — Editor work brief (candidate,2026-11-10)
 
@@ -1906,11 +1938,15 @@ The Owner approved resolving the two original FE02 API gaps. Task responses now
 include a required boolean can_start, computed by Django from the authenticated
 request, live tenant capability, current active User assignment and ASSIGNED
 state. The client never compares global User.id with a ProfileMembership ID.
-Start appears only with that hint in an active matching Workspace. It uses the
-existing POST Start service with CSRF, pending/duplicate guards and safe errors;
-no optimistic transition or automatic retry. Success invalidates the current
-Task/list/child scope;403/404/409 refresh current scope and suppress stale action.
-Backend revalidates every mutation regardless of the displayed hint.
+For an Editor with a current `ASSIGNED` Task, React shows title, status,
+priority, deadline and assignee with a compact **Bắt đầu công việc** button on
+the right of the list card. The card has no detail link. In an active Workspace,
+the button calls the existing CSRF-protected Start endpoint immediately, disables
+repeat clicks while pending, and opens the detail page only on success. Errors
+keep the user in the list. The detail route revalidates access on each visit
+and removes cached detail and related collaboration data after `403` or `404`.
+The list restores its detail link when the current assignment has started.
+Managers and Viewers retain their existing views and capabilities.
 
 Manager-only roster adds display_label and is_assignable without a new endpoint.
 The selector uses the server eligibility flag and excludes the current assignee,

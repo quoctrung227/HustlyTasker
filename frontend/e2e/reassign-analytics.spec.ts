@@ -31,7 +31,8 @@ type Assignment = { id: string; assigned_at: string; profile_membership_id: stri
 type TaskRead = { id: string; status: string; active_assignment: Assignment | null; estimated_compensation_vnd: string | null }
 type Employee = { id: string; display_name: string | null; active_tasks: number; approved_tasks: number; finance: { active_total_vnd: string | null; approved_total_vnd: string | null; approved_unknown_tasks: number } | null }
 type Summary = {
-  scope: { mode: 'self' | 'management'; from: string; to: string; workspace_id: string | null }
+  scope: { mode: 'self' | 'editor' | 'management'; from: string; to: string; workspace_id: string | null }
+  capabilities: { can_view_employee_breakdown: boolean }
   kpis: { total_tasks: number; approved_tasks: number; unassigned_tasks: number }
   finance: { estimated_total_vnd: string | null; approved_total_vnd: string | null; approved_unknown_tasks: number } | null
   distribution: { status: string; count: number }[]; approval_trend: { month: string; count: number }[]
@@ -282,24 +283,43 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
       if (actor === 'editor_b') editorB = page
       if (actor === 'viewer') viewer = page
     }
-    for (const [page, name] of [[editorA, editorAName], [editorB, editorBName]] as const) {
+    for (const [page, expectedEstimate, expectedCompleted] of [[editorA, '100000', null], [editorB, null, '700000']] as const) {
+      const employeeRequests: string[] = []
+      const watchEmployees = (request: { url: () => string }) => {
+        if (new URL(request.url()).pathname.startsWith(`${analyticsBase}employees/`)) employeeRequests.push(request.url())
+      }
+      page.on('request', watchEmployees)
       await page.goto(`/analytics?profile_id=${profileId}&workspace_id=${workspaceId}`)
       await expect(page.getByRole('status').filter({ hasText: 'Thống kê của tôi' })).toBeVisible()
-      await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1)
-      await expect(employeeRow(page, name)).toBeVisible()
+      const cards = page.getByRole('region', { name: 'Chỉ số công việc của tôi' })
+      await expect(cards.getByRole('heading', { name: 'Chưa bắt đầu' })).toBeVisible()
+      await expect(cards.getByRole('heading', { name: 'Chờ duyệt' })).toBeVisible()
+      await expect(cards.getByRole('heading', { name: 'Đã hoàn thành' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Thù lao của tôi' })).toBeVisible()
+      await expect(page.getByRole('table')).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Biểu đồ công việc' })).toHaveCount(0)
       await expect(page.getByText(formattedBigTotal, { exact: true })).toHaveCount(0)
+      const scoped = await summary(page)
+      expect(scoped.scope.mode).toBe('editor')
+      expect(scoped.capabilities.can_view_employee_breakdown).toBe(false)
+      expect(scoped.approval_trend).toEqual([])
+      expect(scoped.distribution.map((row) => row.status)).toEqual(['ASSIGNED', 'WORKING', 'REVIEW', 'COMPLETED'])
+      expect(scoped.finance?.estimated_total_vnd).toBe(expectedEstimate)
+      expect(scoped.finance?.approved_total_vnd).toBe(expectedCompleted)
+      expect(employeeRequests).toEqual([])
+      page.off('request', watchEmployees)
+      expect((await page.request.get(`${analyticsBase}employees/?workspace_id=${workspaceId}`)).status()).toBe(404)
       const notifications = await page.request.get('/api/v1/notifications/?page_size=100')
       expect(notifications.status()).toBe(200)
       const rows = (await notifications.json() as { results: { task_id: string; event_type: string }[] }).results.filter((row) => row.task_id === transferId)
-      expect(rows.some((row) => row.event_type === 'TASK_ASSIGNED')).toBe(true)
+      expect(rows.some((row) => row.event_type === 'TASK_ASSIGNED')).toBe(page === editorA)
       expect(rows.some((row) => row.event_type === 'TASK_UNASSIGNED')).toBe(true)
       await page.goto('/notifications')
       await expect(page.getByRole('article', { name: 'Đã gỡ phân công', exact: true })).toBeVisible()
-      await expect(page.getByRole('article', { name: 'Đã gỡ phân công', exact: true }).getByRole('link', { name: 'Mở công việc', exact: true })).toHaveAttribute('href', `${taskBase}${transferId}`)
+      await expect(page.getByRole('article', { name: 'Đã gỡ phân công', exact: true }).getByRole('link', { name: 'Xem danh sách công việc', exact: true })).toHaveAttribute('href', taskBase.slice(0, -1))
     }
     const personal = await summary(editorB)
     expect(personal.finance?.approved_total_vnd).toBe('700000')
-    expect(personal.approval_trend.reduce((sum, row) => sum + row.count, 0)).toBe(1)
     await viewer.goto(`/analytics?profile_id=${profileId}&workspace_id=${workspaceId}`)
     await expect(viewer.getByRole('status').filter({ hasText: 'Thống kê của tôi' })).toBeVisible()
     await expect(viewer.getByRole('region', { name: 'Thù lao dự kiến của tôi', exact: true })).toHaveCount(0)
@@ -316,14 +336,28 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     expect(projection.estimated_compensation_vnd).toBeNull()
     const forbidden = await viewer.request.post(`${apiBase}${transferId}/assign/`, { headers: { 'X-CSRFToken': await token(viewer) }, data: { target_profile_membership_id: editorBId } })
     expect(forbidden.status()).toBe(403)
-    const current = await readTask(editorA)
+    const current = await readTask(manager)
+    expect((await editorA.request.get(`${apiBase}${transferId}/`)).status()).toBe(404)
+    expect((await editorB.request.get(`${apiBase}${transferId}/`)).status()).toBe(404)
     const memberDenied = await editorA.request.post(`${apiBase}${transferId}/unassign/`, { headers: { 'X-CSRFToken': await token(editorA) }, data: { expected_assignment_id: current.active_assignment?.id, expected_assigned_at: current.active_assignment?.assigned_at } })
-    expect(memberDenied.status()).toBe(403)
+    expect(memberDenied.status()).toBe(404)
     const foreign = fixtureId('management_profile')
     expect((await manager.request.get(`/api/v1/profiles/${foreign}/analytics/`)).status()).toBe(404)
     expect((await manager.request.get(`${analyticsBase}?workspace_id=${fixtureId('management_workspace')}`)).status()).toBe(404)
     expect((await viewer.request.get(`${analyticsBase}employees/${editorAId}/?workspace_id=${workspaceId}`)).status()).toBe(404)
     await assertAxe(viewer)
+
+    await editorA.goto(taskBase.slice(0, -1))
+    const card = editorA.locator('.task-row').filter({ has: editorA.getByText('Chuyển giao an toàn', { exact: true }) })
+    await card.getByRole('button', { name: 'Bắt đầu công việc', exact: true }).click()
+    await expect(editorA).toHaveURL(`${taskBase}${transferId}`)
+    await editorA.goto(`/analytics?profile_id=${profileId}&workspace_id=${workspaceId}`)
+    await expect(editorA.getByRole('region', { name: 'Thù lao của tôi' }).getByText('600.000 ₫', { exact: true })).toBeVisible()
+    for (const size of [{ width: 375, height: 812 }, { width: 812, height: 375 }]) {
+      await editorA.setViewportSize(size)
+      await assertNoOverflow(editorA)
+      await assertAxe(editorA)
+    }
   })
 
   test('workspace and date controls show honest self/empty scopes and reject reversed dates without fetching', async () => {
@@ -335,7 +369,7 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     })
     await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(siblingId)
     const siblingData = await (await sibling).json() as Summary
-    expect(siblingData.scope.mode).toBe('self'); expect(siblingData.kpis.total_tasks).toBe(0)
+    expect(siblingData.scope.mode).toBe('editor'); expect(siblingData.kpis.total_tasks).toBe(0)
     await expect(manager.getByRole('status').filter({ hasText: 'Thống kê của tôi' })).toBeVisible()
     await manager.getByRole('combobox', { name: 'Chọn không gian làm việc', exact: true }).selectOption(workspaceId)
     await expect(manager.getByRole('region', { name: 'Tài chính công việc' })).toBeVisible()

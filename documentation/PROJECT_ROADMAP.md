@@ -1,5 +1,93 @@
 # HUSTLYTASKER DEVELOPMENT ROADMAP
 
+## HT-AI-MVP Vision blocker resolution — 2026-12-02
+
+The two-slot Vision diagnostic is closed. A targeted prompt change
+corrected the observed category pairing on F1. Remaining content
+errors prevent a full Vision PASS. Feature scope and the 50+50 input
+preflight remain at Owner Review.
+[Vision blocker report](AI_VISION_BLOCKER_RESOLUTION_REPORT.md)
+
+## HT-AI-MVP targeted quality completion — 2026-12-02
+
+Both AI features remain in the Owner-approved scope. Detailed
+Feedback passed. Vision acceptance remains incomplete after a
+reconciled response validation failure. The two-slot live session
+is closed. The draft 50+50 evaluation input is compatible with
+the evaluator and Groq encoder. Batch execution awaits Owner
+review and authorization.
+[Completion report](AI_TARGETED_QUALITY_COMPLETION_REPORT.md)
+
+## HT-AI-MVP targeted website closeout — 2026-12-02
+
+Feature scope stays frozen at Owner Review. Text passed previously.
+Scoped Video synthesis and Task persistence passed in the final
+retest. Vision coverage and Feedback analysis still failed quality
+review. The approved website session is closed. Evaluation 50+50
+still needs the Owner dataset. [Retest report](AI_FINAL_TARGETED_RETEST_REPORT.md)
+
+## HT-AI-MVP final website acceptance — 2026-12-02
+
+Feature scope stays frozen at Owner Review. Text Generator passed.
+Video Vision and Feedback analysis failed content review. The remaining
+website synthesis slot was unused and the approved session was closed.
+Any follow-up needs a separate Owner decision. The 50+50 evaluation
+awaits the Owner dataset. [Website report](AI_FINAL_WEBSITE_ACCEPTANCE_REPORT.md)
+
+## Historical HT-AI-MVP feature freeze and final website plan — 2026-12-02
+
+Use the existing website paths for the final Text, Video and Feedback
+acceptance. The four-slot manifest awaits Owner approval and a
+schema-ready synthetic PostgreSQL environment. The prior synthesis-only
+launcher proposal stays historical. [Website plan](AI_FINAL_WEBSITE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP synthesis budget and Vision replay — 2026-12-02
+
+The synthesis budget fix and replay of the three saved Vision receipts
+passed offline. The earlier potential one-request synthesis-only review
+is superseded by the final website plan. The old multiframe latch
+remains consumed. [Evidence and scope](AI_PHASE3B_SYNTHESIS_BUDGET_FIX_REPORT.md)
+
+## HT-AI-MVP Phase 3B controlled live v2 result — 2026-12-02
+
+The Owner accepted the separate F1 historical record for preflight.
+Settlement remains unverified and keyless preflight passed. The approved
+launcher stopped before dispatch on a PowerShell variable type collision.
+The scoped launcher fix and rebaseline passed. The approved window then
+sent three Vision requests and stopped before synthesis dispatch because
+the reviewed payload exceeded the existing input cap. Live acceptance
+failed and the latch is consumed. Offline review of the synthesis
+selection budget is pending. Phase 3C awaits its own authorization.
+[Execution report](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## HT-AI-MVP final offline QA, Phase 3A — 2026-12-02
+
+Controlled live v2 guard, runner and approval launcher passed 13 keyless
+end-to-end rehearsals against the current Django contract. The next gate
+is separate Owner approval and quota confirmation for one controlled
+window. Owner website acceptance and the evaluation dataset await review.
+[V2 rehearsal report](AI_PHASE3_CONTROLLED_LIVE_V2_REPORT.md) ·
+[QA report](AI_PHASE3_FINAL_QA_REPORT.md) ·
+[Controlled live plan](AI_PHASE3_LIVE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP website integration, Phase 2 — 2026-12-01
+
+Website integration now includes the upload quota ceiling and an explicit
+handoff from Feedback analysis into the existing Task discussion composer.
+Phase 2 uses a keyless, scoped v2 rehearsal. Phase 3 covers full QA and an
+Owner-approved controlled live window. Multi-frame website analysis across
+rolling quota windows and real output quality remain separate from the
+offline proof. [Phase 2 report](AI_PHASE2_WEBSITE_INTEGRATION_REPORT.md)
+
+## HT-AI-MVP Video AI core, Phase 1 — 2026-12-01
+
+The offline core now keeps usable findings across reconciled frame content
+failures and requires explicit partial review. Video draft criteria resolve
+to approved source references. The next gate requires an Owner-approved
+controlled window and a newly rehearsed v2 runner, followed by content
+scoring against a synthetic fixture. Website acceptance and evaluation are
+separate pending gates. [Phase 1 report](AI_PHASE1_VIDEO_CORE_REPORT.md)
+
 ## HT-AI-MVP video reference and Vietnamese UX — 2026-11-28
 
 The standalone localization and feedback selection work stays on the existing
@@ -39,7 +127,16 @@ remains off. The next gate is Owner web acceptance, followed by separately
 approved dataset evaluation.
 See [AI_MVP](AI_MVP.md#groq-free-provider-integration).
 
-## Current development rollout — 2026-11-20 — HT-TRASH-V1
+## Final development activation — 2026-12-03 — HT-TRASH
+
+Manual permanent delete is enabled on development after Owner approval. The
+corrected policy allows Owner confirmation immediately after soft deletion
+and applies the 30-day deadline to automatic purge and restore expiry.
+The separately approved development scheduler is active every 15 minutes.
+Production remains separately gated.
+[Current evidence](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
+
+## Historical development rollout — 2026-11-20 — HT-TRASH-V1
 
 **HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
 
@@ -51,9 +148,8 @@ Fresh isolated 59/59 and 46 read-only handler/27 real HTTP GET checks pass, exit
 official loopback backend/Vite startup succeeds. Full implementation suite counts
 below are historical, not rerun by this rollout. See [rollout](TRASH_V1_ROLLOUT.md).
 
-The next step is Owner manual soft-delete/restore acceptance through React.
-Purge remains disabled; no scheduler is registered/enabled. No AI migration,
-permanent deletion, new feature or deployment is authorized.
+That rollout handed off soft-delete/restore for Owner acceptance. The
+manual purge flag was still disabled at that checkpoint.
 
 ## Historical implementation checkpoint — 2026-11-20 — HT-TRASH-V1
 

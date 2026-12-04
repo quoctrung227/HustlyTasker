@@ -135,13 +135,16 @@ describe('Trash page and server capabilities', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Thùng rác' })).toHaveFocus())
     expect(screen.queryByText(trashItem().title)).not.toBeInTheDocument()
   })
-  it('requires exact Workspace name and explicit acknowledgement before purge', async () => {
-    const workspace = trashItem({ id: trashIds.workspace, object_type: 'WORKSPACE', title: 'Không gian cần xác nhận', days_remaining: 0, can_restore: false, can_purge: true, purge_blockers: [] })
+  it('allows purge before 30 days with exact Workspace name and explicit acknowledgement', async () => {
+    const workspace = trashItem({ id: trashIds.workspace, object_type: 'WORKSPACE', title: 'Không gian cần xác nhận', days_remaining: 5, can_purge: true, purge_blockers: [] })
     vi.mocked(trashApi.list).mockResolvedValueOnce(page([workspace])).mockResolvedValue(page())
     renderTrash()
     await screen.findByText(workspace.title)
+    expect(screen.getByText('Hạn tự động xóa')).toBeVisible()
+    expect(screen.getByText('Còn 5 ngày')).toBeVisible()
     await userEvent.click(itemRow(workspace.title).getByRole('button', { name: 'Xóa vĩnh viễn' }))
     const confirm = screen.getByRole('button', { name: 'Xác nhận xóa vĩnh viễn' })
+    expect(screen.getByText('Không thể hoàn tác')).toBeVisible()
     expect(confirm).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Nhập chính xác tên để xác nhận'), 'sai tên')
     await userEvent.click(screen.getByRole('checkbox'))
@@ -152,6 +155,33 @@ describe('Trash page and server capabilities', () => {
     await userEvent.click(confirm)
     await screen.findByText('Thùng rác trống')
     expect(trashApi.purge).toHaveBeenCalledWith(workspace, workspace.title, expect.any(AbortSignal))
+  })
+  it.each([403, 404, 409, 0])('rechecks purge eligibility after status %d without replay', async (status) => {
+    const eligible = trashItem({ days_remaining: 0, can_restore: false, can_purge: true, purge_blockers: [] })
+    const stillVisible = status === 409
+    vi.mocked(trashApi.list).mockResolvedValueOnce(page([eligible])).mockResolvedValue(
+      stillVisible ? page([{
+        ...eligible, can_purge: false, affected_counts: {},
+        purge_blockers: [{ code: 'UNKNOWN_REFERENCE', message: 'Hold' }],
+      }]) : page(),
+    )
+    vi.mocked(trashApi.purge).mockRejectedValue(new ApiError(status, status === 0 ? 'network' : 'conflict', 'Purge failure'))
+    renderTrash()
+    await screen.findByRole('heading', { name: eligible.title })
+    await userEvent.click(itemRow(eligible.title).getByRole('button', { name: 'Xóa vĩnh viễn' }))
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa vĩnh viễn' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(status === 0 ? 'Chưa thể xác nhận kết quả xóa' : 'Không thể xóa vĩnh viễn')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trashApi.purge).toHaveBeenCalledTimes(1)
+    expect(trashApi.list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/Máy chủ đã xác nhận xóa/)).not.toBeInTheDocument()
+    if (stillVisible) {
+      expect(await screen.findByText('Chưa thể xác minh dữ liệu liên quan.')).toBeVisible()
+      expect(itemRow(eligible.title).getByRole('button', { name: 'Xóa vĩnh viễn' })).toBeDisabled()
+    } else {
+      expect(await screen.findByRole('heading', { name: 'Thùng rác trống' })).toBeVisible()
+    }
   })
   it('returns to the first filtered page after removing the final row of a later page', async () => {
     vi.mocked(trashApi.list).mockResolvedValueOnce(page([trashItem()], 21)).mockResolvedValue(page([], 20))

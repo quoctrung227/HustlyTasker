@@ -64,6 +64,8 @@ def _mutation_scope(*, actor, profile_id, workspace_id, task_id):
     task = _lock_task(workspace=workspace, task_id=task_id)
     if not can_comment_on_task(context):
         raise PermissionDenied("Task discussion changes are not allowed.")
+    if not tasks_visible_to(context).filter(pk=task.pk).exists():
+        raise TenantAccessNotFound()
     task.workspace = workspace
     return context, task
 

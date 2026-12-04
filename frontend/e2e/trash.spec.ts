@@ -143,7 +143,7 @@ test.describe('Trash V1 real isolated UI', () => {
     expect((await owner.request.get(`${base}${fixtureId('trash_independent_task')}/`)).status()).toBe(404)
     await owner.goto(`/profiles/${profile}/workspaces/${id}`)
     await expect(owner.getByRole('heading', { name: title, exact: true })).toBeVisible()
-    await deleteCurrent(owner, 'workspace', id, 'Xóa không gian')
+    await deleteCurrent(owner, 'workspace', id, 'Xóa không gian làm việc')
     expect((await owner.request.get(`${base}${fixtureId('trash_inherited_task')}/`)).status()).toBe(404)
     await restore(owner, 'workspace', id, title)
     expect((await owner.request.get(`${base}${fixtureId('trash_independent_task')}/`)).status()).toBe(404)
@@ -160,14 +160,16 @@ test.describe('Trash V1 real isolated UI', () => {
     expect((await owner.request.get(`/api/v1/profiles/${id}/`)).status()).toBe(200)
   })
 
-  test('30-day and protected-history blocks remain visible; eligible purge requires confirmation', async () => {
+  test('Owners may purge before and after the deadline; protected history still blocks purge', async () => {
     await openTrash(owner, 'Trash recent task Integration')
-    await expect(row(owner, 'Trash recent task Integration').getByRole('button', { name: 'Xóa vĩnh viễn', exact: true })).toBeDisabled()
+    await expect(row(owner, 'Trash recent task Integration').getByText('Hạn tự động xóa')).toBeVisible()
+    await expect(row(owner, 'Trash recent task Integration').getByRole('button', { name: 'Xóa vĩnh viễn', exact: true })).toBeEnabled()
     await openTrash(owner, 'Trash protected history Integration')
     await expect(row(owner, 'Trash protected history Integration').getByRole('button', { name: 'Xóa vĩnh viễn', exact: true })).toBeDisabled()
     await expect(row(owner, 'Trash protected history Integration').getByText('Lịch sử nghiệm thu hoặc tiền công đang được bảo toàn.')).toBeVisible()
     const denied = await owner.request.post(objectPath('task', fixtureId('trash_foreign_task'), 'purge'), { headers: await csrf(owner), data: { confirm: true } })
     expect(denied.status()).toBe(404)
+    await purge(owner, 'task', fixtureId('trash_recent_task'), 'Trash recent task Integration')
     await purge(owner, 'task', fixtureId('trash_expired_task'), 'Trash expired task Integration')
     await purge(owner, 'workspace', fixtureId('trash_expired_workspace'), 'Trash Expired Workspace Integration')
     await purge(owner, 'profile', fixtureId('trash_expired_profile'), 'Trash Expired Profile Integration')

@@ -9,7 +9,7 @@ import { ApiError, apiClient } from '../services/api/client'
 import { authApi, queryKeys, tenantApi } from '../services/api/queries'
 import type { Page, Profile, User, Workspace } from '../services/api/types'
 import { workApi, workKeys } from '../services/api/work-management'
-import type { Task, WorkCapabilities } from '../services/api/work-management'
+import type { Task, TaskPreview, WorkCapabilities } from '../services/api/work-management'
 import { WorkspacesPage } from './tenants'
 import { TaskDetailPage, TasksPage, filtersFromSearch } from './tasks'
 
@@ -22,7 +22,7 @@ vi.mock('../features/tasks/TaskForms', () => ({
     ? <button type="button" onClick={onDenied}>Chỉnh sửa công việc</button> : null,
   TaskAssign: ({ canAssign, onOpen }: { canAssign?: boolean; onOpen: () => void }) => canAssign
     ? <button type="button" onClick={onOpen}>Phân công công việc</button> : null,
-  TaskStart: ({ active, task, onStart, onSaved, onDenied }: { active?: boolean; task: Task; onStart: () => Promise<Task>; onSaved: () => void; onDenied: () => void }) => active && task.can_start
+  TaskStart: ({ active, task, onStart, onSaved, onDenied }: { active?: boolean; task: TaskPreview; onStart: () => Promise<Task>; onSaved: (started: Task) => void; onDenied: () => void }) => active && task.can_start
     ? <button type="button" onClick={() => { void onStart().then(onSaved).catch(onDenied) }}>Bắt đầu công việc</button> : null,
 }))
 
@@ -46,6 +46,7 @@ const created = '2026-10-26T00:00:00Z'
 const profile: Profile = { id: profileId, name: 'Nhóm có quyền đọc', status: 'ACTIVE', created_at: created, updated_at: created }
 const workspace: Workspace = { id: workspaceId, profile_id: profileId, name: 'Không gian tháng mười', description: 'Mô tả được cấp quyền', period: '2026-10-01', status: 'ACTIVE', created_at: created, updated_at: created }
 const task: Task = { id: taskId, workspace_id: workspaceId, parent_id: null, title: 'Thiết kế lịch nhóm', description: 'Nội dung trong phạm vi', status: 'PENDING', priority: 'HIGH', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: created, updated_at: created }
+const assignedPreview: TaskPreview = { id: taskId, workspace_id: workspaceId, title: task.title, status: 'ASSIGNED', priority: 'HIGH', deadline: null, active_assignment: { display_name: 'Editor thử nghiệm' }, can_view_details: false, can_start: true }
 const deniedCapabilities: WorkCapabilities = { createWorkspace: false, manageWorkspace: false, manageTasks: false, manageLifecycle: false }
 const managerCapabilities: WorkCapabilities = { createWorkspace: true, manageWorkspace: true, manageTasks: true, manageLifecycle: true }
 const base = `/profiles/${profileId}/workspaces/${workspaceId}/tasks`
@@ -61,8 +62,9 @@ function AuthenticatedWorkspacePage() {
   return status === 'authenticated' ? <WorkspacesPage /> : null
 }
 
-function renderPage(path = base) {
+function renderPage(path = base, cachedTask?: Task) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false } } })
+  if (cachedTask) client.setQueryData(workKeys.task(profileId, workspaceId, cachedTask.id), cachedTask)
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><TestNavigation /><Routes>
     <Route path="/profiles/:profileId/workspaces/:workspaceId/tasks" element={<TasksPage />} />
     <Route path="/profiles/:profileId/workspaces/:workspaceId/tasks/:taskId" element={<TaskDetailPage />} />
@@ -150,20 +152,48 @@ describe('Task URL filters and pagination', () => {
 })
 
 describe('Task access and tenant cache boundaries', () => {
-  it('starts only from the backend current-user hint, including an eligible non-manager Editor', async () => {
-    vi.mocked(workApi.task).mockResolvedValue({ ...task, status: 'ASSIGNED', can_start: true })
-    const client = renderPage(`${base}/${taskId}`)
+  it('keeps the assigned card private and navigates after the start response', async () => {
+    vi.mocked(workApi.tasks).mockResolvedValue(page([assignedPreview]))
+    vi.mocked(workApi.task).mockResolvedValue({ ...task, status: 'WORKING' })
+    const client = renderPage()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const otherKey = workKeys.tasks(otherProfileId, otherWorkspaceId)
     client.setQueryDefaults(otherKey, { gcTime: Infinity })
     client.setQueryData(otherKey, page([]))
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Bắt đầu công việc' }))
+    const start = await screen.findByRole('button', { name: 'Bắt đầu công việc' })
+    expect(screen.getByText(assignedPreview.title)).toBeVisible()
+    expect(screen.getByText('Editor thử nghiệm')).toBeVisible()
+    expect(screen.queryByRole('link', { name: assignedPreview.title })).not.toBeInTheDocument()
+    expect(screen.queryByText(task.description ?? '')).not.toBeInTheDocument()
+    expect(workApi.task).not.toHaveBeenCalled()
+    await userEvent.setup().click(start)
     expect(workApi.startTask).toHaveBeenCalledWith(profileId, workspaceId, taskId, undefined)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: workKeys.scope(profileId, workspaceId) })
     expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false)
-    expect(await screen.findByText('Đã bắt đầu công việc.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: task.title })).toBeVisible()
+    expect(screen.getByTestId('location')).toHaveTextContent(`${base}/${taskId}`)
+    expect(screen.queryByRole('button', { name: 'Bắt đầu công việc' })).not.toBeInTheDocument()
     expect(workApi.members).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Chỉnh sửa công việc' })).not.toBeInTheDocument()
+  })
+  it('stays in the list if the server rejects Start', async () => {
+    vi.mocked(workApi.tasks).mockResolvedValue(page([assignedPreview]))
+    vi.mocked(workApi.startTask).mockRejectedValue(new ApiError(409, 'conflict', 'Phân công đã thay đổi.'))
+    renderPage()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Bắt đầu công việc' }))
+    expect(workApi.startTask).toHaveBeenCalledOnce()
+    expect(screen.getByTestId('location').textContent).toBe(base)
+    expect(workApi.task).not.toHaveBeenCalled()
+  })
+  it('keeps cached details hidden when reopening a Task after reassignment', async () => {
+    let deny: ((reason: unknown) => void) | undefined
+    vi.mocked(workApi.task).mockReturnValue(new Promise<Task>((_resolve, reject) => { deny = reject }))
+    const client = renderPage(`${base}/${taskId}`, { ...task, status: 'WORKING', estimated_compensation_vnd: '500000' })
+    await waitFor(() => expect(workApi.task).toHaveBeenCalledOnce())
+    expect(screen.queryByText(task.description ?? '')).not.toBeInTheDocument()
+    await act(async () => deny?.(new ApiError(404, 'not-found', 'Không tìm thấy công việc.')))
+    expect(await screen.findByRole('heading', { name: 'Nội dung không khả dụng' })).toBeVisible()
+    expect(client.getQueryData(workKeys.task(profileId, workspaceId, taskId))).toBeNull()
   })
   it('does not start merely because manager role hints are positive', async () => {
     vi.mocked(workApi.capabilities).mockResolvedValue(managerCapabilities)
@@ -173,10 +203,10 @@ describe('Task access and tenant cache boundaries', () => {
     expect(workApi.startTask).not.toHaveBeenCalled()
   })
   it('keeps Start unavailable for archived scope even with a stale positive task hint', async () => {
-    vi.mocked(workApi.task).mockResolvedValue({ ...task, status: 'ASSIGNED', can_start: true })
+    vi.mocked(workApi.tasks).mockResolvedValue(page([assignedPreview]))
     vi.mocked(tenantApi.workspace).mockResolvedValue({ ...workspace, status: 'ARCHIVED' })
-    renderPage(`${base}/${taskId}`)
-    await screen.findByRole('heading', { name: task.title })
+    renderPage()
+    await screen.findByText(task.title)
     expect(screen.queryByRole('button', { name: 'Bắt đầu công việc' })).not.toBeInTheDocument()
   })
   it('waits for the authorized Workspace before fetching business data or hints', async () => {

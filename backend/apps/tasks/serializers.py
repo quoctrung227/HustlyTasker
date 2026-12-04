@@ -103,6 +103,22 @@ class TaskReadSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    def to_representation(self, task):
+        if getattr(task, "_task_details_visible", True):
+            return super().to_representation(task)
+        assignments = self._active_assignments(task)
+        return {
+            "id": str(task.pk),
+            "workspace_id": str(task.workspace_id),
+            "title": task.title,
+            "status": task.status,
+            "priority": task.priority,
+            "deadline": self.fields["deadline"].to_representation(task.deadline) if task.deadline else None,
+            "active_assignment": {"display_name": self._assignee_display_names.get(assignments[0].pk)} if assignments else None,
+            "can_view_details": False,
+            "can_start": self.get_can_start(task),
+        }
+
     @cached_property
     def _compensation_visible_task_ids(self):
         request = self.context.get("request")

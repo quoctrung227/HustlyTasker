@@ -1,0 +1,37 @@
+{
+  "window_kind": "groq-video-multiframe-live-v2",
+  "run_id": "c7b00b8caa804db69e5a4a8291e7916f",
+  "mode": "live",
+  "slot": "F3",
+  "expected_model": "qwen/qwen3.8-27b",
+  "timestamp_ms": 4800,
+  "reserved_tokens": 4608,
+  "http_status": 200,
+  "latency_ms": 1120,
+  "capture_status": "captured",
+  "body_bytes": 1405,
+  "body_sha256": "4f2616d306ee6e224e2c3dbbf5691fc80b4d198c4a97fcc7907c5b9e376f3db3",
+  "response": {
+    "object": "chat.completion",
+    "model": "qwen/qwen3.8-27b",
+    "usage": {
+      "queue_time": 0.117122807,
+      "prompt_tokens": 896,
+      "prompt_time": 0.075954567,
+      "completion_tokens": 209,
+      "completion_time": 0.431458947,
+      "total_tokens": 1105,
+      "total_time": 0.507413514
+    },
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "{\"frame_id\": \"F3\", \"observations\": [{\"category\": \"GRAPHICS\", \"certainty\": \"OBSERVED\", \"description\": \"M\u1ed9t h\u00ecnh vu\u00f4ng r\u1ed7ng c\u00f3 \u0111\u01b0\u1eddng vi\u1ec1n xanh ng\u1ecdc (teal), b\u00ean trong ch\u1ee9a m\u1ed9t h\u00ecnh vu\u00f4ng \u0111\u1eb7c c\u00f9ng m\u00e0u xanh ng\u1ecdc, n\u1eb1m \u1edf g\u00f3c tr\u00ean b\u00ean ph\u1ea3i c\u1ee7a v\u00f9ng m\u00e0u n\u00e2u \u0111\u1ecf.\"}, {\"category\": \"TYPOGRAPHY\", \"certainty\": \"OBSERVED\", \"description\": \"D\u00f2ng ch\u1eef 'K\u1ebeT TH\u00daC' m\u00e0u tr\u1eafng, c\u1ee1 ch\u1eef l\u1edbn, in hoa c\u00f3 d\u1ea5u, vi\u1ebft b\u1eb1ng font ch\u1eef kh\u00f4ng ch\u00e2n, n\u1eb1m \u1edf ph\u00eda tr\u00ean b\u00ean tr\u00e1i c\u1ee7a v\u00f9ng m\u00e0u n\u00e2u \u0111\u1ecf.\"}, {\"category\": \"TYPOGRAPHY\", \"certainty\": \"OBSERVED\", \"description\": \"D\u00f2ng ch\u1eef 'HUSTLYTASKER DEMO 03' m\u00e0u tr\u1eafng, c\u1ee1 ch\u1eef nh\u1ecf h\u01a1n, in hoa, n\u1eb1m \u1edf ph\u00eda d\u01b0\u1edbi b\u00ean tr\u00e1i, b\u00ean d\u01b0\u1edbi d\u00f2ng ch\u1eef l\u1edbn.\"}], \"timestamp_ms\": 4800}"
+        }
+      }
+    ]
+  }
+}

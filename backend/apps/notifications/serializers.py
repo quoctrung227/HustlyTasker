@@ -36,11 +36,13 @@ class NotificationReadSerializer(serializers.ModelSerializer):
             return reverse("workspace:profile-invitation-recipient-detail", kwargs={
                 "invitation_id": notification.invitation_id,
             })
-        return reverse("tasks:task-detail", kwargs={
+        scope = {
             "profile_id": notification.profile_id,
             "workspace_id": notification.workspace_id,
-            "task_id": notification.task_id,
-        })
+        }
+        if not getattr(notification, "_task_details_allowed", False):
+            return reverse("tasks:task-list", kwargs=scope)
+        return reverse("tasks:task-detail", kwargs={**scope, "task_id": notification.task_id})
 
     def get_target_type(self, notification):
         return ("PROFILE_INVITATION" if notification.event_type == Notification.EventType.PROFILE_INVITED

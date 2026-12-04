@@ -11,7 +11,7 @@ from apps.workspace.access import TenantAccessNotFound
 
 logger = logging.getLogger(__name__)
 BLOCKER_CODES = {
-    "PURGE_DISABLED", "RETENTION_NOT_ELAPSED", "PROTECTED_HISTORY",
+    "PURGE_DISABLED", "NOT_DELETED", "RETENTION_NOT_ELAPSED", "PROTECTED_HISTORY",
     "INVITATION_RETENTION", "AI_DEPENDENCY", "UNKNOWN_REFERENCE",
     "OWNER_REQUIRED", "PARENT_DELETED", "PARENT_ARCHIVED", "EXPIRED",
 }
@@ -61,7 +61,10 @@ class Command(BaseCommand):
                     result["already_absent"] += 1
                     continue
                 try:
-                    blockers = [row for row in purge_blockers(obj, evaluate_disabled=True) if row["code"] != "PURGE_DISABLED"]
+                    blockers = [
+                        row for row in purge_blockers(obj, now=now, automatic=True, evaluate_disabled=True)
+                        if row["code"] != "PURGE_DISABLED"
+                    ]
                 except TrashConflict as exc:
                     blocked(exc.blockers)
                     continue

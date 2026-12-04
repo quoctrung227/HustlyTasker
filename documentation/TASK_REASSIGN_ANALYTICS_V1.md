@@ -1,5 +1,66 @@
 # Task reassignment and analytics V1
 
+## Editor personal statistics — 2026-12-03
+
+The existing analytics summary exposes `scope.mode = editor` when the selected
+scope includes effective Workspace Editor membership and the request does not
+qualify for management analytics. With no Workspace filter, the Editor view
+aggregates the Workspaces in which the authenticated User is an effective
+Editor. Selecting a Workspace that the same User administers keeps the existing
+management view. Selecting one the User can only view keeps the Viewer scope.
+
+The database matches current active assignments to the authenticated User before
+counting. It excludes soft-deleted Tasks and Tasks hidden by a deleted ancestor.
+Reassignment and unassignment remove the old Editor's contribution immediately
+on the next read. Restore shows an eligible Task again when the same assignment
+still holds. `EXISTS` avoids duplicates from historical assignment rows.
+
+| Task status | Count in Task creation cohort | Personal monetary contribution |
+|---|---|---|
+| `ASSIGNED` | Chưa bắt đầu | None |
+| `WORKING` | Đang thực hiện | Current estimate in the Task creation cohort |
+| `REVIEW` | Chờ duyệt | Current estimate in the Task creation cohort |
+| `COMPLETED` | Đã hoàn thành | Immutable canonical Review snapshot for the approved uploader, by approval date |
+
+Overdue keeps the current definition using the response time and an open Task
+created in the chosen period. Vietnam-inclusive dates and exact integer-string
+VND totals remain in use. Completion counts use status. Completed value requires
+the existing approved Review evidence and recorded amount. An approval in the
+selected period can contribute value even when the Task was created earlier.
+Legacy unknown amounts and unpriced approvals remain distinct.
+
+In Editor scope, the employee list and detail routes return `404`,
+`can_view_employee_breakdown` is false, and `approval_trend` is empty. The four
+distribution rows feed the personal KPI cards. React uses its existing filter,
+card and finance layout and skips employee queries and chart rendering. Query
+keys include the signed-in User and a fresh summary decides which view to render.
+Management accounting, including historical approval snapshots for deleted
+Tasks, remains in its existing scope. No schema changes are required.
+
+## Editor start and Task detail — 2026-12-03
+
+An active Workspace Editor with an active Profile membership sees only their
+current assignment. Before starting it, the list shows title, status, priority,
+deadline and assignee. Detail, documents, comments, deliverables and reviews
+require that assignment to be in `WORKING`, `REVIEW` or `COMPLETED`. A direct
+request outside this boundary returns `404`. Owner, Profile Admin, Workspace
+Admin and Viewer continue to use their existing read scopes and role rules.
+
+PostgreSQL enforces `uniq_active_task_assignment`. The existing Start service
+checks the current assignment, tenant roles and state under lock and performs
+`ASSIGNED → WORKING` once. A repeat Start by the current Editor returns `409`.
+Unassignment clears the grant and sends the Task to `PENDING`. Reassignment
+sets `ASSIGNED` for the new Editor. Completed or review-stage Tasks retain the
+existing restrictions on ordinary handovers. Assignment and review history
+remain available according to the post-start read policy.
+
+Editor self analytics exclude unstarted compensation estimates and continue
+to use approved snapshots for historical accounting under existing rules.
+An assignment notification can open the Workspace Task list before Start.
+Other task-content notices follow detail access. Removal notices retain a
+generic list link. Deleted Workspace, Profile and Task guards continue to
+apply. No migration is required.
+
 Task: HT-TASK-REASSIGN-ANALYTICS-V1. Owner-authorized implementation and isolated
 candidate migrations only. Persistent development rollout requires separate
 approval. Existing Profile→Workspace→Task architecture, Session/CSRF and
@@ -139,12 +200,13 @@ actual payment, payroll, revenue or profit claim is supported.
 
 Profile Owner/Admin can view management analytics in the readable Profile scope.
 An ordinary Profile MEMBER gets management analytics only when selecting a
-Workspace where they currently have ADMIN authority. Their all-Workspace view
-defaults to self scope; MEMBER/VIEWER views never receive coworkers' financial
-payloads. Historical money still requires current Task read and existing
-financial eligibility. Revocation/archival policies and tenant-safe404 apply.
+Workspace where they currently have ADMIN authority. The all-Workspace view
+uses the personal Editor rules above when the User has Editor authority in its
+scope. Other personal views retain their earlier rules. Historical money is
+subject to the respective role's Task and compensation scope. Revocation and
+archival use the existing tenant-safe access rules.
 
-The approved order is retained: Profile/Workspace/HCM date filters; six KPI cards;
+The management order is retained: Profile/Workspace/HCM date filters; six KPI cards;
 pale-teal financial cards; status donut and monthly line; searchable/sortable
 employee table and detail panel. Sidebar Thống kê sits between Tổ chức and Thông
 báo. Existing tokens/shared components and accessible SVG/data-table alternatives

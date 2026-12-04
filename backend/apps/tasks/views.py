@@ -18,6 +18,7 @@ from .permissions import (
     CanExecuteWorkspaceTasks,
     CanManageWorkspaceTasks,
     CanReviewWorkspaceDeliverables,
+    CanStartWorkspaceTask,
     HasTaskReadAccess,
 )
 from .serializers import (
@@ -52,7 +53,7 @@ def _django_validation_detail(exc):
     return exc.messages
 
 
-def _task_read_queryset(context):
+def _task_read_queryset(context, *, include_unstarted=False):
     memberships = ProfileMembership.objects.filter(
         profile_id=context.profile_id,
         user_id=OuterRef("user_id"),
@@ -73,7 +74,7 @@ def _task_read_queryset(context):
         task_id=OuterRef("pk"),
         status__in=(Deliverable.Status.PENDING, Deliverable.Status.SUBMITTED),
     )
-    return tasks_visible_to(context).annotate(
+    return tasks_visible_to(context, include_unstarted=include_unstarted).annotate(
         _has_unresolved_deliverable=Exists(unresolved_deliverables),
     ).select_related(
         "workspace",
@@ -193,7 +194,7 @@ class TaskListView(TaskApiViewMixin, generics.ListAPIView):
         return [permission() for permission in permission_classes]
 
     def get_queryset(self):
-        return _filtered_tasks(self, _task_read_queryset(self.workspace_access_context))
+        return _filtered_tasks(self, _task_read_queryset(self.workspace_access_context, include_unstarted=True))
 
     def post(self, request, *args, **kwargs):
         serializer = TaskCreateSerializer(data=request.data)
@@ -312,7 +313,7 @@ class TaskUnassignView(TaskActionView):
 @method_decorator(never_cache, name="dispatch")
 class TaskStartView(TaskActionView):
     serializer_class = EmptyTaskActionSerializer
-    permission_classes = (CanExecuteWorkspaceTasks,)
+    permission_classes = (CanStartWorkspaceTask,)
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -323,6 +324,10 @@ class TaskStartView(TaskActionView):
             workspace_id=self.workspace_access_context.workspace_id,
             task_id=self.task.id,
         )
+        try:
+            task = resolve_task_in_scope(self.workspace_access_context, task.id)
+        except TenantAccessNotFound:
+            raise NotFound() from None
         return Response(TaskReadSerializer(
             task, context=self.get_serializer_context(),
         ).data)

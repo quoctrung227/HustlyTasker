@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import re
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -238,6 +239,23 @@ DATABASES = {
         "PORT": _env_int("POSTGRES_PORT", minimum=1, maximum=65535),
     }
 }
+
+AI_API_DAILY_REQUEST_LIMIT = 20
+_evaluation_db = DATABASES["default"]
+# Only the loopback, text-only Evaluation process can raise the API throttle.
+if (
+    ENVIRONMENT == "development"
+    and not AI_VIDEO_ENABLED
+    and re.fullmatch(r"ht_ai_evaluation_[0-9a-f]{32}", _evaluation_db["NAME"])
+    and _evaluation_db["USER"] == "ht_ai_evaluation"
+    and _evaluation_db["HOST"] == "127.0.0.1"
+    and _evaluation_db["PORT"] >= 1024
+    and _evaluation_db["PORT"] != 5432
+):
+    AI_API_DAILY_REQUEST_LIMIT = _env_int(
+        "DJANGO_AI_EVALUATION_API_REQUESTS_PER_DAY",
+        default=AI_API_DAILY_REQUEST_LIMIT, minimum=20, maximum=102,
+    )
 
 
 # Password validation

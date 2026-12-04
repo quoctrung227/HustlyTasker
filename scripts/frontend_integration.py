@@ -570,6 +570,47 @@ def seed_fixtures(run_id):
         seed_reassignment_analytics_fixtures(run_id, password)
 
 
+def seed_dashboard_fixtures(run_id):
+    from datetime import timedelta
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+    from apps.tasks.models import Task
+    from apps.tasks.services import assign_task, start_task
+    from apps.workspace.models import Profile, ProfileMembership, Workspace, WorkspaceMember
+
+    users = get_user_model().objects
+    owner = users.get(username="fixture_owner")
+    manager = users.get(username="fixture_manager")
+    editor = users.get(username="fixture_editor")
+    profile = Profile.objects.get(pk=fixture_id(run_id, "management_profile"))
+    workspace = Workspace.objects.get(pk=fixture_id(run_id, "management_workspace"))
+    for label, name in (("design", "Thiết kế hình ảnh"), ("editing", "Hậu kỳ video"), ("release", "Kế hoạch phát hành")):
+        organization = Profile.objects.create(id=fixture_id(run_id, f"dashboard_{label}"), name=name)
+        ProfileMembership.objects.create(profile=organization, user=owner, role="OWNER")
+        ProfileMembership.objects.create(profile=organization, user=manager, role="MEMBER", is_active=label != "editing")
+        ProfileMembership.objects.create(profile=organization, user=editor, role="MEMBER")
+        if label == "design":
+            mixed_workspace = Workspace.objects.create(
+                profile=organization, owner=owner, name="Nhóm thiết kế", period=timezone.localdate().replace(day=1),
+            )
+            WorkspaceMember.objects.create(workspace=mixed_workspace, user=manager, role="MEMBER")
+            Task.objects.create(workspace=mixed_workspace, created_by=owner, title="Fixture ngoài phân công cá nhân", deadline=timezone.now() - timedelta(days=3))
+    scope = {"profile_id": profile.id, "workspace_id": workspace.id}
+    for label, title, hours, target, start in (
+        ("expired", "Dựng đoạn mở đầu", -2, "editor", False),
+        ("due", "Đồng bộ phụ đề tiếng Việt", 8, "editor", True),
+        ("peer", "Bản dựng của đồng nghiệp", -4, "other_editor", False),
+    ):
+        task = Task.objects.create(
+            id=fixture_id(run_id, f"dashboard_{label}"), workspace=workspace, created_by=owner,
+            title=title, deadline=timezone.now() + timedelta(hours=hours),
+            description="Chi tiết riêng tư chỉ có trong Task", estimated_compensation_vnd="123456789",
+        )
+        assign_task(actor=manager, task_id=task.id, target_profile_membership_id=fixture_id(run_id, f"{target}_profile_membership"), **scope)
+        if start:
+            start_task(actor=editor, task_id=task.id, **scope)
+
+
 def seed_reassignment_analytics_fixtures(run_id, password):
     """Independent synthetic tenant; never called before owned DB selection.
 
@@ -824,7 +865,7 @@ def seed_trash_fixtures(run_id):
 
 
 def run(mode, arguments=()):
-    if mode not in ("serve", "serve-ai", "serve-ai-mvp", "serve-ai-mvp-groq", "serve-video-analysis", "serve-invitation-delivery-failure", "serve-invitation-v2", "serve-invitation-regression", "serve-workspace-members", "serve-trash", "expire-sessions", "consume-test-mail", "feedback-state"):
+    if mode not in ("serve", "serve-dashboard", "serve-ai", "serve-ai-mvp", "serve-ai-mvp-groq", "serve-video-analysis", "serve-invitation-delivery-failure", "serve-invitation-v2", "serve-invitation-regression", "serve-workspace-members", "serve-trash", "expire-sessions", "consume-test-mail", "feedback-state"):
         raise ValueError("Unknown integration operation.")
     if mode != "consume-test-mail" and arguments:
         raise ValueError("Unexpected integration arguments.")
@@ -946,6 +987,8 @@ def run(mode, arguments=()):
                 os.environ["OPENAI_API_KEY"] = "synthetic-browser-test-key-not-a-credential"
             settings.AI_LIVE_ENABLED = True
         seed_fixtures(os.environ["HT_TEST_RUN_ID"])
+        if mode == "serve-dashboard":
+            seed_dashboard_fixtures(os.environ["HT_TEST_RUN_ID"])
         mailbox_cleanup = install_test_mailbox(
             os.environ["HT_TEST_RUN_ID"],
             fail_first_invitation=mode == "serve-invitation-delivery-failure",

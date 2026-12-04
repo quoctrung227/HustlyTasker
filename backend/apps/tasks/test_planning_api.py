@@ -151,7 +151,9 @@ class TaskPlanningApiTests(APITestCase):
         self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 404)
 
     def test_editor_and_viewer_read_hierarchy_but_cannot_change_planning(self):
+        TaskAssignment.objects.create(task=self.root, user=self.editor, is_active=True)
         TaskAssignment.objects.create(task=self.child, user=self.editor, is_active=True)
+        Task.objects.filter(pk__in=(self.root.pk, self.child.pk)).update(status=Task.Status.WORKING)
         for user in (self.editor, self.viewer):
             self.client.force_login(user)
             self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 200)

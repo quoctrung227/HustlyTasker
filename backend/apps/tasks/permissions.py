@@ -14,6 +14,8 @@ from .access import resolve_task_in_scope
 class HasTaskReadAccess(HasWorkspaceReadAccess):
     """Resolve a Task only through the already-authorized nested Workspace."""
 
+    include_unstarted = False
+
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
@@ -22,6 +24,7 @@ class HasTaskReadAccess(HasWorkspaceReadAccess):
             view.task = resolve_task_in_scope(
                 view.workspace_access_context,
                 view.kwargs["task_id"],
+                include_unstarted=self.include_unstarted,
             )
         except (KeyError, TenantAccessNotFound):
             raise NotFound() from None
@@ -57,6 +60,12 @@ class CanExecuteWorkspaceTasks(HasTaskReadAccess):
             return False
 
         return can_execute_workspace_tasks(view.workspace_access_context)
+
+
+class CanStartWorkspaceTask(CanExecuteWorkspaceTasks):
+    """Start is the only nested action available before opening Task detail."""
+
+    include_unstarted = True
 
 
 class CanReviewWorkspaceDeliverables(HasTaskReadAccess):

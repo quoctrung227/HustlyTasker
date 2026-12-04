@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import type { FormEvent, ReactNode, Ref } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { dateTimeLabel } from '../../components/page'
 import { Alert, Button, Card, Dialog, EmptyState, ErrorState, PageSkeleton, Pagination } from '../../components/ui'
@@ -15,6 +15,10 @@ import { ReviewDeliverable, SubmitDeliverable } from './CollaborationActions'
 const deliverableLabels: Record<Deliverable['status'], string> = { PENDING: 'Chờ nộp', SUBMITTED: 'Chờ đánh giá', APPROVED: 'Đã duyệt', REJECTED: 'Cần chỉnh sửa' }
 const reviewLabels: Record<Review['status'], string> = { PENDING: 'Chờ đánh giá', APPROVED: 'Đã phê duyệt', REQUEST_CHANGE: 'Yêu cầu chỉnh sửa' }
 const memberLabel = (id: string | null) => id ? `Thành viên ${id.slice(0, 8)}` : 'Thông tin thành viên không còn khả dụng'
+const maxCommentChars = 4000
+
+export type CommentDraftStatus = 'ready' | 'too_long' | 'unavailable'
+export type CommentComposerHandle = { appendDraft: (text: string) => CommentDraftStatus }
 
 function DeliverableCard({ item, children }: { item: Deliverable; children?: ReactNode }) {
   const href = safeDeliverableUrl(item.file_url)
@@ -31,8 +35,9 @@ function DeliverableCard({ item, children }: { item: Deliverable; children?: Rea
   </article></Card>
 }
 
-function CommentEditor({ initialContent = '', editing = false, onSubmit, onSaved, onCancel, onPendingChange, onFailure }: {
-  initialContent?: string; editing?: boolean
+function CommentEditor({ initialContent = '', editing = false, disabled = false, composerRef, onSubmit, onSaved, onCancel, onPendingChange, onFailure }: {
+  initialContent?: string; editing?: boolean; disabled?: boolean
+  composerRef?: Ref<CommentComposerHandle>
   onSubmit: (content: string, signal: AbortSignal) => Promise<TaskComment>
   onSaved: (comment: TaskComment) => void
   onCancel?: () => void; onPendingChange?: (pending: boolean) => void
@@ -43,16 +48,32 @@ function CommentEditor({ initialContent = '', editing = false, onSubmit, onSaved
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<{ message: string; field?: string } | null>(null)
   const summary = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   const request = useRef<AbortController | null>(null)
   const length = Array.from(content.trim()).length
   useEffect(() => () => { request.current?.abort() }, [])
   useEffect(() => { if (failure) summary.current?.focus() }, [failure])
+  useImperativeHandle(composerRef, () => ({
+    appendDraft(text) {
+      if (disabled || request.current || !input.current) return 'unavailable'
+      const addition = text.trim()
+      if (!addition) return 'unavailable'
+      // An identical second transfer focuses the draft without adding it again.
+      const alreadyPresent = `\n${content.trim()}\n`.includes(`\n${addition}\n`)
+      const next = alreadyPresent ? content : [content, addition].filter((part) => part.trim()).join('\n\n')
+      if (Array.from(next.trim()).length > maxCommentChars) return 'too_long'
+      setContent(next)
+      setFailure(null)
+      input.current.focus()
+      return 'ready'
+    },
+  }), [content, disabled])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (request.current) return
+    if (disabled || request.current) return
     let field = ''
-    if (!content.trim() || length > 4000) field = 'Nhập bình luận từ 1 đến 4.000 ký tự.'
+    if (!content.trim() || length > maxCommentChars) field = 'Nhập bình luận từ 1 đến 4.000 ký tự.'
     if (content.includes('\0') || Array.from(content).some((char) => char.length === 1 && /[\uD800-\uDFFF]/u.test(char))) field = 'Bình luận chứa ký tự không hợp lệ. Vui lòng kiểm tra lại nội dung.'
     if (field) { setFailure({ message: 'Bình luận chưa hợp lệ.', field }); return }
     const controller = new AbortController()
@@ -71,19 +92,19 @@ function CommentEditor({ initialContent = '', editing = false, onSubmit, onSaved
     if (saved && !controller.signal.aborted) { setContent(''); onSaved(saved) }
   }
 
-  return <form className="comment-composer work-form" onSubmit={submit} noValidate aria-busy={pending || undefined}>
+  return <form className="comment-composer work-form" onSubmit={submit} noValidate aria-busy={pending || disabled || undefined}>
     {failure && <div ref={summary} className="form-summary" tabIndex={-1}><Alert kind="error" title="Chưa thể lưu bình luận">
       <p>{failure.message}</p>{failure.field && <a href={`#${id}`} onClick={(event) => { event.preventDefault(); document.getElementById(id)?.focus() }}>{failure.field}</a>}
     </Alert></div>}
     <div className={`field${failure?.field ? ' field--invalid' : ''}`}>
       <label className="field__label" htmlFor={id}>Nội dung bình luận</label>
-      <textarea id={id} className="input" rows={4} maxLength={8000} required disabled={pending} value={content} onChange={(event) => setContent(event.target.value)}
+      <textarea ref={input} id={id} className="input" rows={4} maxLength={maxCommentChars * 2} required disabled={pending || disabled} value={content} onChange={(event) => setContent(event.target.value)}
         aria-invalid={failure?.field ? true : undefined} aria-describedby={`${id}-hint ${id}-count${failure?.field ? ` ${id}-error` : ''}`} />
       <p className="field__hint" id={`${id}-hint`}>Tối đa 4.000 ký tự. Khoảng trắng đầu và cuối được bỏ khi gửi.</p>
       <p className="comment-counter" id={`${id}-count`}>{new Intl.NumberFormat('vi-VN').format(length)} / 4.000 ký tự</p>
       {failure?.field && <p className="field__error" id={`${id}-error`}>{failure.field}</p>}
     </div>
-    <div className="work-actions"><Button type="submit" busy={pending}>{editing ? 'Lưu bình luận' : 'Gửi bình luận'}</Button>
+    <div className="work-actions"><Button type="submit" busy={pending} disabled={disabled}>{editing ? 'Lưu bình luận' : 'Gửi bình luận'}</Button>
       {onCancel && <Button variant="secondary" disabled={pending} onClick={onCancel}>Hủy</Button>}</div>
   </form>
 }
@@ -91,6 +112,7 @@ function CommentEditor({ initialContent = '', editing = false, onSubmit, onSaved
 type CollaborationProps = {
   profileId: string; workspaceId: string; task: Task; currentUserId: string
   active: boolean; canManage?: boolean; onChanged?: () => void; onDenied?: () => void
+  composerRef?: Ref<CommentComposerHandle>
 }
 
 export function TaskCollaboration(props: CollaborationProps) {
@@ -98,7 +120,7 @@ export function TaskCollaboration(props: CollaborationProps) {
   return <ScopedTaskCollaboration key={`${props.currentUserId}:${props.profileId}:${props.workspaceId}:${props.task.id}`} {...props} />
 }
 
-function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, active, onChanged, onDenied }: CollaborationProps) {
+function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, active, composerRef, onChanged, onDenied }: CollaborationProps) {
   const client = useQueryClient()
   const [deliverablePage, setDeliverablePage] = useState(1)
   const [commentPage, setCommentPage] = useState(1)
@@ -115,7 +137,9 @@ function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, 
   const deliverables = useQuery({ queryKey: collaborationKeys.deliverables(currentUserId, profileId, workspaceId, task.id, deliverablePage), queryFn: ({ signal }) => collaborationApi.deliverables(profileId, workspaceId, task.id, deliverablePage, signal) })
   const comments = useQuery({ queryKey: collaborationKeys.comments(currentUserId, profileId, workspaceId, task.id, commentPage), queryFn: ({ signal }) => collaborationApi.comments(profileId, workspaceId, task.id, commentPage, signal) })
   const capabilities = useQuery({ queryKey: collaborationKeys.commentCapabilities(currentUserId, profileId, workspaceId, task.id), queryFn: ({ signal }) => collaborationApi.commentCapabilities(profileId, workspaceId, task.id, signal), enabled: active, staleTime: 0 })
-  const canComment = active && capabilities.isSuccess && capabilities.data.createComment && comments.isSuccess
+  // OPTIONS confirms the scoped write capability independently of the list page.
+  // Keep an open draft while another page loads, and close it on a denied read.
+  const canComment = active && capabilities.isSuccess && capabilities.data.createComment && !comments.isError
   const selected = action && comments.data?.results.find((comment) => comment.id === action.comment.id)
   const selectedDeleted = !!action && comments.data?.results.some((comment) => comment.id === action.comment.id && comment.is_deleted)
   const canEditSelected = !!action && active && comments.isSuccess && !!selected?.can_edit && !action.comment.is_deleted && !selectedDeleted
@@ -212,7 +236,7 @@ function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, 
         </article></Card></li>)}</ol> : <EmptyState title="Chưa có bình luận" description="Bắt đầu bằng một câu hỏi hoặc phản hồi rõ ràng về công việc." />}
         <Pagination page={commentPage} count={comments.data.count} onPageChange={setCommentPage} disabled={pending} />
       </>}
-      {canComment && <CommentEditor onSubmit={(content, signal) => collaborationApi.createComment(profileId, workspaceId, task.id, { content }, signal)} onSaved={(comment) => saveComment(comment, true)} onFailure={failed} />}
+      {canComment && <CommentEditor composerRef={composerRef} disabled={!comments.isSuccess} onSubmit={(content, signal) => collaborationApi.createComment(profileId, workspaceId, task.id, { content }, signal)} onSaved={(comment) => saveComment(comment, true)} onFailure={failed} />}
       {capabilities.isError && <p className="read-note">Chưa xác minh được quyền bình luận. Các thao tác tạm thời được ẩn.</p>}
     </section>
     {action?.type === 'edit' && canEditSelected && <Dialog open busy={pending} title="Chỉnh sửa bình luận" onClose={close}>

@@ -1,5 +1,385 @@
 # PROJECT PROGRESS
 
+## HT-DASHBOARD — Wider layout — 2026-12-03
+
+**COMPLETE in isolation.** Dashboard content is 1593 px wide at 1920 px in
+Chromium (+305 px) and fits in a 960 px viewport height. Both lower panels have
+equal width on desktop and stack on smaller screens. Targeted Vitest 26/26 and
+Playwright 2/2 passed. TypeScript, Vite, Biome and diff check exited 0.
+Ready for Owner visual review. [Layout report](DASHBOARD_LAYOUT_WIDEN_REPORT.md)
+
+## HT-DASHBOARD — Compact workspace overview — 2026-12-03
+
+**COMPLETE in isolation.** The new overview uses a permission-scoped Task
+summary, a browser-local organization order, and existing notifications. The
+two primary panels fit at desktop zoom 100% even at a 1920×960 viewport.
+Verified 112/112 PostgreSQL, 146/146 Vitest plus a focused 5/5 rerun,
+and 7/7 Playwright across Dashboard, MVP acceptance and Analytics. Axe passed
+on desktop and mobile for both roles. Django checks, migration drift, lint,
+typecheck, build and diff check exited 0. Screenshots and isolated cleanup
+evidence are listed in the handover. Ready for Owner website review.
+[Checkpoint](HANDOVER.md#ht-dashboard--compact-workspace-overview--2026-12-03)
+
+## HT-ANALYTICS — Editor personal statistics — 2026-12-03
+
+**COMPLETE in isolation.** Editor summaries count current assignments and show separate
+started estimates and completed snapshot value. The existing Analytics page uses
+personal cards, applies the Workspace and time filters at the API and skips
+employee and chart views. Verified 146/146 PostgreSQL, 311/311 Vitest with a 36/36
+Analytics rerun, and 11/11 Playwright. Django check, migration drift, lint,
+typecheck, build and diff check passed. [Checkpoint](HANDOVER.md#ht-analytics--editor-personal-statistics--2026-12-03)
+
+## HT-TASK — Editor start and detail access — 2026-12-03
+
+**COMPLETE in isolation.** The Task list displays a limited card and a Start action
+for the Editor's current `ASSIGNED` Task. Detail, discussions, submissions and
+review history require the current Editor to start. Reassignment resets that
+gate. Verified 425 PostgreSQL, 440 Vitest and 27 distinct Playwright cases,
+including limited pre-start data, concurrent Start, reassignment, notifications,
+submission and review. Django check, migration drift, lint, typecheck and build
+passed. [Current checkpoint](HANDOVER.md#ht-task--editor-start-and-detail-access--2026-12-03)
+
+## HT-TRASH — Automatic purge enabled on development — 2026-12-03
+
+**COMPLETE.** Windows task `HustlyTasker-Trash-Purge-Development` is enabled
+every 15 minutes. The fresh dry-run found zero due objects. After fixing
+launcher stream capture, an actual scheduler sweep exited 0 with zero
+scanned, eligible, purged and errors. Development fingerprint and configuration
+matched before/after. Manual eligibility before 30 days was verified by a
+read-only Django query and a React smoke with synthetic API data. Evaluation
+remains paused at 90/100.
+[Activation evidence and stop command](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
+
+## HT-TRASH — Retention policy corrected — 2026-12-03
+
+**PASS in isolation. Manual purge is available immediately after soft deletion
+for an eligible active Profile Owner.** Automatic purge begins at the 30-day
+deadline after the locked checks. Verified 64/64 PostgreSQL, 63/63 Vitest and
+7/7 isolated Playwright. Lint, typecheck and build passed. A read-only dry run
+found zero entries currently due. The 15-minute schedule is a disabled preview
+pending fresh affected-object review and Owner approval. Evaluation remains
+paused at 90/100.
+[Verification and impact list](HANDOVER.md#ht-trash--retention-policy-corrected--2026-12-03)
+
+## HT-TRASH — Final development activation — 2026-12-03
+
+**Historical activation checkpoint.** Backed up
+`.env`, changed only `DJANGO_TRASH_PURGE_ENABLED` and restarted Django.
+The read-only check found all five development Trash entries under 30 days,
+with purge unavailable. The React smoke confirmed role/deadline button states
+and the required confirmation using synthetic responses. Development still
+has 48 migrations, an empty plan and a matching data fingerprint. Scheduler
+registration and actual purge were outside the activation. The AI Evaluation
+checkpoint stays paused at 90/100.
+[Activation evidence](HANDOVER.md#ht-trash--final-development-activation--2026-12-03)
+
+## HT-AI-MVP Vision validation and Evaluation 50+50 — 2026-12-03
+
+**PARTIAL — 90 OWNER-APPROVED SCORES EXPORTED.** The approval
+file matched dataset manifests and all 90 raw outputs. The
+separate export preserves 18 scores and adds 72. Evaluator
+exit 0. At 13:23 ICT the rolling ledger still allowed zero
+new requests. At 13:30 ICT the verified checkpoint was unchanged
+and still below the next reservation. Ten cases remain. Restore
+and cleanup passed in the prior check.
+[Current evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical checkpoint before importing 72 more scores
+
+**PARTIAL — 90/100 TEXT CASES COLLECTED.** The existing ledger
+settled 72 new text dispatches and is at 92/102 overall. The
+rolling token limit stopped dispatch before G046. The evaluator
+passed mechanical checks for 90/90 cases and 60/60 exact
+Feedback quotes. The saved artifacts include the 18 approved
+Owner scores. An offline restore verified the new archive.
+Ten cases remain after the rolling quota reopens.
+The final-ten readiness check restored the same ledger and
+confirmed 4,416 rolling tokens remaining at 12:38 ICT on
+03/12/2026. There were 0 additional dispatches. The first
+projected eligible slot is shortly after 00:24:51 ICT on 04/12.
+[Current evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical checkpoint before live text continuation
+
+**PARTIAL — ISOLATED API OVERRIDE PASSED.** The application keeps
+20/day for ordinary development and production. Isolated
+text Evaluation can configure up to 102/day through the new
+settings gate. Five focused tests passed, exit 0. Keyless
+restore and evaluator verification passed. There were 0 new
+requests, 18/100 collected cases, 82 remaining, and unchanged
+development fingerprint. Current Groq account quota remains
+the live continuation gate.
+[Current evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical checkpoint before the Evaluation API override
+
+**PARTIAL — OWNER SCORES EXPORTED.** Owner confirmed Groq account readiness.
+Evaluation lifetime settings are 102 per scope in the isolated
+process. The existing API still caps the shared scope at 20/day.
+F2 and F3 settled and returned 3/8 usable whole findings. The
+evaluator accepted 9 Generator and 9 Feedback cases. Feedback
+quotes matched 13/13. All 20 settled, 0 HELD. The isolated ledger
+archive restore passed, and development fingerprints matched.
+All 18 collected cases now carry Owner-approved, ChatGPT-assisted
+scores in a preserved copy, evaluator exit 0. The API rate is
+fixed at 20/day. In this resume all 20 slots were still in the
+rolling window, so there were 0 new requests. 82 cases remain.
+[Current evaluation evidence](AI_EVALUATION_50X50_REPORT.md)
+
+### Historical preflight before Owner confirmation
+
+**BLOCKED BEFORE LIVE — ACCOUNT PREFLIGHT.** Owner approved the
+dataset. Five checksums and 100 input encoder checks passed.
+Offline FFmpeg matched F2/F3. Evaluator 4/4 and isolated Django
+rehearsal with three mock responses passed, exit 0. Development
+fingerprint matched after cleanup. Actual live usage remains 0.
+Two Vision frames and all 100 text cases remain. Current Groq Free
+account limits, model access and concurrent usage need confirmation.
+The existing lifetime limits permit at most 20 dispatches in a
+single synthetic scope, including Vision.
+[Evaluation report](AI_EVALUATION_50X50_REPORT.md)
+
+## HT-AI-MVP Vision blocker resolution — 2026-12-02
+
+**PARTIAL — OBSERVATION LABELS FIXED ON F1 — OWNER REVIEW.**
+The historical 502 has no saved raw completion. The first new F1
+response assigned VERIFY to all observed findings. The scoped prompt
+fix mapped the four groups, and the second response used all four
+categories. It still misread the footer and invented a white area,
+so Vision quality remains partial. The validator is unchanged.
+
+Guard 15/15 and focused backend 22/22 passed. Both approved Groq
+requests are consumed. They reserved 9,216 and reported 2,339 tokens
+with 0 HELD. Isolated resources were cleaned up and development
+fingerprints matched. Feedback, Text, synthesis and persistence
+evidence remains in the earlier reports. No evaluation batch ran.
+[Resolution evidence](AI_VISION_BLOCKER_RESOLUTION_REPORT.md)
+
+## HT-AI-MVP targeted quality completion — 2026-12-02
+
+**PARTIAL — FEEDBACK PASS — VISION FAIL — FEATURE FREEZE — OWNER REVIEW.**
+GPT-OSS analyzed both new sources with blank focus. React saved one
+explicitly submitted comment after review. Vision returned HTTP 502
+after valid usage was reported. Its rejected response is unavailable
+for four-group quality scoring. The focused backend suite passed
+21/21. Both Groq slots settled with 9,728 reserved and 2,503 reported
+tokens. The test environment is closed and all dispatch slots are spent.
+
+Development disk fingerprints matched at acceptance closeout.
+Development restarted afterward, and a read-only check found 48
+migrations and no held or unresolved dispatches. Dataset checksums,
+schema and Groq encoder preflight passed for 50+50 inputs. Evaluation
+remains pending Owner review and separate approval.
+[Completion evidence](AI_TARGETED_QUALITY_COMPLETION_REPORT.md)
+
+## HT-AI-MVP final targeted live retest — 2026-12-02
+
+**FINAL WEBSITE ACCEPTANCE FAIL — FEATURE FREEZE — OWNER REVIEW GATE.**
+One-frame Vision still combined claims and had limited coverage. The
+grounded style selection, live synthesis and React Task confirmation
+passed, including 3.25-hour readback and idempotent replay. Feedback
+returned exact citations but omitted the substance of both sources.
+Its comment step was blocked. Text keeps its previous PASS.
+
+Three Groq requests settled with 14,848 reserved and 2,730 reported
+tokens. The isolated environment was cleaned up. Development has
+48 migrations, empty plan, zero HELD and matching schema and
+business/AI fingerprints. The full fingerprint changed only in
+accounts/session data. The report records the read-only activity
+check. Evaluation remains blocked pending the Owner dataset.
+[Retest evidence](AI_FINAL_TARGETED_RETEST_REPORT.md)
+
+## HT-AI-MVP targeted AI quality fix — 2026-12-02
+
+**TARGETED PROMPT FIX OFFLINE PASS — FEATURE FREEZE — OWNER REVIEW.**
+Vision requests one claim per observation and excludes JSON metadata.
+Feedback explicitly analyzes selected source text with blank focus.
+Historical payload replay and 75 isolated PostgreSQL tests passed.
+Read-only verification found matching development fingerprints,
+48 migrations, zero HELD and complete test cleanup. Zero live calls.
+Video and Feedback website quality await separately approved live
+verification. Text keeps its website PASS.
+[Quality fix report](AI_FINAL_QUALITY_FIX_REPORT.md)
+
+## HT-AI-MVP final website acceptance — 2026-12-02
+
+**FINAL WEBSITE ACCEPTANCE FAIL — FEATURE FREEZE — OWNER REVIEW.**
+Text passed on React/Django and isolated PostgreSQL, including 3.25
+hours after reload and one Task after confirmation replay. Website
+Vision failed the ground-truth review of F1. The synthesis slot was
+unused. Feedback returned exact quotes but treated the optional blank
+focus as missing feedback, so its analysis failed. A separate check
+using the saved response verified explicit comment save and unchanged
+Task, Review and Deliverable.
+
+The session closed after 3/4 approved Groq calls, 14,848 reserved
+tokens and 3,077 reported tokens, with zero HELD. Django check and
+cleanup passed. Development remains at 48 migrations, empty plan and
+matching fingerprints. Phase 3B stays FAIL and evaluation 50+50 awaits
+the Owner dataset. [Final website report](AI_FINAL_WEBSITE_ACCEPTANCE_REPORT.md)
+
+## Historical HT-AI-MVP final website preparation — 2026-12-02
+
+**FEATURE FREEZE — WEBSITE PLAN READY — AWAITING OWNER LIVE APPROVAL AND ISOLATED DB.**
+The reviewed website manifest has three reservations of 5,120 and one
+of 4,608, totaling 19,968 at 6,000 TPM. The existing decoder, synthetic
+media and browser fixtures can be reused. Local Video config is
+disabled and no separate schema-ready acceptance DB is running.
+Django check and the read-only PostgreSQL ledger verification passed.
+Development remains at 48 migrations and zero HELD. Status of the
+historical Phase 3B attempt remains FAIL. No runtime changes or real
+provider calls in preparation. [Final website plan](AI_FINAL_WEBSITE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP synthesis budget and Vision replay — 2026-12-02
+
+**SYNTHESIS INPUT BUDGET FIX PASS — REAL VISION REPLAY PASS — READY FOR SYNTHESIS LIVE REVIEW.**
+The exact eight-finding selection fits the unchanged input cap after
+prompt compaction. Oversize input leaves the saved analysis and UI
+selections available for correction. Offline PostgreSQL 86/86 and
+Vitest 52/52 passed. The Vision receipts replay unchanged and a fake
+synthesis confirms one Task with 3.25 hours on readback. Zero real calls.
+Development remains at 48 migrations with unchanged fingerprints and
+complete cleanup. The historical live result remains FAIL.
+[Replay and verification](AI_PHASE3B_SYNTHESIS_BUDGET_FIX_REPORT.md)
+
+## HT-AI-MVP Phase 3B final live result — 2026-12-02
+
+**CONTROLLED LIVE V2 FAIL — SYNTHESIS REJECTED BEFORE DISPATCH.**
+The rebaseline passed targeted preflight 34/34, then keyless preflight.
+The one approved live run consumed three Vision slots with reported
+usage settled and retained evidence from all three frames. The reviewed
+payload exceeded the existing Groq synthesis input guard. Django
+returned 400 before the fourth reservation or provider call. No live
+confirm/readback. The latch is consumed and the ledger is closed.
+Postflight verified 48 migrations, empty plan, zero HELD, unchanged
+development and full test cleanup. Scope for any follow-up is offline
+review first. [Results and records](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## Historical Phase 3B launcher fix — 2026-12-02
+
+**LAUNCHER FIX PASS — LIVE EXECUTION PATH REHEARSED — AWAITING OWNER APPROVAL.**
+The receipt and loopback port variables no longer collide with the
+dot-sourced Django launcher parameters. The new regression failed on
+the previous code as expected (exit 1). The patched launcher suite
+passed 19/19 (exit 0). Eleven matching-hash fake scenarios and the
+shared receipt gate rehearsal passed, including 3.25-hour Task readback
+and idempotent replay. Old hashes were refused before bootstrap. Zero real
+requests and no live latch. Django check, fingerprint and cleanup passed,
+with 48 development migrations and an empty plan. Fresh live preflight
+and Owner authorization remain pending.
+[Execution evidence](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## Historical Phase 3B live execution before launcher fix — 2026-12-02
+
+**BLOCKED BEFORE DISPATCH — 0 PROVIDER REQUESTS.** The final keyless
+preflight passed (exit 0). The Owner-approved launcher stopped (exit 1)
+on a case-insensitive `$check` / `[switch]$Check` binding collision
+in its live-only rehearsal receipt reader. Keyless reproduction and
+read-only preservation verification both exited 0. Run
+`746256c63ad74e73a03c1c87c6d98573` sent zero requests, reserved zero tokens
+and created neither a latch nor an isolated database. The development
+fingerprint matched at 48 migrations, and cleanup passed.
+[Execution report](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## Historical Phase 3B exception closeout — 2026-12-02
+
+**HISTORICAL EXCEPTION ACCEPTED — CONTROLLED LIVE V2 PREFLIGHT PASS — READY FOR OWNER LIVE APPROVAL.**
+The Owner-approved F1 record keeps settlement `UNVERIFIED`. The keyless
+preflight and 15 focused tests passed, including rejection of an actual
+HELD row on disposable PostgreSQL. Development stayed at 48 migrations
+with no holds and matching fingerprints. Manifest pins and all prior
+evidence matched. That checkpoint ended with zero provider requests
+and no live latch. [Closeout](AI_PHASE3B_HISTORICAL_USAGE_RECONCILIATION.md)
+
+## Historical Phase 3B usage investigation — 2026-12-02
+
+**HISTORICAL RECONCILIATION BLOCKED — OWNER DECISION REQUIRED.**
+Case C is verified. The historical F1 ran in a deleted disposable cluster
+and holds no active reservation. Its guard and receipt preserve one send,
+4,608 reserved tokens and 908/355 raw usage. Transaction settlement evidence
+is unavailable. Development still matches its 48-migration fingerprint
+with zero holds. The v2 latch is unused and this investigation sent zero
+requests. The Owner can review a separate historical attribution or locate
+the original settlement evidence. [Investigation](AI_PHASE3B_HISTORICAL_USAGE_RECONCILIATION.md)
+
+## HT-AI-MVP Phase 3B controlled live v2 preflight — 2026-12-02
+
+**BLOCKED BEFORE DISPATCH — 0 REAL REQUESTS.** The Owner approved one
+scoped Groq Free window. The pinned artifacts, all 13 offline evidence
+pairs and PostgreSQL checks passed. The retained first historical F1
+receipt has no verified settlement after the old usage rejection.
+The live latch remains unused. Development, `.env`, backup and the
+27 historical file fingerprints match. Await historical settlement
+evidence at Owner Review Gate. [Phase 3B report](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## HT-AI-MVP controlled live guard v2, Phase 3A — 2026-12-02
+
+**FINAL OFFLINE QA PASS — CONTROLLED LIVE V2 READY — AWAITING OWNER APPROVAL.**
+Guard tests passed 38/38, launcher tests passed 17/17 and the same v2
+launcher, runner and guard passed 13/13 FFmpeg/Django/PostgreSQL fake
+rehearsals. The full scenario reserved 18,944 test tokens across four
+fake attempts and persisted one Task with 3.25 hours. Zero real sends.
+
+Post-checks verified 48 migrations, empty plan, identical development
+and schema fingerprints, unchanged private environment and 27 historical
+latch/receipt entries, and no remaining test resources. The live latch
+path is still unused. Separate Owner approval and quota confirmation are
+required. Evaluation awaits Owner data. [v2 report](AI_PHASE3_CONTROLLED_LIVE_V2_REPORT.md)
+
+## Historical Phase 3A application QA and initial live blocker — 2026-12-02
+
+**BLOCKED — CONTROLLED LIVE PREFLIGHT V2.** Full isolated Django passed
+1,320/1,320 and Vitest passed 1,338/1,338. Playwright passed 91/91 selected
+cases in 23 modes, including axe and responsive checks. One direct Trash
+purge case was excluded from the browser selection. Invitation V2 and
+Trash passed targeted reruns after exact Vietnamese test labels were
+aligned. Biome, TypeScript, build and diff check passed.
+
+Read-only post-checks confirmed 48 development migrations, an empty plan,
+matching data and schema fingerprints, an unchanged ignored `.env` and
+cleanup of owned test resources. The evaluation CLI accepts namespaced
+model labels. Synthetic contract checks passed. The Owner's evaluation
+data and actual-hours results remain unavailable.
+
+The legacy live guard rejected the current synthesis v2 contract before
+dispatch in a keyless reproduction. This phase sent zero provider requests.
+Review the v2 guard and launcher scope with the Owner, then rehearse
+offline before seeking approval for a separate live window.
+[QA report](AI_PHASE3_FINAL_QA_REPORT.md) ·
+[Controlled live plan](AI_PHASE3_LIVE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP website integration, Phase 2 — 2026-12-01
+
+**OFFLINE INTEGRATION PASS — READY FOR FINAL QA AND CONTROLLED LIVE ACCEPTANCE.**
+Text and video drafting, edited 3.25-hour Task persistence, rejection, replay,
+and the explicit Feedback-to-TaskComment flow are verified. At 6,000 TPM a
+normal upload reserves at most one frame per fresh window. The paced test
+runner exercised three samples on isolated PostgreSQL.
+
+Eleven runner v2 cases, 159 targeted PostgreSQL tests, 326 frontend tests,
+13 Chromium cases with axe, Django check, migration drift, TypeScript, Biome,
+build and diff check passed. Development history remains 48 with a verified
+matching fingerprint and empty plan. All owned test resources are cleaned up.
+Phase 3 full QA, live quality, Owner website acceptance and evaluation await
+their gates. [Phase 2 report](AI_PHASE2_WEBSITE_INTEGRATION_REPORT.md)
+
+## HT-AI-MVP Video AI core, Phase 1 — 2026-12-01
+
+**OFFLINE PASS — OWNER REVIEW BEFORE PHASE 2.** Empty valid Vision output
+has a no-evidence result. A blank observation is discarded while valid
+siblings can be retained. Review shows the actual coverage and requires
+explicit partial acceptance. Draft completion criteria use approved video
+sources. Edited 3.25-hour persistence and replay are verified.
+
+Full isolated AI backend 471/471, full Vitest 1,333/1,333 with two workers,
+Chromium 3/3, real FFmpeg with fake transport 3/3, Django/drift/typecheck,
+Biome/build and cleanup passed. The initial default-worker Vitest run had
+three wait failures outside Video. Development has 48 migrations and a
+matching read-only fingerprint. Groq and OpenAI live, Owner website
+acceptance, formal evaluation and the full backend outside the AI app were
+not run. The next gate is Owner approval and rehearsal of a scoped v2 live
+runner against synthetic content. [Evidence and commands](AI_PHASE1_VIDEO_CORE_REPORT.md)
+
 ## HT-AI-MVP first-frame recovery resume — 2026-11-30
 
 **OFFLINE VERIFIED — AWAITING OWNER APPROVAL FOR A NEW LIVE WINDOW.**

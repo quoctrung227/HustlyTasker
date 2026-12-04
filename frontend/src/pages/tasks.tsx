@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 import { ArrowRightIcon, ListChecksIcon } from '@phosphor-icons/react'
 import { Alert, Button, Card, EmptyState, ErrorState, PageSkeleton, Pagination } from '../components/ui'
 import { PageHeader, dateLabel, periodLabel } from '../components/page'
@@ -12,11 +12,14 @@ import { taskPriorityLabels, taskStatusLabels } from '../features/tasks/task-lab
 import { formatEstimatedHours } from '../features/tasks/estimated-hours'
 import { useWorkContext } from '../features/workspaces/useWorkContext'
 import { TaskCollaboration } from '../features/collaboration/TaskCollaboration'
+import type { CommentComposerHandle } from '../features/collaboration/TaskCollaboration'
 import { TrashDeleteAction } from '../features/trash/TrashActions'
 import { GeneratorEntry } from '../features/ai/GeneratorEntry'
 import { FeedbackAnalyzer } from '../features/ai/FeedbackAnalyzer'
 import { workApi, workKeys, taskStatuses, taskPriorities, taskOrderings } from '../services/api/work-management'
-import type { Task, TaskFilters, TaskPriority, TaskStatus, TaskOrdering } from '../services/api/work-management'
+import { collaborationKeys } from '../services/api/collaboration'
+import { isApiError } from '../services/api/client'
+import type { Task, TaskFilters, TaskListItem, TaskPriority, TaskStatus, TaskOrdering } from '../services/api/work-management'
 
 const orderingLabels: Record<TaskOrdering, string> = { created_at: 'Cũ nhất', '-created_at': 'Mới nhất', deadline: 'Thời hạn gần nhất', '-deadline': 'Thời hạn xa nhất', priority: 'Ưu tiên tăng dần', '-priority': 'Ưu tiên giảm dần' }
 const pageValue = (raw: string | null) => raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 1
@@ -33,26 +36,47 @@ export function filtersFromSearch(search: URLSearchParams): TaskFilters {
   return { ...filters, ...(validDate(after) ? { deadline_after: after } : {}), ...(validDate(before) ? { deadline_before: before } : {}) }
 }
 
-function TaskPills({ task }: { task: Task }) {
+function TaskPills({ task }: { task: TaskListItem }) {
   return <div className="task-pills"><span className={`task-status task-status--${task.status.toLowerCase()}`}>{taskStatusLabels[task.status]}</span><span className={`task-priority task-priority--${task.priority.toLowerCase()}`}>{taskPriorityLabels[task.priority]}</span></div>
 }
-function Deadline({ task }: { task: Task }) {
+function Deadline({ task }: { task: TaskListItem }) {
   if (!task.deadline) return <span className="subtle-label">Chưa có thời hạn</span>
   const overdue = Date.parse(task.deadline) < Date.now() && !['COMPLETED', 'CANCELLED'].includes(task.status)
   return <span className={overdue ? 'task-overdue' : ''}><time dateTime={task.deadline}>{formatVietnameseDeadline(task.deadline)}</time>{overdue && <small>Quá hạn</small>}</span>
 }
-function assigneeLabel(task: Task): string {
+function assigneeLabel(task: TaskListItem): string {
   const assignment = task.active_assignment
   if (!assignment) return 'Chưa phân công'
   const name = assignment.display_name?.trim()
   // Old DTOs may lack the additive label. Never fall back to an identifier or
   // a roster lookup; only the current response may supply a person's name.
   if (name && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name)) return name
-  return assignment.display_name === null || assignment.profile_membership_id === null
+  return assignment.display_name === null || ('profile_membership_id' in assignment && assignment.profile_membership_id === null)
     ? 'Thành viên không còn khả dụng' : 'Thành viên được phân công'
 }
-function TaskRows({ tasks, base }: { tasks: Task[]; base: string }) {
-  return <ul className="task-list" aria-label="Danh sách công việc">{tasks.map((task) => <li key={task.id} className="task-row"><div className="task-row__main"><span className="eyebrow">CÔNG VIỆC</span><Link to={`${base}/${task.id}`} className="task-title">{task.title}</Link>{task.description && <p className="task-preview">{task.description}</p>}<span className="task-updated">Cập nhật {dateLabel(task.updated_at)}</span><span className="task-assignee">{assigneeLabel(task)}</span></div><TaskPills task={task} /><div className="task-row__deadline"><Deadline task={task} /></div><Link to={`${base}/${task.id}`} className="task-open" aria-label={`Xem ${task.title}`}><ArrowRightIcon aria-hidden="true" /></Link></li>)}</ul>
+function TaskRows({ tasks, profileId, workspaceId, base, active, revision, onStarted, onDenied }: {
+  tasks: TaskListItem[]; profileId: string; workspaceId: string; base: string; active: boolean; revision: number
+  onStarted: (task: Task) => void; onDenied: () => void
+}) {
+  return <ul className="task-list" aria-label="Danh sách công việc">{tasks.map((task) => {
+    const detailUrl = `${base}/${task.id}`
+    const preview = task.can_view_details === false
+    return <li key={task.id} className={preview ? 'task-row task-row--preview' : 'task-row'}>
+      <div className="task-row__main">
+        {task.can_view_details === false ? <span className="task-title">{task.title}</span> : <>
+          <span className="eyebrow">CÔNG VIỆC</span><Link to={detailUrl} className="task-title">{task.title}</Link>
+          {task.description && <p className="task-preview">{task.description}</p>}
+          <span className="task-updated">Cập nhật {dateLabel(task.updated_at)}</span>
+        </>}
+        <span className="task-assignee">{assigneeLabel(task)}</span>
+      </div>
+      <TaskPills task={task} /><div className="task-row__deadline"><Deadline task={task} /></div>
+      {preview ? <div className="task-row__start"><TaskStart key={revision} profileId={profileId} workspaceId={workspaceId}
+        task={task} active={active} buttonClassName="task-start-button" onStart={(signal) => workApi.startTask(profileId, workspaceId, task.id, signal)}
+        onSaved={onStarted} onDenied={onDenied} /></div>
+        : <Link to={detailUrl} className="task-open" aria-label={`Xem ${task.title}`}><ArrowRightIcon aria-hidden="true" /></Link>}
+    </li>
+  })}</ul>
 }
 function TaskFiltersForm({ initial, onApply }: { initial: TaskFilters; onApply: (search: URLSearchParams) => void }) {
   const [status, setStatus] = useState(initial.status || '')
@@ -90,12 +114,13 @@ export function TasksPage() {
 }
 function ScopedTasksPage({ profileId, workspaceId }: { profileId: string; workspaceId: string }) {
   const context = useWorkContext(profileId, workspaceId)
+  const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
   const [pageSearch, setPageSearch] = useState('')
   const [notice, setNotice] = useState('')
   const filters = filtersFromSearch(search), page = pageValue(search.get('page'))
   const invalidRange = !!(filters.deadline_after && filters.deadline_before && Date.parse(filters.deadline_after) > Date.parse(filters.deadline_before))
-  const tasks = useQuery({ queryKey: workKeys.tasks(profileId, workspaceId, filters, page), queryFn: ({ signal }) => workApi.tasks(profileId, workspaceId, filters, page, signal), enabled: context.workspace.isSuccess && !invalidRange })
+  const tasks = useQuery({ queryKey: workKeys.tasks(profileId, workspaceId, filters, page), queryFn: ({ signal }) => workApi.tasks(profileId, workspaceId, filters, page, signal), enabled: context.workspace.isSuccess && !invalidRange, refetchOnMount: 'always' })
   const base = `/profiles/${profileId}/workspaces/${workspaceId}`
   if (context.profile.isError || context.workspace.isError) return <><PageHeader title="Nội dung không khả dụng" back={{ to: `/profiles/${profileId}/workspaces`, label: 'Không gian làm việc' }} /><ErrorState error={context.profile.error || context.workspace.error} /></>
   if (!context.workspace.data) return <PageSkeleton />
@@ -105,7 +130,9 @@ function ScopedTasksPage({ profileId, workspaceId }: { profileId: string; worksp
     {notice && <Alert kind="success">{notice}</Alert>}
     <Card className="task-filter-card"><TaskFiltersForm key={search.toString()} initial={filters} onApply={(next) => { setPageSearch(''); setSearch(next) }} /></Card>
     <div className="list-toolbar"><p>{tasks.data ? <><strong>{tasks.data.count.toLocaleString('vi-VN')}</strong> công việc theo bộ lọc trên máy chủ</> : 'Danh sách công việc'}</p><label className="page-search">Tìm trong trang<input className="input" type="search" value={pageSearch} onChange={(e) => setPageSearch(e.target.value)} placeholder="Tên công việc trên trang này" /></label></div>
-    {invalidRange ? <Alert kind="error">Khoảng thời hạn trong đường dẫn chưa hợp lệ. Hãy sửa hoặc xóa bộ lọc.</Alert> : tasks.isPending ? <PageSkeleton /> : tasks.isError ? <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} /> : <>{visible.length ? <TaskRows tasks={visible} base={`${base}/tasks`} /> : <EmptyState title="Chưa tìm thấy công việc" description={pageSearch ? 'Không có tên phù hợp trong trang hiện tại. Thử xóa từ khóa hoặc chuyển trang.' : 'Chưa có công việc phù hợp trong không gian và bộ lọc này.'} />}<Pagination page={page} count={tasks.data.count} onPageChange={(next) => { const query = new URLSearchParams(search); query.set('page', String(next)); setSearch(query) }} /></>}
+    {invalidRange ? <Alert kind="error">Khoảng thời hạn trong đường dẫn chưa hợp lệ. Hãy sửa hoặc xóa bộ lọc.</Alert> : tasks.isError ? <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} /> : tasks.isPending || !tasks.isFetchedAfterMount ? <PageSkeleton /> : <>{visible.length ? <TaskRows tasks={visible} base={`${base}/tasks`} profileId={profileId} workspaceId={workspaceId} active={context.active} revision={tasks.dataUpdatedAt}
+      onStarted={(started) => { context.invalidate(); navigate(`${base}/tasks/${started.id}`) }} onDenied={context.denied}
+    /> : <EmptyState title="Chưa tìm thấy công việc" description={pageSearch ? 'Không có tên phù hợp trong trang hiện tại. Thử xóa từ khóa hoặc chuyển trang.' : 'Chưa có công việc phù hợp trong không gian và bộ lọc này.'} />}<Pagination page={page} count={tasks.data.count} onPageChange={(next) => { const query = new URLSearchParams(search); query.set('page', String(next)); setSearch(query) }} /></>}
     {context.capabilities.isError && <p className="read-note">Chưa xác minh được quyền thao tác. Các nút chỉnh sửa tạm thời được ẩn.</p>}
   </>
 }
@@ -118,8 +145,22 @@ export function TaskDetailPage() {
 function ScopedTaskDetail({ profileId, workspaceId, taskId, currentUserId }: { profileId: string; workspaceId: string; taskId: string; currentUserId: string }) {
   const client = useQueryClient()
   const context = useWorkContext(profileId, workspaceId)
+  const commentComposer = useRef<CommentComposerHandle>(null)
   const [memberPage, setMemberPage] = useState(1), [notice, setNotice] = useState(''), [membersOpened, setMembersOpened] = useState(false)
-  const task = useQuery({ queryKey: workKeys.task(profileId, workspaceId, taskId), queryFn: ({ signal }) => workApi.task(profileId, workspaceId, taskId, signal), enabled: context.workspace.isSuccess })
+  const taskKey = workKeys.task(profileId, workspaceId, taskId)
+  const task = useQuery<Task | null>({ queryKey: taskKey, enabled: context.workspace.isSuccess, refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      try {
+        return await workApi.task(profileId, workspaceId, taskId, signal)
+      } catch (error) {
+        if (!signal.aborted && isApiError(error) && [403, 404].includes(error.status)) {
+          client.setQueryData(taskKey, null)
+          client.removeQueries({ queryKey: collaborationKeys.scope(currentUserId, profileId, workspaceId, taskId) })
+        }
+        throw error
+      }
+    },
+  })
   const canManage = context.active && context.capabilities.data?.manageTasks === true
   const members = useQuery({ queryKey: workKeys.members(profileId, workspaceId, memberPage), queryFn: ({ signal }) => workApi.members(profileId, workspaceId, memberPage, signal), enabled: task.isSuccess && canManage && membersOpened })
   const base = `/profiles/${profileId}/workspaces/${workspaceId}/tasks`
@@ -133,12 +174,12 @@ function ScopedTaskDetail({ profileId, workspaceId, taskId, currentUserId }: { p
     context.invalidate(); setNotice('Đã lưu thay đổi công việc.')
   }
   if (context.profile.isError || context.workspace.isError || task.isError) return <><PageHeader title="Nội dung không khả dụng" back={{ to: base, label: 'Công việc' }} /><ErrorState error={context.profile.error || context.workspace.error || task.error} /></>
-  if (!task.data || !context.workspace.data) return <PageSkeleton />
+  if (!task.isFetchedAfterMount || !task.data || !context.workspace.data) return <PageSkeleton />
   const value = task.data
   return <><PageHeader eyebrow={context.workspace.data.name} title={value.title} back={{ to: base, label: 'Công việc' }} action={<TaskPills task={value} />} />
     {notice && <Alert kind="success">{notice}</Alert>}
     {!context.active && <Alert>Không gian hoặc tổ chức đã lưu trữ. Chỉ có thể xem công việc.</Alert>}
-    <div className="work-actions"><TaskStart key={`${taskId}:${task.dataUpdatedAt}`} profileId={profileId} workspaceId={workspaceId} task={value} active={context.active && task.isSuccess} onStart={(signal) => workApi.startTask(profileId, workspaceId, taskId, signal)} onSaved={() => { context.invalidate(); setNotice('Đã bắt đầu công việc.'); }} onDenied={context.denied} /><TaskEdit profileId={profileId} workspaceId={workspaceId} task={value} canEdit={canManage} onUpdate={(input, signal) => workApi.updateTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} /></div>
+    <div className="work-actions"><TaskEdit profileId={profileId} workspaceId={workspaceId} task={value} canEdit={canManage} onUpdate={(input, signal) => workApi.updateTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} /></div>
     {value.can_delete === true && <div className="work-actions"><TrashDeleteAction objectType="TASK" objectId={value.id} title={value.title} canDelete onDenied={context.denied} /></div>}
     <div className="workspace-detail-grid task-detail-grid">
       <Card className="workspace-about task-description-card">
@@ -156,7 +197,7 @@ function ScopedTaskDetail({ profileId, workspaceId, taskId, currentUserId }: { p
     })}</ul></Card>}
     {value.estimated_compensation_vnd !== null && value.estimated_compensation_vnd !== undefined && <Card className="task-brief-compensation"><h2>Tiền công dự kiến</h2><p className="task-brief-amount">{formatEstimatedCompensation(value.estimated_compensation_vnd)} VNĐ</p><p className="read-note">Cho toàn bộ công việc, không nhân theo số người nhận; không phải xác nhận đã thanh toán. Chỉ hiển thị khi máy chủ xác nhận quyền xem hiện tại.</p></Card>}
     <p className="read-note"><ListChecksIcon aria-hidden="true" />Mỗi công việc có sản phẩm và đánh giá riêng, theo quy trình được kiểm tra trên máy chủ.</p>
-    {currentUserId && <TaskCollaboration profileId={profileId} workspaceId={workspaceId} task={value} currentUserId={currentUserId} active={context.active && task.isSuccess} canManage={canManage} onChanged={() => context.invalidate()} onDenied={context.denied} />}
-    {currentUserId && <FeedbackAnalyzer profileId={profileId} workspaceId={workspaceId} taskId={taskId} allowed={canManage} onDenied={context.denied} />}
+    {currentUserId && <TaskCollaboration profileId={profileId} workspaceId={workspaceId} task={value} currentUserId={currentUserId} active={context.active && task.isSuccess} canManage={canManage} composerRef={commentComposer} onChanged={() => context.invalidate()} onDenied={context.denied} />}
+    {currentUserId && <FeedbackAnalyzer profileId={profileId} workspaceId={workspaceId} taskId={taskId} allowed={canManage} onDenied={context.denied} onDraftComment={(text) => commentComposer.current?.appendDraft(text) ?? 'unavailable'} />}
   </>
 }

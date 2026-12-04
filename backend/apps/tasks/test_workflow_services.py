@@ -16,6 +16,7 @@ from apps.workspace.services import create_profile_with_owner
 
 from .models import Task, TaskAssignment
 from .services import (
+    TaskWorkflowConflict,
     approve_deliverable,
     assign_task,
     create_task,
@@ -733,3 +734,33 @@ class ConcurrentTaskReviewServiceTests(TransactionTestCase):
             ).count(),
             2,
         )
+
+    def test_concurrent_start_writes_only_one_transition_and_audit(self):
+        task = create_task(
+            actor=self.owner, profile_id=self.profile.id, workspace_id=self.workspace.id,
+            title="Concurrent start",
+        )
+        assign_task(
+            actor=self.owner, profile_id=self.profile.id, workspace_id=self.workspace.id,
+            task_id=task.id, target_profile_membership_id=self.editor_membership.id,
+        )
+        barrier = Barrier(2)
+
+        def attempt():
+            close_old_connections()
+            try:
+                actor = User.objects.get(pk=self.editor.pk)
+                barrier.wait(timeout=10)
+                start_task(actor=actor, profile_id=self.profile.id, workspace_id=self.workspace.id, task_id=task.id)
+                return "started"
+            except TaskWorkflowConflict:
+                return "conflict"
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(attempt) for _ in range(2)]
+            self.assertCountEqual([future.result(timeout=20) for future in futures], ["started", "conflict"])
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.WORKING)
+        self.assertEqual(AuditLog.objects.filter(action="task.started", entity_id=task.id).count(), 1)

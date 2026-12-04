@@ -1,14 +1,20 @@
 """HTTP/security contracts on the shared isolated PostgreSQL test database."""
 
 import json
+import os
 from copy import deepcopy
 from datetime import date, timedelta
+from runpy import run_path
+from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
-from django.test import override_settings
+from django.core.cache.backends.locmem import LocMemCache
+from django.core.exceptions import ImproperlyConfigured
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
@@ -16,12 +22,79 @@ from rest_framework.test import APIClient, APITestCase
 from apps.tasks.models import Task, TaskAssignment
 from apps.workspace.models import Profile, ProfileMembership, Workspace, WorkspaceMember
 from apps.workspace.services import create_profile_with_owner
+from config import settings as project_settings
 
 from .api import FixtureGenerationDayThrottle, FixtureGenerationMinuteThrottle
 from .test_contracts import node
 
 
 User = get_user_model()
+
+
+class EvaluationGenerationThrottleTests(SimpleTestCase):
+    def load_settings(self, **overrides):
+        env = {
+            "DJANGO_ENVIRONMENT": "development",
+            "DJANGO_SECRET_KEY": "synthetic-evaluation-settings-test",
+            "DJANGO_DEBUG": "false",
+            "DJANGO_ALLOWED_HOSTS": "127.0.0.1",
+            "POSTGRES_DB": "ht_ai_evaluation_" + "a" * 32,
+            "POSTGRES_USER": "ht_ai_evaluation",
+            "POSTGRES_PASSWORD": "synthetic-password",
+            "POSTGRES_HOST": "127.0.0.1",
+            "POSTGRES_PORT": "51324",
+        }
+        with patch.dict(os.environ, env | overrides, clear=True):
+            return run_path(project_settings.__file__)
+
+    def test_default_and_override_scope(self):
+        self.assertEqual(self.load_settings()["AI_API_DAILY_REQUEST_LIMIT"], 20)
+        for outside_evaluation in (
+            {"POSTGRES_DB": "hustlytasker_db"},
+            {"POSTGRES_USER": "hustlytasker_user"},
+            {"POSTGRES_HOST": "postgres"},
+            {"POSTGRES_PORT": "5432"},
+            {"DJANGO_AI_VIDEO_ENABLED": "true"},
+            {
+                "DJANGO_ENVIRONMENT": "production",
+                "DJANGO_MAILER_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                "DJANGO_SMTP_HOST": "mail.example.test",
+                "DJANGO_SMTP_PORT": "25",
+                "DJANGO_SMTP_USE_TLS": "false",
+                "DJANGO_SMTP_USE_SSL": "false",
+            },
+        ):
+            with self.subTest(outside_evaluation=outside_evaluation):
+                config = self.load_settings(
+                    DJANGO_AI_EVALUATION_API_REQUESTS_PER_DAY="102", **outside_evaluation,
+                )
+                self.assertEqual(config["AI_API_DAILY_REQUEST_LIMIT"], 20)
+
+    def test_override_enforces_rolling_day_and_preserves_other_limits(self):
+        ordinary = self.load_settings()
+        evaluation = self.load_settings(DJANGO_AI_EVALUATION_API_REQUESTS_PER_DAY="102")
+        other_limits = {name for name in evaluation if name.startswith("AI_")} - {"AI_API_DAILY_REQUEST_LIMIT"}
+        self.assertEqual(
+            {name: evaluation[name] for name in other_limits},
+            {name: ordinary[name] for name in other_limits},
+        )
+        request = SimpleNamespace(user=SimpleNamespace(is_authenticated=True, pk="synthetic"))
+        with self.settings(AI_API_DAILY_REQUEST_LIMIT=evaluation["AI_API_DAILY_REQUEST_LIMIT"]):
+            throttle = FixtureGenerationDayThrottle()
+            self.assertEqual((throttle.num_requests, throttle.duration), (102, 86400))
+            self.assertEqual(FixtureGenerationMinuteThrottle().num_requests, 3)
+            throttle.cache = LocMemCache("evaluation-daily-throttle", {})
+            throttle.timer = lambda: 100_000
+            for _ in range(102):
+                self.assertTrue(throttle.allow_request(request, None))
+            self.assertFalse(throttle.allow_request(request, None))
+            throttle.timer = lambda: 186_400
+            self.assertTrue(throttle.allow_request(request, None))
+
+    def test_invalid_override_is_rejected(self):
+        for value in ("0", "103", "invalid"):
+            with self.subTest(value=value), self.assertRaises(ImproperlyConfigured):
+                self.load_settings(DJANGO_AI_EVALUATION_API_REQUESTS_PER_DAY=value)
 
 
 @override_settings(AI_FIXTURE_ENABLED=True)
@@ -379,7 +452,7 @@ class DurableProposalApiTests(APITestCase):
 
     def test_generation_minute_limit_is_process_cache_throttle(self):
         self.assertEqual(FixtureGenerationMinuteThrottle.rate, "3/minute")
-        self.assertEqual(FixtureGenerationDayThrottle.rate, "20/day")
+        self.assertEqual(FixtureGenerationDayThrottle().rate, "20/day")
         responses = [self.generate() for _ in range(4)]
         self.assertEqual([response.status_code for response in responses], [201, 201, 201, 429])
         self.assertEqual(Task.objects.count(), 0)

@@ -61,7 +61,7 @@ async function signOut(page: Page) {
   expect((await page.request.get('/api/auth/me/')).status()).toBe(403)
 }
 async function openWorkspaceThroughNavigation(page: Page) {
-  await page.getByRole('link', { name: /Khám phá tổ chức/ }).click()
+  await page.getByRole('region', { name: 'Tổ chức của bạn' }).getByRole('link', { name: 'Xem tất cả' }).click()
   await expect(page).toHaveURL('/profiles')
   await page.getByRole('link').filter({ has: page.getByRole('heading', { name: 'Team Management Integration', exact: true }) }).click()
   await expect(page).toHaveURL(`/profiles/${profileId}`)
@@ -137,9 +137,9 @@ test('MVP acceptance: one UI-created Task passes assignment, execution, revision
   // The same browser context logs out/in, exercising real session/cache cleanup.
   await signIn(page, 'editor')
   await openWorkspaceThroughNavigation(page)
-  await page.getByRole('link', { name: taskTitle, exact: true }).click()
+  const assignedCard = page.locator('.task-row').filter({ has: page.getByText(taskTitle, { exact: true }) })
   const started = page.waitForResponse((response) => new URL(response.url()).pathname === `${apiTasks}${task.id}/start/` && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Bắt đầu công việc', exact: true }).click()
+  await assignedCard.getByRole('button', { name: 'Bắt đầu công việc', exact: true }).click()
   expect((await started).status()).toBe(200)
   expect((await getTask(page, task.id)).status).toBe('WORKING')
   await rejectedPost(page.request, `${apiTasks}${task.id}/start/`, {}, 409)

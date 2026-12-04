@@ -18,7 +18,7 @@ from rest_framework.test import APIClient, APITestCase, APITransactionTestCase
 
 from apps.audit.models import AuditLog
 from apps.reviews.models import Deliverable, Review
-from apps.tasks.models import Task, TaskAssignment
+from apps.tasks.models import Task, TaskAssignment, TaskComment
 
 from . import durable_services, governance
 from .groq_adapter import GROQ_CHAT_URL, GroqTransportResponse
@@ -136,6 +136,49 @@ class GroqIntegrationTests(GroqData, APITestCase):
         self.assertNotIn(str(review.pk), str(self.send.call_args.kwargs["body"]))
         self.assertNotIn(deliverable.file_url, str(self.send.call_args.kwargs["body"]))
         self.send.assert_called_once()
+
+    def test_feedback_with_blank_focus_prioritizes_both_selected_sources_on_wire(self):
+        task = self.feedback_task()
+        deliverable = Deliverable.objects.create(task=task, uploaded_by=self.member, revision=1,
+                                                 status="REJECTED", file_url="https://example.test/private")
+        review_text = "ANALYZER_SYNTHETIC_REVIEW: kiểm tra phụ đề trong ví dụ giả lập."
+        comment_text = "ANALYZER_SYNTHETIC_DISCUSSION: nhận xét minh họa về âm thanh."
+        review = Review.objects.create(deliverable=deliverable, reviewer=self.owner,
+                                       status="REQUEST_CHANGE", comment=review_text)
+        comment = TaskComment.objects.create(task=task, user=self.owner, content=comment_text)
+        payload = valid_analysis()
+        payload["summary"] = "Hai nguồn đề cập việc kiểm tra phụ đề và nhận xét về âm thanh."
+        payload["issues"] = [
+            {"category": "TECHNICAL", "description": description, "severity": "MEDIUM",
+             "source_refs": [ref], "evidence": [{"source_ref": ref, "quote": quote}]}
+            for ref, description, quote in (("S1", "Cần kiểm tra phụ đề.", review_text),
+                                             ("S2", "Cần rà soát âm thanh.", comment_text))
+        ]
+        payload["suggested_actions"] = [
+            {"action": "Rà soát phụ đề và âm thanh trong bản mẫu.", "priority": "MEDIUM",
+             "rationale": "", "source_refs": ["S1", "S2"]},
+        ]
+        self.send.return_value = _response(_envelope(payload))
+
+        result = self.analyze(task, {"sources": [
+            {"kind": "review", "id": str(review.pk)}, {"kind": "comment", "id": str(comment.pk)},
+        ], "focus": ""})
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data["payload"], payload)
+        self.send.assert_called_once()
+        wire = json.loads(self.send.call_args.kwargs["body"])
+        instructions, supplied = wire["messages"]
+        self.assertEqual(supplied["role"], "user")
+        self.assertEqual(json.loads(supplied["content"]), {
+            "sources": [{"ref": "S1", "text": review_text}, {"ref": "S2", "text": comment_text}],
+            "focus": "",
+        })
+        self.assertEqual(instructions["role"], "system")
+        self.assertIn("Phân tích sources[].text.", instructions["content"])
+        self.assertIn("khi trống, tổng hợp các nguồn đã chọn", instructions["content"])
+        self.assertIn("trích nguyên văn từ nguồn chứng minh vấn đề", instructions["content"])
+        self.assertEqual(wire["response_format"]["json_schema"]["name"], "hustlytasker_feedback_v2")
+        self.assertTrue(wire["response_format"]["json_schema"]["strict"])
 
     def test_429_propagates_header_once_and_does_not_fall_back(self):
         self.send.return_value = GroqTransportResponse(429, b"", "42")

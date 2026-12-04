@@ -48,6 +48,13 @@ describe('safe OPTIONS and localized field errors', () => {
 })
 
 describe('Task filters, scope and read contracts', () => {
+  it('accepts the compact assigned projection only in a Task list', async () => {
+    const preview = { id: taskId, workspace_id: workspaceId, title: 'Assigned fixture', status: 'ASSIGNED', priority: 'HIGH',
+      deadline: null, active_assignment: { display_name: 'Editor fixture' }, can_view_details: false, can_start: true }
+    vi.mocked(apiClient.request).mockResolvedValueOnce(page([preview])).mockResolvedValueOnce(preview)
+    expect(await workApi.tasks(profileId, workspaceId)).toEqual(page([preview]))
+    await expect(workApi.task(profileId, workspaceId, taskId)).rejects.toMatchObject({ kind: 'invalid-response' })
+  })
   it('reads exact decimal estimates and null in both detail and list contracts', async () => {
     const estimated = { ...task, estimated_hours: '3.25' }
     const unestimated = { ...task, id: otherId, estimated_hours: null }
@@ -75,7 +82,7 @@ describe('Task filters, scope and read contracts', () => {
     vi.mocked(apiClient.request).mockResolvedValue(
       action === 'list' ? page([redacted]) : action === 'subtasks' ? page([{ ...redacted, id: otherId, parent_id: taskId }]) : redacted,
     )
-    let result: Task | undefined
+    let result: unknown
     switch (action) {
       case 'list': result = (await workApi.tasks(profileId, workspaceId)).results[0]; break
       case 'subtasks': result = (await workApi.subtasks(profileId, workspaceId, taskId)).results[0]; break
@@ -85,8 +92,7 @@ describe('Task filters, scope and read contracts', () => {
       case 'start': result = await workApi.startTask(profileId, workspaceId, taskId); break
       default: result = await workApi.task(profileId, workspaceId, taskId)
     }
-    expect(result?.estimated_compensation_vnd).toBeNull()
-    expect(result?.script_url).toBe('https://example.test/script')
+    expect(result).toMatchObject({ estimated_compensation_vnd: null, script_url: 'https://example.test/script' })
     expect(JSON.stringify(result)).not.toContain('9007199254740993')
     if (action === 'update') expect(apiClient.request).toHaveBeenCalledWith(`${taskPath}${taskId}/`, expect.objectContaining({ method: 'PATCH', body: { description: 'Only metadata' } }))
   })

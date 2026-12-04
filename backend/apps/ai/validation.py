@@ -89,7 +89,7 @@ def _request_size(value, limits):
         _fail(ErrorCode.VALIDATION_ERROR, "request")
 
 
-def _strict_json(raw, limits, *, parse_float=float):
+def _strict_json(raw, limits, *, parse_float=float, syntax_error=None):
     code = ErrorCode.INVALID_PROVIDER_RESPONSE
     if type(raw) is not str:
         _fail(code, "response")
@@ -113,6 +113,10 @@ def _strict_json(raw, limits, *, parse_float=float):
             raise ValueError()
 
         value = json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant, parse_float=parse_float)
+    except json.JSONDecodeError as error:
+        if syntax_error is not None and not error.msg.startswith("Invalid control character") and "\x00" not in raw:
+            raise syntax_error() from None
+        _fail(code, "response")
     except (ValueError, UnicodeEncodeError, InvalidOperation, RecursionError):
         _fail(code, "response")
     return value

@@ -1,26 +1,156 @@
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { ArrowRightIcon, BuildingsIcon, ShieldCheckIcon, CalendarDotsIcon, ArrowUpRightIcon } from '@phosphor-icons/react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { ArrowRightIcon, BellIcon, BuildingsIcon, CalendarDotsIcon, ClockIcon, ListChecksIcon, PlayCircleIcon } from '@phosphor-icons/react'
 import { Badge, Card, ErrorState, PageSkeleton } from '../components/ui'
-import { PageHeader, dateLabel } from '../components/page'
+import { PageHeader, dateTimeLabel } from '../components/page'
 import { useAuth } from '../features/auth/AuthProvider'
-import { queryKeys, tenantApi } from '../services/api/queries'
+import { notificationEventTitle, useUnreadCount } from '../features/notifications/NotificationHub'
 import { ProfileOnboarding } from '../features/profiles/ProfileOnboarding'
+import { readRecentProfiles } from '../features/profiles/RecentProfileVisit'
+import { formatVietnameseDeadline } from '../features/tasks/task-deadline'
+import { taskStatusLabels } from '../features/tasks/task-labels'
+import { notificationApi, notificationKeys } from '../services/api/collaboration'
+import { dashboardApi, dashboardFilters, dashboardKeys } from '../services/api/dashboard'
+import type { DashboardFilter, DashboardTask } from '../services/api/dashboard'
+import './overview.css'
+
+const today = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full', timeZone: 'Asia/Ho_Chi_Minh' })
+const indicators = {
+  to_start: { label: 'Cần bắt đầu', icon: PlayCircleIcon },
+  working: { label: 'Đang thực hiện', icon: ListChecksIcon },
+  due_soon: { label: 'Sắp đến hạn', icon: ClockIcon },
+}
+
+function attentionLink(filter?: DashboardFilter) {
+  return `/dashboard${filter ? `?attention=${filter}` : ''}#dashboard-attention`
+}
+
+function AttentionTask({ task }: { task: DashboardTask }) {
+  const overdue = task.deadline !== null && Date.parse(task.deadline) < Date.now()
+  const to = `/profiles/${task.profile_id}/workspaces/${task.workspace_id}/tasks?status=${task.status}`
+  return <li><Link className="dashboard-task" to={to}>
+    <span className="dashboard-row-label"><strong>{task.title}</strong><small>{task.profile_name} / {task.workspace_name}</small></span>
+    <span className="dashboard-task-state">
+      <span className={`task-status task-status--${task.status.toLowerCase()}`}>{taskStatusLabels[task.status]}</span>
+      {task.deadline ? <time dateTime={task.deadline} className={overdue ? 'dashboard-late' : undefined}>
+        {overdue && 'Quá hạn · '}{formatVietnameseDeadline(task.deadline)}
+      </time> : <small>Chưa có thời hạn</small>}
+    </span>
+    <ArrowRightIcon className="dashboard-arrow" aria-hidden="true" />
+  </Link></li>
+}
+
+function RecentActivity({ userId }: { userId: string }) {
+  const feed = useQuery({
+    queryKey: notificationKeys.feed(userId),
+    queryFn: ({ signal }) => notificationApi.feed(undefined, 1, signal),
+    refetchOnMount: 'always', refetchOnWindowFocus: true,
+  })
+  return <section aria-labelledby="dashboard-activity">
+    <div className="dashboard-section-heading">
+      <h2 id="dashboard-activity">Hoạt động gần đây</h2>
+      <Link className="text-link" to="/notifications">Xem thông báo<ArrowRightIcon aria-hidden="true" /></Link>
+    </div>
+    {feed.isError ? <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
+      : !feed.isSuccess || !feed.isFetchedAfterMount ? <p className="dashboard-state" role="status">Đang tải hoạt động…</p>
+      : feed.data.results.length ? <ul className="dashboard-rows dashboard-activity">
+        {feed.data.results.slice(0, 3).map((item) => <li key={item.id}>
+          <span className="dashboard-icon"><BellIcon aria-hidden="true" /></span>
+          <span className="dashboard-row-label"><strong>{notificationEventTitle(item.event_type)}</strong>
+            <time dateTime={item.created_at}>{dateTimeLabel(item.created_at)}</time>
+          </span>
+          {!item.is_read && <><span className="dashboard-unread" aria-hidden="true" /><span className="sr-only">Chưa đọc</span></>}
+        </li>)}
+      </ul> : <p className="dashboard-state">Chưa có hoạt động gần đây.</p>}
+  </section>
+}
+
+function ScopedDashboard({ userId, name }: { userId: string; name: string }) {
+  const [recent] = useState(() => readRecentProfiles(userId))
+  const [search] = useSearchParams()
+  const location = useLocation()
+  const attention = dashboardFilters.find((value) => value === search.get('attention'))
+  const attentionHeading = useRef<HTMLHeadingElement>(null)
+  const summary = useQuery({
+    queryKey: dashboardKeys.summary(userId, recent, attention),
+    queryFn: ({ signal }) => dashboardApi.summary(recent, attention, signal),
+    refetchOnMount: 'always', refetchOnWindowFocus: true,
+  })
+  const unread = useUnreadCount(userId)
+  const data = summary.isSuccess && summary.isFetchedAfterMount ? summary.data : undefined
+  const now = new Date()
+
+  useEffect(() => {
+    if (location.hash === '#dashboard-attention') attentionHeading.current?.focus()
+  }, [location])
+
+  return <div className="dashboard-overview">
+    <PageHeader title={`Xin chào, ${name}.`}
+      action={<time className="dashboard-today" dateTime={now.toISOString()}><CalendarDotsIcon aria-hidden="true" />{today.format(now)}</time>} />
+    <section className="dashboard-banner" aria-labelledby="dashboard-brand-message">
+      <h2 id="dashboard-brand-message">Không gian tốt. <em>Cộng tác hiệu quả.</em></h2>
+      <div className="dashboard-banner-shapes" aria-hidden="true"><span /><span /><span /></div>
+    </section>
+
+    <section aria-labelledby="dashboard-profiles">
+      <div className="dashboard-section-heading">
+        <h2 id="dashboard-profiles">Tổ chức của bạn</h2>
+        <Link className="text-link" to="/profiles">Xem tất cả<ArrowRightIcon aria-hidden="true" /></Link>
+      </div>
+      {summary.isError ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
+        : !data ? <PageSkeleton label="Đang tải tổ chức…" />
+        : data.profiles.length ? <ul className="dashboard-profiles">
+          {data.profiles.map((profile) => <li key={profile.id}>
+            <Link className="dashboard-profile" to={`/profiles/${profile.id}`}>
+              <span className="dashboard-icon"><BuildingsIcon aria-hidden="true" /></span>
+              <span className="dashboard-row-label"><strong>{profile.name}</strong>
+                {profile.status === 'ARCHIVED' && <Badge status={profile.status} />}
+              </span>
+              <ArrowRightIcon className="dashboard-arrow" aria-hidden="true" />
+            </Link>
+          </li>)}
+        </ul> : <ProfileOnboarding />}
+    </section>
+
+    <nav className="dashboard-indicators" aria-label="Tổng quan công việc">
+      {dashboardFilters.map((filter) => {
+        const { label, icon: Icon } = indicators[filter]
+        return <Link className="dashboard-indicator" key={filter} to={attentionLink(filter)} aria-current={attention === filter ? 'location' : undefined}>
+          <span className="dashboard-icon"><Icon aria-hidden="true" /></span>
+          <span className="dashboard-indicator-value"><span>{label}</span><strong>{data?.counts[filter]?.toLocaleString('vi-VN') ?? '—'}</strong>
+            {filter === 'due_soon' && <small>Trong 72 giờ tới</small>}
+          </span>
+        </Link>
+      })}
+      <Link className="dashboard-indicator" to="/notifications" aria-describedby={unread.isError ? 'dashboard-unread-error' : undefined}>
+        <span className="dashboard-icon"><BellIcon aria-hidden="true" /></span>
+        <span className="dashboard-indicator-value"><span>Thông báo mới</span>
+          <strong>{unread.isSuccess && unread.isFetchedAfterMount ? unread.data.toLocaleString('vi-VN') : '—'}</strong>
+          {unread.isError && <small id="dashboard-unread-error">Chưa tải được số lượng</small>}
+        </span>
+      </Link>
+    </nav>
+
+    <div className="dashboard-panels">
+      <Card className="dashboard-panel"><section aria-labelledby="dashboard-attention">
+        <div className="dashboard-section-heading">
+          <h2 id="dashboard-attention" ref={attentionHeading} tabIndex={-1}>Công việc cần chú ý</h2>
+          {attention && <Link className="text-link" to={attentionLink()}>Bỏ lọc</Link>}
+        </div>
+        {attention && <p className="dashboard-filter-label">{indicators[attention].label}</p>}
+        {summary.isError ? <p className="dashboard-state">Chưa thể tải công việc. Thử lại ở phần Tổ chức của bạn.</p>
+          : !data ? <p className="dashboard-state" role="status">Đang tải công việc…</p>
+          : data.attention.length ? <ul className="dashboard-rows">{data.attention.map((task) => <AttentionTask key={task.id} task={task} />)}</ul>
+          : <p className="dashboard-state">{attention ? 'Không có công việc phù hợp với bộ lọc.' : 'Chưa có công việc cần chú ý.'}</p>}
+      </section></Card>
+      <Card className="dashboard-panel"><RecentActivity userId={userId} /></Card>
+    </div>
+  </div>
+}
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const profiles = useQuery({ queryKey: queryKeys.profiles(), queryFn: ({ signal }) => tenantApi.profiles(1, signal) })
-  const name = user?.first_name || user?.username || 'bạn'
-  const now = new Date().toISOString()
-  return <>
-    <PageHeader eyebrow="KHÔNG GIAN CỦA BẠN" title={`Xin chào, ${name}.`} description="Một ngày mới. Một nơi để cả nhóm cùng tiến về phía trước." action={<time className="today" dateTime={now}><CalendarDotsIcon aria-hidden="true" />{dateLabel(now)}</time>} />
-    <section className="welcome-grid" aria-label="Bắt đầu cùng nhóm">
-      <div className="welcome-card"><span className="welcome-card__tag"><span aria-hidden="true" />CÙNG NHAU LÀM NÊN ĐIỀU TỐT HƠN</span><h2>Không gian tốt.<br />Cộng tác <em>hiệu quả.</em></h2><p>Tìm tổ chức của bạn, chọn không gian theo tháng<br className="desktop-break" /> và bắt đầu từ đúng nơi cả nhóm đang làm việc.</p><Link className="button button--light" to="/profiles">Khám phá tổ chức<ArrowUpRightIcon aria-hidden="true" /></Link><div className="welcome-shapes" aria-hidden="true"><span /><span /><span /></div></div>
-      <Card className="focus-card"><div className="focus-card__icon"><ShieldCheckIcon aria-hidden="true" /></div><p className="eyebrow">ĐÚNG NHÓM, ĐÚNG NGỮ CẢNH</p><h2>Mỗi nhóm có<br />không gian riêng.</h2><p>Bạn chỉ nhìn thấy các tổ chức và không gian mình được cấp quyền truy cập.</p><span className="text-note">Tập trung vào điều quan trọng.</span></Card>
-    </section>
-    <section className="section-block" aria-labelledby="your-profiles"><div className="section-heading"><div><p className="eyebrow">KẾT NỐI VỚI NHÓM</p><h2 id="your-profiles">Tổ chức của bạn{profiles.data && <span className="count-badge">{profiles.data.count}</span>}</h2></div><Link className="text-link" to="/profiles">Xem tất cả<ArrowRightIcon aria-hidden="true" /></Link></div>
-      {profiles.isPending ? <PageSkeleton label="Đang tải tổ chức…" /> : profiles.isError ? <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} /> : profiles.data.results.length === 0 ? <ProfileOnboarding /> : <div className="profile-grid">{profiles.data.results.slice(0, 3).map((profile, index) => <Link key={profile.id} className="profile-card" to={`/profiles/${profile.id}`}><div className="profile-card__top"><span className={`organization-icon organization-icon--${index % 3}`}><BuildingsIcon aria-hidden="true" /></span><Badge status={profile.status} /></div><h3>{profile.name}</h3><p>Xem thông tin và không gian của nhóm</p><span className="profile-card__bottom">Đi đến tổ chức<ArrowUpRightIcon aria-hidden="true" /></span></Link>)}</div>}
-    </section>
-    <div className="workspace-note"><CalendarDotsIcon aria-hidden="true" /><div><strong>Một tháng, một nhịp làm việc.</strong><p>Không gian theo tháng giúp cả nhóm giữ được ngữ cảnh và lịch sử cộng tác.</p></div><span className="workspace-note__line" aria-hidden="true" /></div>
-  </>
+  if (!user) return <PageSkeleton />
+  return <ScopedDashboard key={user.id} userId={user.id} name={user.first_name || user.username || 'bạn'} />
 }

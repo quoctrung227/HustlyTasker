@@ -5,7 +5,7 @@ import { dateTimeLabel } from '../../components/page'
 import { Alert, Button, Card, FormField, Input, PageSkeleton } from '../../components/ui'
 import type { AiProposal } from '../../services/api/ai'
 import { isApiError } from '../../services/api/client'
-import { validVideoText, videoApi, videoCategories, videoCertainties, videoRequirementsMaxLength } from '../../services/api/video-analysis'
+import { isObservedVideoFinding, validVideoText, videoApi, videoCategories, videoCertainties, videoRequirementsMaxLength } from '../../services/api/video-analysis'
 import type { VideoAnalysis, VideoAvailability, VideoObservation, VideoProposalInput } from '../../services/api/video-analysis'
 import { TaskDeadlineInput } from '../tasks/TaskDeadlineInput'
 import { parseLocalDeadline } from '../tasks/TaskForms'
@@ -24,7 +24,7 @@ type ReviewFinding = { item: VideoObservation; index: number }
 
 function reviewGroup(item: VideoObservation): ReviewGroup {
   if (item.category === 'PRODUCTION' && item.certainty !== 'UNKNOWN') return 'suggested'
-  if (item.category !== 'VERIFY' && item.category !== 'PRODUCTION' && item.certainty === 'OBSERVED') return 'observed'
+  if (isObservedVideoFinding(item)) return 'observed'
   return 'verify'
 }
 
@@ -121,10 +121,13 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
   const appliedAnalysis = useRef<string | null>(null)
   const previousAnalysisId = useRef(analysisId)
   const analysisStatus = analysis?.status
-  const partial = analysisStatus === 'PARTIAL' ? analysis?.partial : undefined
-  const failedFrames = partial?.failed_frames ?? (partial ? [partial.failed_frame] : [])
-  const remainingFrames = partial ? partial.expected_frames - (analysis?.frames.length ?? 0) - failedFrames.length : 0
-  const reviewable = analysisStatus === 'SUCCEEDED' || !!partial
+  const noEvidence = analysisStatus === 'NO_EVIDENCE'
+  const partial = analysis?.partial
+  const failedFrames = partial?.failed_frames ?? (partial?.failed_frame ? [partial.failed_frame] : [])
+  const emptyFrames = analysis?.no_evidence_frames ?? []
+  const remainingFrames = partial ? partial.expected_frames - (analysis?.frames.length ?? 0) - failedFrames.length - emptyFrames.length : 0
+  const reviewable = analysisStatus === 'SUCCEEDED' || analysisStatus === 'PARTIAL'
+  const hasResult = reviewable || noEvidence
   const grouped: Record<ReviewGroup, ReviewFinding[]> = { observed: [], suggested: [], verify: [] }
   analysis?.observations.forEach((item, index) => { grouped[reviewGroup(item)].push({ item, index }) })
   const observations = grouped.observed.filter(({ index }) => included[index]).map(({ item }) => item)
@@ -140,7 +143,7 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
   }, [file])
   useEffect(() => () => { request.current?.abort(); request.current = null; onBusyChange(false) }, [onBusyChange])
   useEffect(() => { if (failure) summary.current?.focus() }, [failure])
-  useEffect(() => { if (reviewable) heading.current?.focus() }, [reviewable])
+  useEffect(() => { if (hasResult) heading.current?.focus() }, [hasResult])
 
   async function run(operation: Operation, work: (signal: AbortSignal) => Promise<void>, failed: (error: unknown) => void) {
     if (request.current) return
@@ -288,12 +291,18 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
       if (!signal.aborted) onProposal(value, analysis.id)
     }, (error) => {
       if (!ambiguous(error)) proposalAttempt.current = null
+      if (isApiError(error) && error.code === 'INPUT_TOO_LARGE') {
+        setFailure('Nội dung tạo bản nháp vượt giới hạn. Hãy bỏ chọn bớt quan sát hoặc gợi ý, hoặc rút ngắn yêu cầu bổ sung. Kết quả phân tích và lựa chọn hiện tại vẫn được giữ.')
+        return
+      }
       setFailure(ambiguous(error) ? `${errorText(error)} Hãy kiểm tra bản nháp trên máy chủ trước khi gửi lại yêu cầu cũ.` : errorText(error))
     })
   }
 
   const expired = analysis?.status === 'EXPIRED' || !!analysis && Date.parse(analysis.expires_at) <= Date.now()
-  const showResult = reviewable && !expired
+  const showResult = hasResult && !expired
+  const ResultLayout = noEvidence ? 'section' : 'form'
+  const FindingsLayout = noEvidence ? 'div' : 'fieldset'
   const waiting = pending === 'lookup' && !analysis
   const uploadLocked = !!pending || !!uploadAttempt.current
   const proposalLocked = !!pending || !!proposalAttempt.current
@@ -319,15 +328,20 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
       : analysis?.status === 'FAILED' ? <div className="work-form"><Alert kind="error" title="Phân tích chưa hoàn chỉnh">{videoMessage(analysis.error_code)}</Alert>
         <div className="work-actions"><Button variant="secondary" onClick={onUseText}>Tạo công việc từ mô tả</Button>
           <Button variant="ghost" onClick={restart}>Chọn video khác</Button></div></div>
-      : showResult && analysis?.metadata ? <form className="work-form" noValidate aria-label="Rà soát kết quả phân tích video" onSubmit={propose}>
+      : showResult && analysis?.metadata ? <ResultLayout className="work-form" noValidate={reviewable ? true : undefined}
+        aria-label={noEvidence ? 'Kết quả phân tích video' : 'Rà soát kết quả phân tích video'} onSubmit={reviewable ? propose : undefined}>
         <h2 ref={heading} tabIndex={-1}>Kết quả phân tích video mẫu</h2>
-        {partial ? <Alert title="Kết quả phân tích một phần">
-          <p id={`${id}-partial-count`}>Đã phân tích {number.format(analysis.frames.length)}/{number.format(partial.expected_frames)} khung hình.</p>
+        {(partial || noEvidence) ? <Alert title={noEvidence ? 'Không đủ bằng chứng từ video' : 'Kết quả phân tích một phần'}>
+          {noEvidence && <p>Chưa có quan sát trực tiếp để tạo bản nháp công việc.</p>}
+          <p id={`${id}-partial-count`}>{emptyFrames.length ? 'Có nhận xét từ' : 'Đã phân tích'} {number.format(analysis.frames.length)}{partial ? `/${number.format(partial.expected_frames)}` : ''} khung hình.</p>
           <div id={`${id}-partial-failure`}>
             {failedFrames.map((frame) => <p key={frame.id}>Khung {frame.id} ({frameTime(frame.timestamp_ms)}) chưa phân tích được. {frameFailureReason(frame.error_code)}</p>)}
+            {emptyFrames.map((frame) => <p key={frame.id}>Khung {frame.id} ({frameTime(frame.timestamp_ms)}) không có quan sát được ghi nhận.</p>)}
+            {partial?.frame_warnings?.map((frame) => <p key={frame.id}>Khung {frame.id} ({frameTime(frame.timestamp_ms)}) có nhận xét thiếu mô tả đã được loại bỏ.</p>)}
             {remainingFrames > 0 && <p>Còn {number.format(remainingFrames)} khung hình chưa được xử lý.</p>}
           </div>
         </Alert> : <p className="field__hint">Đã phân tích {number.format(analysis.frames.length)} khung hình.</p>}
+        {noEvidence && <div className="work-actions"><Button onClick={onUseText}>Tạo công việc từ mô tả</Button></div>}
         <p className="field__hint">Các nhận xét chỉ dựa trên khung hình lấy mẫu. Âm thanh chưa được phân tích.</p>
         <dl className="ai-video-meta">
           <div><dt>Thời lượng</dt><dd>{frameTime(analysis.metadata.duration_ms)}</dd></div>
@@ -336,14 +350,15 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
         </dl>
         {preview && <VideoPreview url={preview} onDuration={() => {}} />}
         <p className="field__hint">Kết quả truy cập được đến {dateTimeLabel(analysis.expires_at)}.</p>
-        <ul className="ai-video-frames" aria-label="Khung hình đã phân tích">
+        {analysis.frames.length > 0 && <ul className="ai-video-frames" aria-label="Khung hình đã phân tích">
           {analysis.frames.map((frame) => <li key={frame.id}>{frame.id} · {frameTime(frame.timestamp_ms)}</li>)}
-        </ul>
+        </ul>}
         {analysis.synthesis_error_code && <Alert kind="error" title="Không tạo được bản nháp">{videoMessage(analysis.synthesis_error_code)}</Alert>}
-        <fieldset className="ai-video-fields" disabled={proposalLocked || !!analysis.synthesis_error_code || !!analysis.proposal_id}>
-          <legend className="sr-only">Chỉnh sửa phân tích và yêu cầu công việc</legend>
-          <p className="field__hint" role="status">Đã chọn {number.format(observations.length)} quan sát, chấp thuận {number.format(approvedSuggestions.length)} gợi ý.</p>
-          {(Object.keys(reviewGroups) as ReviewGroup[]).map((group) => <section key={group}
+        {(reviewable || analysis.observations.length > 0) && <FindingsLayout className="ai-video-fields"
+          disabled={reviewable && (proposalLocked || !!analysis.synthesis_error_code || !!analysis.proposal_id) ? true : undefined}>
+          {reviewable && <><legend className="sr-only">Chỉnh sửa phân tích và yêu cầu công việc</legend>
+            <p className="field__hint" role="status">Đã chọn {number.format(observations.length)} quan sát, chấp thuận {number.format(approvedSuggestions.length)} gợi ý.</p></>}
+          {(Object.keys(reviewGroups) as ReviewGroup[]).filter((group) => reviewable || grouped[group].length > 0).map((group) => <section key={group}
             className="ai-video-findings" aria-labelledby={`${id}-review-${group}`}>
             <h3 id={`${id}-review-${group}`}>{reviewGroups[group].label}</h3>
             {grouped[group].length === 0 && <p className="field__hint">{reviewGroups[group].empty}</p>}
@@ -357,7 +372,7 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
                   const frame = analysis.frames.find((candidate) => candidate.id === frameId)
                   return frame ? `${frameId} (${frameTime(frame.timestamp_ms)})` : frameId
                 }).join(', ')}</p>
-                {group !== 'verify' && <label className="ai-video-consent">
+                {reviewable && group !== 'verify' && <label className="ai-video-consent">
                   <input type="checkbox" checked={included[index] ?? false} aria-describedby={`${findingId} ${findingId}-frames`}
                     onChange={(event) => {
                       const checked = event.target.checked
@@ -369,7 +384,7 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
               </div>
             })}
           </section>)}
-          <section className="ai-video-findings" aria-labelledby={`${id}-requirements-heading`}>
+          {reviewable && <section className="ai-video-findings" aria-labelledby={`${id}-requirements-heading`}>
             <h3 id={`${id}-requirements-heading`}>Yêu cầu bổ sung của quản lý</h3>
             <FormField id={`${id}-requirements`} label="Nội dung yêu cầu" hint="Bỏ chọn quan sát sai rồi ghi nội dung thay thế tại đây. Không bắt buộc, tối đa 1.200 ký tự.">
               <textarea className="input" rows={3} maxLength={videoRequirementsMaxLength} value={requirements} onChange={(event) => { setRequirements(event.target.value); onTouched(true) }} />
@@ -378,24 +393,24 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
               <Input type="number" min={1} max={20} step={1} value={taskCount} onChange={(event) => { setTaskCount(event.target.value); onTouched(true) }} />
             </FormField>
             <TaskDeadlineInput id={`${id}-deadline`} label="Thời hạn chung" value={deadline} onChange={(value) => { setDeadline(value); onTouched(true) }} />
-          </section>
-          {partial && grouped.observed.length > 0 && <label className="ai-video-consent">
+          </section>}
+          {reviewable && partial && grouped.observed.length > 0 && <label className="ai-video-consent">
             <input type="checkbox" required checked={acceptedPartial} aria-describedby={`${id}-partial-count ${id}-partial-failure`}
               onChange={(event) => { setAcceptedPartial(event.target.checked); onTouched(true) }} />
             <span>Tôi chấp nhận dùng kết quả phân tích một phần để tạo bản nháp.</span>
           </label>}
-        </fieldset>
-        {!hasProposalInput && !analysis.proposal_id && <p className="field__hint">
+        </FindingsLayout>}
+        {reviewable && !hasProposalInput && !analysis.proposal_id && <p className="field__hint">
           Cần chọn ít nhất một quan sát trực tiếp từ các khung đã phân tích.
         </p>}
         <div className="work-actions">
-          {!analysis.synthesis_error_code && !analysis.proposal_id &&
+          {reviewable && !analysis.synthesis_error_code && !analysis.proposal_id &&
             <Button type="submit" busy={pending === 'propose'} disabled={!!pending || !availability?.enabled || !canPropose}>{proposalAttempt.current ? 'Gửi lại yêu cầu tạo bản nháp cũ' : 'Tạo bản nháp công việc'}</Button>}
-          {!hasProposalInput && !analysis.proposal_id && <Button variant="secondary" disabled={!!pending} onClick={onUseText}>Tạo công việc từ mô tả</Button>}
+          {reviewable && !hasProposalInput && !analysis.proposal_id && <Button variant="secondary" disabled={!!pending} onClick={onUseText}>Tạo công việc từ mô tả</Button>}
           {proposalAttempt.current && <Button variant="secondary" busy={pending === 'lookup'} disabled={!!pending} onClick={lookup}>Kiểm tra bản nháp trên máy chủ</Button>}
           <Button variant="ghost" disabled={!!pending} onClick={restart}>Chọn video khác</Button>
         </div>
-      </form>
+      </ResultLayout>
       : analysisId ? <Button variant="secondary" busy={pending === 'lookup'} onClick={lookup}>Tải lại kết quả phân tích</Button>
       : <form className="work-form" noValidate aria-label="Tải video mẫu" onSubmit={submitUpload}>
         <h2>Video mẫu</h2>
@@ -426,7 +441,11 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
           <span>Tôi có quyền chia sẻ các khung hình được lấy mẫu từ video này với Groq.</span>
         </label>
         <p className="field__hint">Máy chủ xử lý video tạm thời và chỉ gửi khung hình lấy mẫu đến Groq. Chọn video chưa gửi dữ liệu đi.</p>
-        <Button type="submit" busy={pending === 'upload'} disabled={!file || !share || !!pending || fileTooLong || !availability?.enabled}>{uploadAttempt.current ? 'Khôi phục yêu cầu phân tích' : 'Phân tích video bằng AI'}</Button>
+        {availability?.enabled && <p id={`${id}-frame-limit`} className="field__hint">
+          Hạn mức hiện tại cho phép tối đa {number.format(availability.max_frames_per_upload)} khung hình mỗi lần tải lên. Có thể ít hơn nếu hạn mức đang được sử dụng.
+        </p>}
+        <Button type="submit" busy={pending === 'upload'} aria-describedby={availability?.enabled ? `${id}-frame-limit` : undefined}
+          disabled={!file || !share || !!pending || fileTooLong || !availability?.enabled}>{uploadAttempt.current ? 'Khôi phục yêu cầu phân tích' : 'Phân tích video bằng AI'}</Button>
       </form>}
   </Card>
 }

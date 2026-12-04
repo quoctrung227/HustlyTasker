@@ -25,9 +25,9 @@ locks before each chargeable dispatch. See [AI MVP](AI_MVP.md).
 
 **HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
 
-The separately approved workspace0006/tasks0006 development rollout is complete;
-purge and scheduler activation remain unapproved. Permissions below did not change
-in rollout; [evidence and manual gate](TRASH_V1_ROLLOUT.md) are recorded separately.
+The separately approved workspace0006/tasks0006 development rollout is complete.
+Manual purge is enabled on development. Scheduler activation remains gated.
+[Current retention and dependency policy](TRASH_V1_DESIGN.md)
 Reuse current tenant governance rather than adding a role or staff
 bypass. SessionAuthentication/CSRF and service-side revalidation remain.
 
@@ -36,8 +36,8 @@ bypass. SessionAuthentication/CSRF and service-side revalidation remain.
 | Profile soft-delete/restore | Active legitimate Profile OWNER |
 | Workspace soft-delete/restore | Active legitimate Profile OWNER/ADMIN |
 | Task soft-delete/restore | Active Profile OWNER/ADMIN or effective Workspace ADMIN |
-| Any manual purge | Active Profile OWNER, explicit confirmation,720hours elapsed, enabled purge and no retention/FK blocker |
-| Periodic purge | Explicitly enabled command execution; same deadline/dependency checks and audit, no HTTP actor bypass |
+| Any manual purge | Active Profile OWNER, explicitly soft-deleted target, confirmation, enabled purge and no dependency hold. |
+| Periodic purge | Explicitly enabled command execution, 720-hour deadline, same dependency holds and system audit. |
 
 Normal business routes exclude explicit or inherited deletion; archive retains
 its existing separate read/lifecycle policy. Trash can expose only authorized
@@ -143,12 +143,14 @@ is excluded from self-notification and a revoked recipient gains no access.
 | Profile OWNER/ADMIN | Management over current readable Profile Workspaces or selected Workspace | Existing manager scope only | Scoped active/current/historical rows |
 | Profile MEMBER + selected Workspace ADMIN | Management in that exact Workspace | Existing Workspace manager scope | Same selected Workspace |
 | Ordinary member with all-Workspace selected | SELF, even if managing one Workspace | Only Tasks entitled by current existing pay rules | Own row only |
-| Profile MEMBER + Workspace MEMBER | SELF current responsibility/own approved credit | Current eligible assignment or managed Workspace amounts only; historical authorship alone grants no money | Own row only |
+| Profile MEMBER + Workspace MEMBER | Editor metrics for current active assignments in effective Editor Workspaces | Started `WORKING`/`REVIEW` estimates and own canonical `COMPLETED` snapshots while still assigned | `404` on employee list/detail |
 | Workspace VIEWER | SELF, where current Task-read eligibility exists | finance=null; no coworker amounts or money sorting | Own row only |
 | Revoked/inactive/foreign tenant | Existing scoped denial/404 | None | None |
 
-The all-Workspace SELF rule prevents a manager in one Workspace gaining coworkers'
-data in another. Current SQL authority predicates protect against a Profile or
+An all-Workspace request by an ordinary Profile Member remains personal.
+When that scope includes Editor membership, the summary includes only the
+workspaces where the User is an Editor. Selecting a managed Workspace grants
+management analytics in that specific Workspace. Current SQL authority predicates protect against a Profile or
 Workspace role downgrade between context resolution and query evaluation. SELF
 approval events and accepted KPI also require the current actor's uploader
 identity; a legacy assignment pointing to somebody else's approved work is not
@@ -236,6 +238,23 @@ That RBAC implementation made no schema/migration edit. The separately approved
 rollout above subsequently applied tasks.0005 only; it does not grant AI migration
 or production authority. HANDOVER records current rollout/preservation evidence;
 old test counts below remain historical.
+
+## Task access for Editor before and after Start — 2026-12-03
+
+| Actor in an authorized Workspace | Task list | Detail and related APIs | Start |
+|---|---|---|---|
+| Editor, current assignment `ASSIGNED` | Five fields and eligibility hint | `404` | Allowed in active Profile and Workspace |
+| Editor, current assignment `WORKING`, `REVIEW` or `COMPLETED` | Normal Task DTO | Existing role and field-level rules | Repeat rejected |
+| Editor, no current assignment | Excluded | `404` | `404` |
+| Profile Owner/Admin, Workspace Admin, Viewer | Existing role scope | Existing role scope and field-level rules | No implied Editor execution |
+
+The active assignment belongs to the authenticated User and the backend
+rechecks active memberships. SessionAuthentication, CSRF and effective Trash
+guards apply before access. Manager unassignment or transfer revokes the old
+Editor's access and does not transfer that Editor's start authorization. The
+same detail boundary applies to documents, compensation, discussion, review and
+submission reads. Editor self analytics exclude unstarted estimates. Generic
+assignment or removal notices may open the Task list. See [Task design](TASK_REASSIGN_ANALYTICS_V1.md).
 
 ## Historical Task brief authority — superseded compensation visibility
 

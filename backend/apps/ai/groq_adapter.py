@@ -63,7 +63,7 @@ class GroqRateLimitedError(AIError):
 
 
 class GroqInvalidFrameObservations(ReportedProviderError):
-    """Groq supplied valid usage for a matched frame with invalid findings."""
+    """Groq supplied valid usage for a frame with invalid observation content."""
 
 
 def _wire_schema(schema):

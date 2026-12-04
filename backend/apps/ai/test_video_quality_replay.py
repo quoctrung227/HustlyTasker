@@ -31,6 +31,7 @@ VERIFIED_DRAFT = {
         "description": "Dựng intro 6 giây. Giữ hình vuông vàng bên phải và thêm phụ đề.",
         "priority": "HIGH",
         "estimated_hours": None,
+        "completion_refs": ["O1", "MEDIA"],
     }],
     "assumptions": [],
     "warnings": [],
@@ -65,6 +66,7 @@ class VideoQualityReplayTests(VideoData, APITestCase):
             output, inputs, outputs = self.vision, 908, 303
         else:
             self.assertEqual(doc["model"], GROQ_MODEL)
+            self.assertEqual(doc["response_format"]["json_schema"]["name"], "hustlytasker_video_task_plan_v2")
             self.synthesis_wire = json.loads(doc["messages"][1]["content"])
             output, inputs, outputs = self.draft, 726, 512
         return GroqTransportResponse(200, json.dumps({
@@ -87,6 +89,8 @@ class VideoQualityReplayTests(VideoData, APITestCase):
         return patch("apps.ai.governance.timezone.now", return_value=first.dispatched_at + timedelta(seconds=61))
 
     def test_historical_motion_and_font_claims_are_downgraded_and_original_draft_rejected(self):
+        for task in self.draft["tasks"]:
+            task["completion_refs"] = ["O1"]
         analysis = self.analysis()
         findings = analysis["observations"]
         for phrase in ("chuyển động dọc", "monospace", "trượt lên"):
@@ -123,6 +127,7 @@ class VideoQualityReplayTests(VideoData, APITestCase):
             "category": "PRODUCTION", "certainty": "INFERRED", "description": TECHNIQUE,
         })
         self.draft = deepcopy(VERIFIED_DRAFT)
+        self.draft["tasks"][0]["completion_refs"] = ["O1", "P1", "MANAGER", "MEDIA"]
         self.draft["tasks"][0]["description"] += " Xuất ở 24 fps."
         analysis = self.analysis()
         findings = analysis["observations"]
@@ -146,12 +151,18 @@ class VideoQualityReplayTests(VideoData, APITestCase):
             self.assertFalse(Task.objects.exists())
             payload = proposal.data["payload"]
             self.assertIsNone(payload["tasks"][0]["estimated_hours"])
+            description = payload["tasks"][0]["description"]
+            self.assertIn("Tiêu chí hoàn thành", description)
+            self.assertIn(f"Khớp với quan sát F1 «{observed['description']}»", description)
+            self.assertIn(f"Thực hiện gợi ý đã duyệt F1 «{TECHNIQUE}»", description)
+            self.assertNotIn("completion_refs", payload["tasks"][0])
             payload["tasks"][0]["estimated_hours"] = "3.25"
             key = uuid4()
             self.assertEqual(self.confirm(proposal.data, key=key, payload=payload).status_code, 201)
             self.assertEqual(self.confirm(proposal.data, key=key, payload=payload).status_code, 200)
 
         self.assertEqual(Task.objects.get().estimated_hours, Decimal("3.25"))
+        self.assertEqual(Task.objects.get().description, description)
         self.assertFalse(TaskAssignment.objects.exists())
         self.assertEqual(self.send.call_count, 2)
 
@@ -169,3 +180,11 @@ class VideoQualityReplayTests(VideoData, APITestCase):
         self.assertNotEqual(retrieved["certainty"], "OBSERVED")
         row.refresh_from_db()
         self.assertIn(claim, row.result["observations"])
+
+    def test_new_synthesis_requires_explicitly_selected_observations(self):
+        analysis = self.analysis()
+        result = self.client.post(self.video_url("propose", analysis_id=analysis["id"]),
+                                  {"task_count": 1, "requirements": "Thêm phụ đề."},
+                                  format="json", HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual((result.status_code, set(result.data["fields"])), (400, {"observations"}))
+        self.send.assert_called_once()

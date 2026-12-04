@@ -7,7 +7,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, connection, models, transaction
-from django.db.models import Q, Value
+from django.db.models import F, Q, Value
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -235,16 +235,18 @@ def _foreign_reference(scope):
     return _safe_dependency_check(_inspect_foreign_reference, scope)
 
 
-def purge_blockers(obj, *, scope=None, now=None, check_references=True, evaluate_disabled=False):
+def purge_blockers(obj, *, scope=None, now=None, automatic=False, check_references=True, evaluate_disabled=False):
     now = now or timezone.now()
     scope = scope or _scope(obj)
     plans = scope["plans"]
     blockers = []
     if getattr(settings, "TRASH_PURGE_ENABLED", False) is not True:
         blockers.append(_block("PURGE_DISABLED", "Xóa vĩnh viễn chưa được bật; cần Owner phê duyệt riêng."))
-    if obj.deleted_at is None or obj.purge_after is None or now < obj.purge_after:
+    if obj.deleted_at is None or obj.purge_after is None:
+        blockers.append(_block("NOT_DELETED", "Chỉ có thể xóa vĩnh viễn mục đã chuyển vào Thùng rác."))
+    elif automatic and now < obj.purge_after:
         blockers.append(_block("RETENTION_NOT_ELAPSED", "Chưa đủ 30 ngày kể từ thời điểm xóa ban đầu."))
-    elif any(model.objects.filter(pk__in=plans[model], deleted_at__isnull=False, purge_after__gt=now).exists() for model in (Task, Workspace, Profile)):
+    elif automatic and any(model.objects.filter(pk__in=plans[model], deleted_at__isnull=False, purge_after__gt=now).exists() for model in (Task, Workspace, Profile)):
         blockers.append(_block("RETENTION_NOT_ELAPSED", "Còn đối tượng con có thời hạn lưu trữ chưa kết thúc."))
     # Any Review is protected in V1, including pending decisions and revision
     # feedback. The absence of a recorded amount is not permission to erase it.
@@ -260,21 +262,41 @@ def purge_blockers(obj, *, scope=None, now=None, check_references=True, evaluate
         blockers.append(_block("INVITATION_RETENTION", "Còn lần gửi email chưa có kết quả; cần xử lý riêng."))
     if _safe_dependency_check(_ai_references, scope):
         blockers.append(_block("AI_DEPENDENCY", "Còn dữ liệu hoặc tham chiếu phục hồi AI cần được bảo toàn."))
-    # Execution checks every reverse FK. Preview does the same only when due and
-    # enabled; a disabled preview is never represented as an executable plan.
-    can_check = not any(row["code"] == "RETENTION_NOT_ELAPSED" for row in blockers) and (evaluate_disabled or not any(row["code"] == "PURGE_DISABLED" for row in blockers))
-    if check_references and can_check and _foreign_reference(scope):
-        blockers.append(_block("UNKNOWN_REFERENCE", "Còn tham chiếu ngoài phạm vi xóa hoặc ràng buộc chưa xử lý an toàn."))
+    # Manual eligibility has no age gate. Automatic runs also require maturity.
+    blocked_codes = {row["code"] for row in blockers}
+    can_check = not blocked_codes.intersection({"NOT_DELETED", "RETENTION_NOT_ELAPSED"}) and (
+        evaluate_disabled or "PURGE_DISABLED" not in blocked_codes
+    )
+    if check_references and can_check:
+        cross_workspace_parent = Task.objects.filter(
+            pk__in=plans[Task], parent__isnull=False,
+        ).exclude(workspace_id=F("parent__workspace_id")).exists()
+        if cross_workspace_parent or _foreign_reference(scope):
+            blockers.append(_block("UNKNOWN_REFERENCE", "Còn tham chiếu ngoài phạm vi xóa hoặc ràng buộc chưa xử lý an toàn."))
     return blockers
 
 
 def item_data(obj, actor):
     now = timezone.now()
-    scope = _scope(obj)
-    member = membership_for(actor, scope["profile_id"])
+    profile_id = profile_id_for(obj)
+    workspace_id = obj.workspace_id if isinstance(obj, Task) else (obj.pk if isinstance(obj, Workspace) else None)
+    member = membership_for(actor, profile_id)
     allowed = can_manage(actor, obj, membership=member)
     restore_blocker = _restore_blocker(obj, now)
-    blockers = purge_blockers(obj, scope=scope, now=now)
+    counts = {}
+    try:
+        scope = _scope(obj)
+    except TrashConflict as exc:
+        # An unsafe scope cannot be counted or mutated. Keep the other rows on
+        # the page visible and avoid exposing counts from an unrelated scope.
+        restore_blocker = restore_blocker or exc.code
+        blockers = exc.blockers
+    else:
+        counts = _counts(scope)
+        try:
+            blockers = purge_blockers(obj, scope=scope, now=now)
+        except TrashConflict as exc:
+            blockers = exc.blockers
     owner = bool(member and member.role == ProfileMembership.Role.OWNER)
     if not owner:
         blockers.insert(0, _block("OWNER_REQUIRED", "Chỉ Owner tổ chức được xóa vĩnh viễn."))
@@ -285,12 +307,12 @@ def item_data(obj, actor):
     return {
         "id": str(obj.pk), "object_type": obj.__class__.__name__.upper(),
         "title": obj.title if isinstance(obj, Task) else obj.name,
-        "profile_id": str(scope["profile_id"]),
-        "workspace_id": str(scope["workspace_id"]) if scope["workspace_id"] else None,
+        "profile_id": str(profile_id),
+        "workspace_id": str(workspace_id) if workspace_id else None,
         "parent_id": str(obj.parent_id) if isinstance(obj, Task) and obj.parent_id else None,
         "deleted_by": {"display_name": name}, "deleted_at": obj.deleted_at,
         "purge_after": obj.purge_after, "days_remaining": max(0, ceil((obj.purge_after-now).total_seconds()/86400)) if obj.purge_after else 0,
-        "parent_deleted": _parent_deleted(obj), "affected_counts": _counts(scope),
+        "parent_deleted": _parent_deleted(obj), "affected_counts": counts,
         "can_restore": bool(allowed and obj.deleted_at and restore_blocker is None),
         "can_purge": bool(allowed and owner and not blockers),
         "restore_blocker": restore_blocker, "purge_blockers": blockers,
@@ -348,8 +370,6 @@ def mutate(*, actor, object_type, object_id, action, confirm=False, confirmation
             raise TenantAccessNotFound()
         workspace.profile = profile
     member = None if automatic else membership_for(actor, profile.pk, lock=True)
-    if not automatic and (member is None or not can_manage(actor, probe, membership=member)):
-        raise TenantAccessNotFound()
     if isinstance(probe, Profile):
         obj = profile
     else:
@@ -358,6 +378,8 @@ def mutate(*, actor, object_type, object_id, action, confirm=False, confirmation
             raise TenantAccessNotFound()
         if isinstance(obj, Task):
             obj.workspace = workspace
+    if not automatic and (member is None or not can_manage(actor, obj, membership=member)):
+        raise TenantAccessNotFound()
     now = timezone.now()
     if action == "delete":
         if obj.deleted_at is not None:
@@ -386,7 +408,7 @@ def mutate(*, actor, object_type, object_id, action, confirm=False, confirmation
     if not automatic and (confirm is not True or (not isinstance(obj, Task) and confirmation_name != obj.name)):
         raise ValidationError({"confirmation_name": ["Nhập đúng tên đối tượng và xác nhận xóa vĩnh viễn."]})
     scope = _scope(obj)
-    blockers = purge_blockers(obj, scope=scope, now=now)
+    blockers = purge_blockers(obj, scope=scope, now=now, automatic=automatic)
     if blockers:
         raise TrashConflict(blockers[0]["code"], "Chưa thể xóa vĩnh viễn; dữ liệu vẫn được bảo toàn.", blockers=blockers)
     _audit(actor, obj, "purged", scope, automatic=automatic)

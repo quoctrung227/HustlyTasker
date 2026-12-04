@@ -51,7 +51,7 @@ def discussion_fixture(namespace):
     result["foreign_workspace"] = Workspace.objects.create(
         profile=result["foreign_profile"], owner=result["foreign_owner"], name="Foreign October", period=date(2026, 10, 1),
     )
-    task = result["task"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion root")
+    task = result["task"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion root", status=Task.Status.WORKING)
     result["child"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion child", parent=task)
     result["sibling_task"] = Task.objects.create(workspace=result["sibling"], created_by=result["owner"], title="Other month")
     result["foreign_task"] = Task.objects.create(workspace=result["foreign_workspace"], created_by=result["foreign_owner"], title="Other tenant")
@@ -99,6 +99,8 @@ class TaskCommentTests(APITestCase):
         self.assertEqual((self.task.status, self.task.priority, self.task.deadline, self.task.parent_id), before)
 
     def test_subtask_uses_same_comment_api_without_leaking_parent_comments(self):
+        Task.objects.filter(pk=self.child.pk).update(status=Task.Status.WORKING)
+        TaskAssignment.objects.create(task=self.child, user=self.editor)
         response = self.post(task=self.child)
         self.assertEqual(response.status_code, 201)
         self.assertEqual(str(response.data["task_id"]), str(self.child.id))
@@ -137,7 +139,7 @@ class TaskCommentTests(APITestCase):
         self.assertTrue(all(row["author_profile_membership_id"] for row in response.data["results"]))
 
     def test_existing_managers_and_editors_can_create(self):
-        for actor in (self.owner, self.admin, self.manager, self.editor, self.peer):
+        for actor in (self.owner, self.admin, self.manager, self.editor):
             with self.subTest(actor=actor.pk):
                 self.client.force_login(actor)
                 self.assertEqual(self.post().status_code, 201)
@@ -170,8 +172,10 @@ class TaskCommentTests(APITestCase):
 
     def test_another_editor_cannot_edit_or_delete_comment(self):
         self.client.force_login(self.peer)
-        self.assertEqual(self.client.patch(self.url(self.comment), {"content": "Peer rewrite"}, format="json").status_code, 403)
-        self.assertEqual(self.client.delete(self.url(self.comment)).status_code, 403)
+        self.assertEqual(self.client.get(self.url(self.comment)).status_code, 404)
+        self.assertEqual(self.post().status_code, 404)
+        self.assertEqual(self.client.patch(self.url(self.comment), {"content": "Peer rewrite"}, format="json").status_code, 404)
+        self.assertEqual(self.client.delete(self.url(self.comment)).status_code, 404)
 
     def test_author_soft_delete_retains_internal_body_and_returns_tombstones(self):
         self.assertEqual(self.client.delete(self.url(self.comment)).status_code, 204)
@@ -257,6 +261,9 @@ class TaskCommentTests(APITestCase):
         ProfileMembership.objects.create(profile=self.profile, user=self.staff, role="MEMBER")
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.staff, role="MEMBER")
         self.client.force_login(self.staff)
+        self.assertEqual(self.post().status_code, 404)
+        TaskAssignment.objects.filter(task=self.task, is_active=True).update(is_active=False)
+        TaskAssignment.objects.create(task=self.task, user=self.staff)
         self.assertEqual(self.post().status_code, 201)
 
     def test_archived_workspace_and_profile_allow_history_but_no_mutation(self):

@@ -140,7 +140,7 @@ test.describe('Invitation V2 — real React/Django and owned PostgreSQL, fake ma
     await expect(dialog.getByRole('radio')).toHaveCount(5)
     await dialog.getByLabel('Tìm tài khoản', { exact: true }).fill('no-such-invitation-account')
     await expect(dialog.getByRole('radio')).toHaveCount(0)
-    await expect(dialog.getByText('Không có tài khoản phù hợp. Thử tên hoặc username khác.', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Không có tài khoản phù hợp. Thử tên hiển thị hoặc tên đăng nhập khác.', { exact: true })).toBeVisible()
     await dialog.getByLabel('Tìm tài khoản', { exact: true }).fill('fixture_v2_recipient')
     const choice = dialog.getByRole('radio', { name: /fixture_v2_recipient/ })
     await expect(choice).toBeVisible()

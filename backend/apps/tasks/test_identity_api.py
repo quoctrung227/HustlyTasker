@@ -124,6 +124,14 @@ class TaskIdentityApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         return {str(item["profile_membership_id"]): item for item in response.data["results"]}
 
+    def listed_tasks(self, *, workspace=None, profile=None):
+        response = self.client.get(self.task_url("task-list", workspace=workspace, profile=profile))
+        self.assertEqual(response.status_code, 200)
+        return {row["id"]: row for row in response.data["results"]}
+
+    def assigned_preview(self):
+        return self.listed_tasks()[str(self.task.pk)]
+
     def assert_start_denied(self, expected_status):
         before = AuditLog.objects.count()
         response = self.client.post(self.task_url("task-start"), {}, format="json")
@@ -140,31 +148,36 @@ class TaskIdentityApiTests(APITestCase):
             (self.other_profile, self.other_workspace, self.other_task, self.other_membership),
         ):
             with self.subTest(profile=profile.id):
-                response = self.client.get(self.task_url(task=task, workspace=workspace, profile=profile))
+                row = self.listed_tasks(workspace=workspace, profile=profile)[str(task.pk)]
+                self.assertIs(row["can_start"], True)
+                self.assertEqual(set(row["active_assignment"]), {"display_name"})
+                response = self.client.post(self.task_url("task-start", task=task, workspace=workspace, profile=profile), {}, format="json")
                 self.assertEqual(response.status_code, 200)
-                self.assertIs(response.data["can_start"], True)
+                self.assertIs(response.data["can_start"], False)
                 self.assertEqual(str(response.data["active_assignment"]["profile_membership_id"]), str(membership.id))
                 self.assertNotEqual(str(membership.id), str(self.users["editor"].id))
 
-    def test_request_specific_hint_is_consistent_on_list_detail_and_direct_children(self):
+    def test_start_hint_appears_on_list_while_detail_and_direct_children_are_hidden(self):
         self.login()
         listing = self.client.get(self.task_url("task-list"))
         detail = self.client.get(self.task_url())
         children = self.client.get(self.task_url("task-subtask-list"))
-        self.assertEqual([listing.status_code, detail.status_code, children.status_code], [200, 200, 200])
+        self.assertEqual([listing.status_code, detail.status_code, children.status_code], [200, 404, 404])
+        self.assertEqual(len(listing.data["results"]), 2)
         self.assertTrue(all(row["can_start"] is True for row in listing.data["results"]))
-        self.assertIs(detail.data["can_start"], True)
-        self.assertEqual([str(row["id"]) for row in children.data["results"]], [str(self.child.id)])
-        self.assertIs(children.data["results"][0]["can_start"], True)
 
     def test_owner_admin_manager_viewer_and_non_assignee_have_no_start_hint(self):
-        for name in ("owner", "admin", "manager", "viewer", "second-editor"):
+        for name in ("owner", "admin", "manager", "viewer"):
             with self.subTest(actor=name):
                 self.login(name)
                 response = self.client.get(self.task_url())
                 self.assertEqual(response.status_code, 200)
                 self.assertIs(response.data["can_start"], False)
                 self.assert_start_denied(403)
+        self.login("second-editor")
+        self.assertEqual(self.listed_tasks(), {})
+        self.assertEqual(self.client.get(self.task_url()).status_code, 404)
+        self.assert_start_denied(404)
 
     def test_staff_flag_grants_no_tenant_access(self):
         self.login("staff-outsider")
@@ -185,11 +198,11 @@ class TaskIdentityApiTests(APITestCase):
 
     def test_staff_editor_still_requires_their_own_assignment(self):
         self.login("staff-editor")
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
-        self.assert_start_denied(403)
+        self.assertEqual(self.listed_tasks(), {})
+        self.assert_start_denied(404)
         TaskAssignment.objects.filter(task=self.task).update(is_active=False)
         TaskAssignment.objects.create(task=self.task, user=self.users["staff-editor"])
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         response = self.client.post(self.task_url("task-start"), {}, format="json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Task.Status.WORKING)
@@ -205,7 +218,7 @@ class TaskIdentityApiTests(APITestCase):
                 self.assertIs(TaskReadSerializer(self.task, context=context).data["can_start"], False)
 
     def test_unknown_client_identity_or_hint_fields_cannot_authorize_start(self):
-        self.login("second-editor")
+        self.login()
         response = self.client.post(self.task_url("task-start"), {
             "can_start": True,
             "user_id": str(self.users["editor"].id),
@@ -217,11 +230,11 @@ class TaskIdentityApiTests(APITestCase):
 
     def test_assignment_inactive_or_removed_makes_the_hint_false(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         self.assignment.is_active = False
         self.assignment.save(update_fields=("is_active",))
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
-        self.assert_start_denied(403)
+        self.assertNotIn(str(self.task.pk), self.listed_tasks())
+        self.assert_start_denied(404)
 
     def test_all_non_assigned_task_states_have_false_hint_and_conflict_on_start(self):
         self.login()
@@ -231,16 +244,20 @@ class TaskIdentityApiTests(APITestCase):
             with self.subTest(state=state):
                 Task.objects.filter(pk=self.task.id).update(status=state)
                 response = self.client.get(self.task_url())
-                self.assertEqual(response.status_code, 200)
-                self.assertIs(response.data["can_start"], False)
                 denied = self.client.post(self.task_url("task-start"), {}, format="json")
-                self.assertEqual(denied.status_code, 409)
+                if state in (Task.Status.PENDING, Task.Status.CANCELLED):
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(denied.status_code, 404)
+                else:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIs(response.data["can_start"], False)
+                    self.assertEqual(denied.status_code, 409)
                 self.task.refresh_from_db()
                 self.assertEqual(self.task.status, state)
 
     def test_start_success_has_a_current_false_hint_and_repeat_conflicts(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         response = self.client.post(self.task_url("task-start"), {}, format="json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], Task.Status.WORKING)
@@ -249,28 +266,28 @@ class TaskIdentityApiTests(APITestCase):
 
     def test_revoked_profile_membership_invalidates_a_previously_true_hint(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         ProfileMembership.objects.filter(pk=self.memberships["editor"].id).update(is_active=False)
         self.assertEqual(self.client.get(self.task_url()).status_code, 404)
         self.assert_start_denied(404)
 
     def test_revoked_workspace_membership_invalidates_a_previously_true_hint(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         WorkspaceMember.objects.filter(pk=self.workspace_memberships["editor"].id).update(is_active=False)
         self.assertEqual(self.client.get(self.task_url()).status_code, 404)
         self.assert_start_denied(404)
 
     def test_inactive_user_cannot_reuse_a_true_hint_or_session(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         User.objects.filter(pk=self.users["editor"].id).update(is_active=False)
         self.assertEqual(self.client.get(self.task_url()).status_code, 403)
         self.assert_start_denied(403)
 
     def test_role_change_and_reassignment_invalidate_previously_true_hints(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         WorkspaceMember.objects.filter(pk=self.workspace_memberships["editor"].id).update(role=WorkspaceMember.Role.VIEWER)
         self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
         self.assert_start_denied(403)
@@ -278,21 +295,21 @@ class TaskIdentityApiTests(APITestCase):
         self.assignment.is_active = False
         self.assignment.save(update_fields=("is_active",))
         TaskAssignment.objects.create(task=self.task, user=self.users["second-editor"])
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
-        self.assert_start_denied(403)
+        self.assertNotIn(str(self.task.pk), self.listed_tasks())
+        self.assert_start_denied(404)
 
     def test_archived_workspace_denies_start_after_a_true_hint(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         Workspace.objects.filter(pk=self.workspace.id).update(status=Workspace.Status.ARCHIVED)
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
+        self.assertIs(self.assigned_preview()["can_start"], False)
         self.assert_start_denied(403)
 
     def test_archived_profile_denies_start_after_a_true_hint(self):
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         Profile.objects.filter(pk=self.profile.id).update(status=Profile.Status.ARCHIVED)
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], False)
+        self.assertIs(self.assigned_preview()["can_start"], False)
         self.assert_start_denied(403)
 
     def test_hint_and_start_cannot_cross_profile_or_workspace_nesting(self):
@@ -325,7 +342,7 @@ class TaskIdentityApiTests(APITestCase):
     def test_start_requires_csrf_even_when_a_read_hint_is_true(self):
         self.client = APIClient(enforce_csrf_checks=True)
         self.login()
-        self.assertIs(self.client.get(self.task_url()).data["can_start"], True)
+        self.assertIs(self.assigned_preview()["can_start"], True)
         self.assert_start_denied(403)
 
     def test_anonymous_cannot_read_task_identity_or_assignment_roster(self):

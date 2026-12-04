@@ -23,6 +23,7 @@ from apps.ai.validation import _strict_json, validate_feedback_input
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_CASES = 1000
 IDENTIFIER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}\Z")
+MODEL_IDENTIFIER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]*(?:/[a-zA-Z0-9][a-zA-Z0-9._-]*)?\Z")
 TASK_REF = re.compile(r"item_[1-9][0-9]{0,2}\Z")
 FEEDBACK_LIMITS = ValidationLimits()
 SCOPE = Scope(UUID(int=1), UUID(int=2), UUID(int=3))
@@ -198,7 +199,7 @@ def evaluate(manifest, outputs, validator, mode):
     shape(outputs, ("mode", "model", "results"))
     require(outputs["mode"] == mode, "RESULT_MODE_MISMATCH")
     model = outputs["model"]
-    require(type(model) is str and IDENTIFIER.fullmatch(model), "INVALID_MODEL_LABEL")
+    require(type(model) is str and len(model) <= 64 and MODEL_IDENTIFIER.fullmatch(model), "INVALID_MODEL_LABEL")
     cases = indexed(manifest["cases"])
     results = indexed(outputs["results"])
     require(cases and set(results) <= set(cases), "EMPTY_MANIFEST_OR_UNKNOWN_RESULT_CASE")

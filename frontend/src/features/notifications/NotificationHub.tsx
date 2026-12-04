@@ -25,6 +25,10 @@ const eventLabels: Record<AppNotification['event_type'], { title: string; messag
   PROFILE_INVITED: { title: 'Lời mời tham gia tổ chức', message: 'Bạn được mời tham gia một tổ chức.' },
 }
 
+export function notificationEventTitle(event: AppNotification['event_type']) {
+  return eventLabels[event].title
+}
+
 export function NotificationFeed(props: { userId: string; preview?: boolean; onNavigate?: () => void }) {
   return <ScopedNotificationFeed key={props.userId} {...props} />
 }
@@ -74,6 +78,7 @@ function ScopedNotificationFeed({ userId, preview = false, onNavigate }: { userI
     {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : query.isPending || query.isFetching ? <PageSkeleton label="Đang tải thông báo…" /> : !rows?.length ? <EmptyState title="Chưa có thông báo" description="Các cập nhật bạn được phép xem sẽ xuất hiện tại đây." /> : <>
       <ul className="notification-list">{rows.map((item) => {
         const label = eventLabels[item.event_type]
+        const taskPath = item.target_type === 'PROFILE_INVITATION' ? null : notificationTaskPath(item)
         return <li key={item.id}><Card className={`notification-item${item.is_read ? '' : ' notification-item--unread'}`}><article aria-label={label.title}>
         <div className="collaboration-meta"><span className="collaboration-status">{item.is_read ? 'Đã đọc' : 'Chưa đọc'}</span><time dateTime={item.created_at}>{dateTimeLabel(item.created_at)}</time></div>
         <h3>{label.title}</h3><p className="notification-message">{label.message}</p>
@@ -83,7 +88,7 @@ function ScopedNotificationFeed({ userId, preview = false, onNavigate }: { userI
         </>}
         <div className="work-actions">{item.target_type === 'PROFILE_INVITATION'
           ? <Link className="text-link" to={`/invitations/${item.invitation_id}`} onClick={onNavigate}>Xem lời mời</Link>
-          : <Link className="text-link" to={notificationTaskPath(item)} onClick={onNavigate}>Mở công việc</Link>}
+          : taskPath && <Link className="text-link" to={taskPath} onClick={onNavigate}>{taskPath.endsWith('/tasks') ? 'Xem danh sách công việc' : 'Mở công việc'}</Link>}
           {!item.is_read && <Button variant="secondary" busy={busyId === item.id} disabled={!!busyId} onClick={() => void markRead(item)}>Đánh dấu đã đọc</Button>}</div>
       </article></Card></li>
       })}</ul>

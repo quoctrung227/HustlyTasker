@@ -3,11 +3,14 @@ import io
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone as datetime_timezone
+from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError, IntegrityError, close_old_connections, connection, transaction
@@ -217,20 +220,55 @@ class TrashApiServiceTests(TrashFixture, TestCase):
         self.assertIsNotNone(task.deleted_at)
 
     def test_purge_defaults_disabled_and_does_not_mutate(self):
-        task = self.age(self.task())
+        task = self.action(self.task(), "delete")
         with override_settings(TRASH_PURGE_ENABLED=False):
             response = self.client.post(self.url(task, "purge"), {"confirm": True}, format="json")
         self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["code"], "PURGE_DISABLED")
         self.assertTrue(Task.objects.filter(pk=task.pk).exists())
 
     @override_settings(TRASH_PURGE_ENABLED=True)
-    def test_purge_before_thirty_days_blocked_and_owner_only(self):
-        task = self.task()
-        self.action(task, "delete")
-        self.assertEqual(self.client.post(self.url(task, "purge"), {"confirm": True}, format="json").status_code, 409)
-        self.age(task)
+    def test_owner_may_purge_immediately_and_on_either_side_of_deadline(self):
+        fresh_task = self.action(self.task(), "delete")
+        self.assertLess(timezone.now(), fresh_task.purge_after)
+        for task in (fresh_task, self.age(self.task(), days=12), self.age(self.task(), days=31)):
+            with self.subTest(task=task.pk):
+                self.assertTrue(item_data(task, self.owner)["can_purge"])
+                self.assertEqual(self.client.post(self.url(task, "purge"), {"confirm": True}, format="json").status_code, 204)
+                self.assertEqual(self.client.post(self.url(task, "purge"), {"confirm": True}, format="json").status_code, 404)
+                audit = AuditLog.objects.get(action="task.purged", entity_id=task.pk)
+                self.assertEqual(audit.user_id, self.owner.pk)
+                self.assertFalse(audit.metadata["automatic"])
+
+    @override_settings(TRASH_PURGE_ENABLED=True)
+    def test_manual_purge_checks_owner_and_current_workspace_scope(self):
+        task = self.action(self.task(), "delete")
+        sibling = Workspace.objects.create(
+            profile=self.profile, owner=self.owner, name="Sibling Workspace", period=date(2026, 12, 1),
+        )
+        sibling_task = self.action(self.task(workspace=sibling), "delete")
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.client.post(self.url(task, "purge"), {"confirm": True}, format="json").status_code, 403)
+        self.client.force_authenticate(self.manager)
+        self.assertEqual(self.client.post(self.url(task, "purge"), {"confirm": True}, format="json").status_code, 403)
+        self.assertEqual(self.client.post(self.url(sibling_task, "purge"), {"confirm": True}, format="json").status_code, 404)
+        self.assertEqual(Task.objects.filter(pk__in=(task.pk, sibling_task.pk)).count(), 2)
+
+    @override_settings(TRASH_PURGE_ENABLED=True)
+    def test_manual_purge_rejects_active_objects_and_effectively_deleted_children(self):
+        for obj in (self.task(), self.workspace, self.profile):
+            payload = {"confirm": True}
+            if not isinstance(obj, Task):
+                payload["confirmation_name"] = obj.name
+            response = self.client.post(self.url(obj, "purge"), payload, format="json")
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.data["code"], "NOT_DELETED")
+        child = self.task()
+        self.action(self.workspace, "delete")
+        response = self.client.post(self.url(child, "purge"), {"confirm": True}, format="json")
+        self.assertEqual(response.data["code"], "NOT_DELETED")
+        self.assertTrue(Task.objects.filter(pk=child.pk).exists())
+        self.assertFalse(AuditLog.objects.filter(action__endswith=".purged").exists())
 
     @override_settings(TRASH_PURGE_ENABLED=True)
     def test_exact_name_and_literal_confirmation_required(self):
@@ -243,15 +281,30 @@ class TrashApiServiceTests(TrashFixture, TestCase):
     def test_clean_subtree_purge_orders_protected_children_and_retains_audit_users(self):
         parent = self.task()
         child = self.task(parent=parent)
-        TaskComment.objects.create(task=child, user=self.editor, content="Synthetic comment")
-        TaskAssignment.objects.create(task=child, user=self.editor)
-        Deliverable.objects.create(task=child, uploaded_by=self.editor, file_url="https://example.test/result", revision=1)
+        comment = TaskComment.objects.create(task=child, user=self.editor, content="Synthetic comment")
+        assignment = TaskAssignment.objects.create(task=child, user=self.editor)
+        other_task = self.task()
+        other_notice = self.notice(other_task)
+        legacy_notice = Notification.objects.create(user=self.editor, title="Legacy", message="No target")
         notice = self.notice(child)
         audit_id = notice.event_id
         self.age(parent)
-        self.action(parent, "purge", confirm=True)
+        with TemporaryDirectory() as temporary, override_settings(MEDIA_ROOT=temporary):
+            file_name = default_storage.save("shared-deliverable.mp4", ContentFile(b"synthetic video"))
+            # A legacy file_url can look like a local path. It still grants no
+            # ownership of the file, which a surviving Deliverable may share.
+            deliverable = Deliverable.objects.create(task=child, uploaded_by=self.editor, file_url=file_name, revision=1)
+            other_deliverable = Deliverable.objects.create(task=other_task, uploaded_by=self.editor, file_url=file_name, revision=1)
+            self.action(parent, "purge", confirm=True)
+            with default_storage.open(file_name) as file:
+                self.assertEqual(file.read(), b"synthetic video")
         self.assertFalse(Task.objects.filter(pk__in=(parent.pk, child.pk)).exists())
+        self.assertFalse(TaskAssignment.objects.filter(pk=assignment.pk).exists())
+        self.assertFalse(TaskComment.objects.filter(pk=comment.pk).exists())
+        self.assertFalse(Deliverable.objects.filter(pk=deliverable.pk).exists())
+        self.assertTrue(Deliverable.objects.filter(pk=other_deliverable.pk, file_url=file_name).exists())
         self.assertFalse(Notification.objects.filter(pk=notice.pk).exists())
+        self.assertEqual(Notification.objects.filter(pk__in=(other_notice.pk, legacy_notice.pk)).count(), 2)
         self.assertTrue(AuditLog.objects.filter(pk=audit_id).exists())
         self.assertTrue(AuditLog.objects.filter(action="task.purged", entity_id=parent.pk).exists())
         self.assertEqual(User.objects.count(), 6)
@@ -332,6 +385,38 @@ class TrashApiServiceTests(TrashFixture, TestCase):
         self.assertEqual(json.loads(out.getvalue())["purged"], 0)
 
     @override_settings(TRASH_PURGE_ENABLED=True)
+    def test_automatic_purge_uses_exact_deadline_and_records_system_audit(self):
+        task = self.age(self.task())
+        older = self.age(self.task(), days=32)
+        before = task.purge_after - timedelta(microseconds=1)
+        with patch("apps.trash.services.timezone.now", return_value=before):
+            with self.assertRaises(TrashConflict) as caught:
+                mutate(actor=None, object_type="TASK", object_id=task.pk, action="purge", automatic=True)
+            self.assertEqual(caught.exception.code, "RETENTION_NOT_ELAPSED")
+            self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+        with patch("apps.trash.services.timezone.now", return_value=task.purge_after):
+            call_command("purge_trash", execute=True, stdout=io.StringIO())
+        for removed in (task, older):
+            self.assertFalse(Task.objects.filter(pk=removed.pk).exists())
+            audit = AuditLog.objects.get(action="task.purged", entity_id=removed.pk)
+            self.assertIsNone(audit.user_id)
+            self.assertTrue(audit.metadata["automatic"])
+
+    @override_settings(TRASH_PURGE_ENABLED=True)
+    def test_automatic_purge_rechecks_restored_row_after_lock_even_with_stale_probe(self):
+        task = self.age(self.task())
+        before = task.purge_after - timedelta(microseconds=1)
+        with patch("apps.trash.services.timezone.now", return_value=before):
+            self.action(task, "restore")
+        with patch("apps.trash.services.resolve_entry", return_value=task), \
+                patch("apps.trash.services.timezone.now", return_value=task.purge_after):
+            with self.assertRaises(TrashConflict) as caught:
+                mutate(actor=None, object_type="TASK", object_id=task.pk, action="purge", automatic=True)
+        self.assertEqual(caught.exception.code, "NOT_DELETED")
+        self.assertTrue(Task.objects.filter(pk=task.pk, deleted_at__isnull=True).exists())
+        self.assertFalse(AuditLog.objects.filter(action="task.purged", entity_id=task.pk).exists())
+
+    @override_settings(TRASH_PURGE_ENABLED=True)
     def test_unknown_fk_blocks_without_querying_unapplied_ai_tables(self):
         task = self.age(self.task())
         # PostgreSQL temporary tables cannot reference permanent tables. This
@@ -395,13 +480,18 @@ class TrashApiServiceTests(TrashFixture, TestCase):
         self.assertEqual(_calendar_year(datetime(2024, 2, 29, tzinfo=datetime_timezone.utc)), datetime(2025, 2, 28, tzinfo=datetime_timezone.utc))
 
     @override_settings(TRASH_PURGE_ENABLED=True)
-    def test_child_with_later_explicit_deadline_is_never_purged_early(self):
+    def test_automatic_purge_honors_child_deadline_but_owner_can_confirm_subtree(self):
         parent = self.age(self.task())
         child = self.age(self.task(parent=parent), days=10)
+        out = io.StringIO()
+        call_command("purge_trash", execute=True, stdout=out)
+        self.assertEqual(json.loads(out.getvalue())["blocker_counts"], {"RETENTION_NOT_ELAPSED": 1})
         with self.assertRaises(TrashConflict) as ctx:
-            self.action(parent, "purge", confirm=True)
+            mutate(actor=None, object_type="TASK", object_id=parent.pk, action="purge", automatic=True)
         self.assertIn("RETENTION_NOT_ELAPSED", {row["code"] for row in ctx.exception.blockers})
         self.assertTrue(Task.objects.filter(pk=child.pk).exists())
+        self.action(parent, "purge", confirm=True)
+        self.assertFalse(Task.objects.filter(pk__in=(parent.pk, child.pk)).exists())
 
     @override_settings(TRASH_PURGE_ENABLED=True)
     def test_ai_proposal_reference_blocks_workspace_without_ai0002(self):
@@ -418,12 +508,31 @@ class TrashApiServiceTests(TrashFixture, TestCase):
     @override_settings(TRASH_PURGE_ENABLED=True)
     def test_cross_tenant_corrupt_notification_is_not_removed(self):
         task = self.age(self.task())
+        unrelated = self.age(self.task(title="Unrelated eligible Task"))
         notice = self.notice(task)
         Notification.objects.filter(pk=notice.pk).update(profile=self.other_profile)
+        response = self.client.get("/api/v1/trash/")
+        self.assertEqual(response.status_code, 200)
+        items = {item["id"]: item for item in response.data["results"]}
+        self.assertFalse(items[str(task.pk)]["can_purge"])
+        self.assertEqual(items[str(task.pk)]["purge_blockers"][0]["code"], "UNKNOWN_REFERENCE")
+        self.assertEqual(items[str(task.pk)]["affected_counts"], {})
+        self.assertTrue(items[str(unrelated.pk)]["can_purge"])
         with self.assertRaises(TrashConflict) as ctx:
             self.action(task, "purge", confirm=True)
         self.assertEqual(ctx.exception.code, "UNKNOWN_REFERENCE")
         self.assertTrue(Notification.objects.filter(pk=notice.pk).exists())
+
+    @override_settings(TRASH_PURGE_ENABLED=True)
+    def test_task_with_cross_workspace_parent_is_retained(self):
+        parent = self.task(workspace=self.other_workspace)
+        child = self.age(self.task())
+        Task.objects.filter(pk=child.pk).update(parent=parent)
+        response = self.client.post(self.url(child, "purge"), {"confirm": True}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["code"], "UNKNOWN_REFERENCE")
+        self.assertEqual(Task.objects.filter(pk__in=(parent.pk, child.pk)).count(), 2)
+        self.assertFalse(AuditLog.objects.filter(action="task.purged", entity_id=child.pk).exists())
 
     @override_settings(TRASH_PURGE_ENABLED=True)
     def test_fk_inspection_failure_returns_safe_conflict(self):
@@ -564,9 +673,16 @@ class TrashConcurrencyTests(TrashFixture, TransactionTestCase):
             self.assertEqual(task.purge_after-task.deleted_at, RETENTION)
 
     @override_settings(TRASH_PURGE_ENABLED=True)
-    def test_expired_restore_racing_purge_cannot_revive_terminal_data(self):
+    def test_expired_restore_manual_and_automatic_purge_have_one_terminal_outcome(self):
         task = self.age(self.task())
-        result = self.race([lambda: self.action(task, "restore"), lambda: self.action(task, "purge", confirm=True)])
-        self.assertEqual(sorted(result), ["conflict", "ok"])
+        result = self.race([
+            lambda: self.action(task, "restore"),
+            lambda: self.action(task, "purge", confirm=True),
+            lambda: mutate(actor=None, object_type="TASK", object_id=task.pk, action="purge", automatic=True),
+        ])
+        self.assertEqual(result[0], "conflict")
+        self.assertEqual(sorted(result), ["conflict", "conflict", "ok"])
         self.assertFalse(Task.objects.filter(pk=task.pk).exists())
-        self.assertEqual(AuditLog.objects.filter(entity_id=task.pk, action="task.purged").count(), 1)
+        audit = AuditLog.objects.get(entity_id=task.pk, action="task.purged")
+        self.assertEqual(audit.metadata["automatic"], result[2] == "ok")
+        self.assertEqual(audit.user_id, None if result[2] == "ok" else self.owner.pk)

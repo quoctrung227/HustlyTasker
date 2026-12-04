@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClient, apiClient } from './client'
-import { validateVideoAnalysis, videoApi } from './video-analysis'
+import { validateVideoAnalysis, validateVideoAvailability, videoApi } from './video-analysis'
 import type { VideoAnalysis } from './video-analysis'
 
 const profile = '00000000-0000-4000-8000-000000000001'
@@ -9,6 +9,8 @@ const analysis = '00000000-0000-4000-8000-000000000003'
 const key = '00000000-0000-4000-8000-000000000004'
 const csrf = 'synthetic'.padEnd(64, 'a')
 const path = `v1/profiles/${profile}/workspaces/${workspace}/ai/video-analyses/`
+const settings = { enabled: true, reason: null, max_size_bytes: 52428800,
+  max_duration_seconds: 120, max_frames: 3, max_frames_per_upload: 1 }
 const completed: VideoAnalysis = {
   id: analysis, status: 'SUCCEEDED', created_at: '2027-01-01T00:00:00Z', expires_at: '2027-01-02T00:00:00Z',
   metadata: { duration_ms: 5000, width: 160, height: 90, container: 'mp4' },
@@ -59,12 +61,20 @@ describe('video analysis REST boundary', () => {
   })
 
   it('uses scope-specific OPTIONS and never accepts mismatched IDs in GET responses', async () => {
-    const settings = { enabled: true, reason: null, max_size_bytes: 52428800, max_duration_seconds: 120, max_frames: 3 }
     fetchMock.mockResolvedValueOnce(json({ video_analysis: settings })).mockResolvedValueOnce(json(completed))
     await expect(videoApi.availability(profile, workspace)).resolves.toEqual(settings)
     await expect(videoApi.analysis(profile, workspace, key)).rejects.toMatchObject({ kind: 'invalid-response' })
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('OPTIONS')
     expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('GET')
+  })
+
+  it('keeps the current upload ceiling within the configured cap and fails closed at zero', () => {
+    expect(validateVideoAvailability(settings)).toEqual(settings)
+    const unavailable = { ...settings, enabled: false, reason: 'AI_NOT_CONFIGURED', max_frames_per_upload: 0 }
+    expect(validateVideoAvailability(unavailable)).toEqual(unavailable)
+    for (const capacity of [undefined, -1, 0, 4, '1']) {
+      expect(() => validateVideoAvailability({ ...settings, max_frames_per_upload: capacity })).toThrow()
+    }
   })
 
   it('validates frame associations and prohibits observations on failed or expired analysis', () => {
@@ -121,5 +131,43 @@ describe('video analysis REST boundary', () => {
       expect(() => validateVideoAnalysis({ ...surviving, partial: { ...surviving.partial, failed_frames: failures } })).toThrow()
     }
     expect(() => validateVideoAnalysis({ ...surviving, observations: [{ ...completed.observations[0], frame_ids: ['F3'] }] })).toThrow()
+  })
+
+  it('keeps valid empty responses distinct from failures and validates the surviving frame references', () => {
+    const empty = { id: 'F2', timestamp_ms: 3000 }
+    const surviving = { ...completed, status: 'PARTIAL', no_evidence_frames: [empty], partial: { expected_frames: 2 } }
+    expect(validateVideoAnalysis(surviving)).toEqual(surviving)
+    expect(() => validateVideoAnalysis({ ...surviving, no_evidence_frames: [] })).toThrow()
+    expect(() => validateVideoAnalysis({ ...surviving, no_evidence_frames: completed.frames })).toThrow()
+    expect(() => validateVideoAnalysis({ ...surviving, partial: { expected_frames: 2, failed_frame: {
+      ...empty, error_code: 'INVALID_PROVIDER_RESPONSE',
+    } } })).toThrow()
+    expect(() => validateVideoAnalysis({ ...surviving, observations: [{ ...completed.observations[0], frame_ids: ['F2'] }] })).toThrow()
+  })
+
+  it('accepts empty or verification-only results without allowing an attached proposal or direct observation', () => {
+    const none = { ...completed, status: 'NO_EVIDENCE', frames: [], observations: [], no_evidence_frames: completed.frames,
+      partial: { expected_frames: 1 } }
+    const verifyOnly = { ...completed, status: 'NO_EVIDENCE', observations: [{
+      category: 'VERIFY', certainty: 'UNKNOWN', description: 'Cần xác minh hiệu ứng.', frame_ids: ['F1'],
+    }] }
+    expect(validateVideoAnalysis(none)).toEqual(none)
+    expect(validateVideoAnalysis(verifyOnly)).toEqual(verifyOnly)
+    expect(() => validateVideoAnalysis({ ...none, proposal_id: key })).toThrow()
+    const historicalError = { ...verifyOnly, synthesis_error_code: 'PROVIDER_TIMEOUT' }
+    expect(validateVideoAnalysis(historicalError)).toEqual(historicalError)
+    expect(() => validateVideoAnalysis({ ...completed, status: 'NO_EVIDENCE' })).toThrow()
+    expect(() => validateVideoAnalysis({ ...none, status: 'EXPIRED', metadata: null })).toThrow()
+  })
+
+  it('allows partial findings from a valid frame and rejects warnings without the matching frame identity', () => {
+    const warning = { id: 'F1', timestamp_ms: 1250, error_code: 'INVALID_OBSERVATION_DESCRIPTION' }
+    const salvaged = { ...completed, status: 'PARTIAL', partial: { expected_frames: 1, frame_warnings: [warning] } }
+    expect(validateVideoAnalysis(salvaged)).toEqual(salvaged)
+    for (const frameWarnings of [[], [warning, warning], [{ ...warning, id: 'F2' }], [{ ...warning, timestamp_ms: 1249 }],
+      [{ ...warning, error_code: 'PROVIDER_TIMEOUT' }]]) {
+      expect(() => validateVideoAnalysis({ ...salvaged, partial: { ...salvaged.partial, frame_warnings: frameWarnings } })).toThrow()
+    }
+    expect(() => validateVideoAnalysis({ ...salvaged, partial: { expected_frames: 1 } })).toThrow()
   })
 })

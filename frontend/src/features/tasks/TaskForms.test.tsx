@@ -422,7 +422,8 @@ describe('Task start current-user hint', () => {
     expect(screen.queryByRole('button', { name: 'Bắt đầu công việc' })).not.toBeInTheDocument()
   })
   it('uses the current-user hint without attempting a User/ProfileMembership comparison', async () => {
-    const { props } = start({ task: { ...task, status: 'ASSIGNED', can_start: true, active_assignment: { id: 'assignment-a', profile_membership_id: 'server-membership-only', assigned_at: task.created_at } } })
+    const assigned: Task = { ...task, status: 'ASSIGNED', can_start: true, active_assignment: { id: 'assignment-a', profile_membership_id: 'server-membership-only', assigned_at: task.created_at } }
+    const { props } = start({ task: assigned })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Bắt đầu công việc' }))
     expect(props.onStart).toHaveBeenCalledWith(expect.any(AbortSignal))
     expect(props.onSaved).toHaveBeenCalledWith(expect.objectContaining({ status: 'WORKING', can_start: false }))

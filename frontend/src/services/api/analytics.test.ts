@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from './client'
 import { analyticsApi, analyticsKeys, currentHcmMonth, formatAnalyticsVnd, isAnalyticsDate, monthDateRange } from './analytics'
-import { analyticsEmployee as employee, analyticsFilters as filters, analyticsMemberId as memberId, analyticsOtherId as otherId, analyticsProfileId as profileId, analyticsSummary as summary, analyticsTimestamp as timestamp, analyticsWorkspaceId as workspaceId } from '../../test/analytics-fixtures'
+import { analyticsActorId as actorId, analyticsEditorSummary as editorSummary, analyticsEmployee as employee, analyticsFilters as filters, analyticsMemberId as memberId, analyticsOtherId as otherId, analyticsProfileId as profileId, analyticsSummary as summary, analyticsTimestamp as timestamp, analyticsWorkspaceId as workspaceId } from '../../test/analytics-fixtures'
 
 beforeEach(() => { vi.restoreAllMocks(); vi.spyOn(apiClient, 'request') })
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results })
@@ -31,6 +31,18 @@ describe('analytics read contracts', () => {
     vi.mocked(apiClient.request).mockResolvedValue(own)
     expect((await analyticsApi.summary(profileId, filters)).finance).toBeNull()
   })
+  it('validates Editor totals and rejects an unexpected employee breakdown, trend or status', async () => {
+    vi.mocked(apiClient.request).mockResolvedValueOnce(editorSummary)
+    await expect(analyticsApi.summary(profileId, filters)).resolves.toEqual(editorSummary)
+    for (const invalid of [
+      { ...editorSummary, capabilities: summary.capabilities },
+      { ...editorSummary, approval_trend: summary.approval_trend },
+      { ...editorSummary, distribution: [{ status: 'PENDING', count: 1 }, ...editorSummary.distribution.slice(1)] },
+    ]) {
+      vi.mocked(apiClient.request).mockResolvedValueOnce(invalid)
+      await expect(analyticsApi.summary(profileId, filters)).rejects.toMatchObject({ kind: 'invalid-response' })
+    }
+  })
   it.each([{ from: '2026-02-29', to: '2026-03-01' }, { from: '2026-11-10', to: '2026-11-01' }, { from: 'not-a-date', to: '2026-11-01' }])('rejects bad filter dates before requesting %#', async (value) => {
     await expect(analyticsApi.summary(profileId, value)).rejects.toBeInstanceOf(TypeError)
     expect(apiClient.request).not.toHaveBeenCalled()
@@ -51,9 +63,11 @@ describe('analytics read contracts', () => {
     await expect(analyticsApi.employee(profileId, memberId, filters)).rejects.toMatchObject({ kind: 'invalid-response' })
   })
   it('keeps tenant/filter/employee/page cache keys distinct', () => {
-    expect(analyticsKeys.summary(profileId, filters)).not.toEqual(analyticsKeys.summary(otherId, filters))
-    expect(analyticsKeys.summary(profileId, filters)).not.toEqual(analyticsKeys.summary(profileId, { ...filters, workspace_id: workspaceId }))
-    expect(analyticsKeys.employee(profileId, filters, memberId, 1)).not.toEqual(analyticsKeys.employee(profileId, filters, memberId, 2))
+    expect(analyticsKeys.summary(profileId, filters, actorId)).not.toEqual(analyticsKeys.summary(otherId, filters, actorId))
+    expect(analyticsKeys.summary(profileId, filters, actorId)).not.toEqual(analyticsKeys.summary(profileId, { ...filters, workspace_id: workspaceId }, actorId))
+    expect(analyticsKeys.summary(profileId, filters, actorId)).not.toEqual(analyticsKeys.summary(profileId, filters, otherId))
+    expect(analyticsKeys.employee(profileId, filters, actorId, memberId, 1)).not.toEqual(analyticsKeys.employee(profileId, filters, actorId, memberId, 2))
+    expect(analyticsKeys.employees(profileId, filters, actorId)).not.toEqual(analyticsKeys.employees(profileId, filters, otherId))
   })
 })
 describe('exact amounts and HCM calendar filters', () => {

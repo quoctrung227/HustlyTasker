@@ -1,5 +1,110 @@
 # HUSTLYTASKER REQUIREMENT STATUS
 
+## HT-AI-MVP Vision blocker resolution — 2026-12-02
+
+One-frame Vision reached 4/4 observed categories after the prompt
+change, with only the palette clean enough to use as-is. The false
+white region and footer typo remain. Quality acceptance is partial.
+Other AI evidence and 50+50 dataset preflight retain their status.
+[Vision requirement evidence](AI_VISION_BLOCKER_RESOLUTION_REPORT.md)
+
+## HT-AI-MVP targeted quality completion — 2026-12-02
+
+| Requirement | Current evidence |
+| --- | --- |
+| Text Generator, Video synthesis and Task persistence | Previous PASS evidence retained for the tested paths. |
+| Video Vision | FAIL on response validation. Ledger reconciled the attempt. No saved output to verify text, colors, shapes or layout. |
+| Feedback Analyzer and comment persistence | PASS for the two detailed sources with blank focus. Exact citations, grounded suggestions and one explicit comment after transfer. |
+| Evaluation 50+50 | Draft input preflight PASS. Owner review and authorized outputs remain pending. |
+
+Both approved requests were consumed and the test resources are gone.
+Earlier quality results remain in their original reports.
+[Completion evidence](AI_TARGETED_QUALITY_COMPLETION_REPORT.md)
+
+## HT-AI-MVP final targeted retest — 2026-12-02
+
+| Requirement | Current evidence |
+| --- | --- |
+| Text Generator | Historical website PASS retained. |
+| Video Vision | FAIL on independence and coverage of findings for F1. Selection of grounded evidence worked. |
+| Video synthesis and confirmation | PASS in the selected F1 typography scope. Resolved provenance, one Task with 3.25 hours after reload, and duplicate confirmation prevented. |
+| Feedback Analyzer | FAIL on relevance despite exact quotes. Comment submit was blocked by the acceptance criteria. |
+| Evaluation 50+50 | BLOCKED pending Owner dataset. |
+
+The retest is closed with no further live dispatch. Earlier results
+remain in their original reports. [Retest evidence](AI_FINAL_TARGETED_RETEST_REPORT.md)
+
+## HT-AI-MVP final website acceptance — 2026-12-02
+
+| Requirement | Current evidence |
+| --- | --- |
+| Text Generator | PASS on live website. One Task persisted with 3.25 hours. Reload and confirmation replay passed. |
+| Video Generator | FAIL on F1 ground-truth review. The site blocked synthesis after incorrect observations were excluded. Live synthesis and video Task persistence remain unverified. |
+| Feedback Analyzer | FAIL on content despite two correct quotations. Manual draft transfer and single comment persistence passed with the saved response in a separate browser check. |
+| Evaluation 50+50 | BLOCKED pending Owner dataset. |
+
+Overall website acceptance is FAIL at Owner Review. The live session
+is closed, with development and prior Phase 3B evidence preserved.
+[Website report](AI_FINAL_WEBSITE_ACCEPTANCE_REPORT.md)
+
+## Historical HT-AI-MVP final website preparation — 2026-12-02
+
+Feature scope is frozen. The Text, one-frame Video and Feedback paths
+have a reviewed four-slot website plan with 19,968 reserved tokens.
+Live execution still needs Owner approval, a schema-ready isolated DB
+and process-scoped Video configuration. [Website plan](AI_FINAL_WEBSITE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP synthesis budget and Vision replay — 2026-12-02
+
+The unchanged input cap admits the reviewed eight-finding selection
+after prompt compaction. A rejected selection preserves analysis and
+editable form state and creates no synthesis reservation. Real Vision
+receipt replay and fake synthesis/confirm passed on isolated PostgreSQL.
+The current live review path is the final website plan.
+[Evidence](AI_PHASE3B_SYNTHESIS_BUDGET_FIX_REPORT.md)
+
+## HT-AI-MVP Phase 3B controlled live v2 result — 2026-12-02
+
+| Requirement | Evidence and remaining gate |
+| --- | --- |
+| Controlled live v2 | **FAIL end to end.** Exact-hash receipt validation and startup passed. The approved live window sent three Vision requests and the fully reviewed analysis went to Django synthesis, which rejected the input before the fourth dispatch. The live latch is consumed. The prior historical F1 settlement stays `UNVERIFIED`. |
+| Phase 3B quality and persistence | All three Vision frames were scored. Two F1 claims were excluded. Synthesis output and live Task confirmation were untested. Phase 3A retains the offline proof. |
+
+[Execution report](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## HT-AI-MVP final offline QA, Phase 3A — 2026-12-02
+
+| Requirement | Evidence and remaining gate |
+| --- | --- |
+| Offline AI behavior | Django/PostgreSQL and keyless browser evidence cover video evidence review, explicit confirmation and replay, persisted 3.25-hour edits, and intentional Feedback-to-TaskComment submission. |
+| Controlled live safety | **PASS offline.** Guard, runner and launcher v2 passed 13 keyless rehearsals with zero real calls. A new isolated live window requires separate Owner approval. [V2 evidence](AI_PHASE3_CONTROLLED_LIVE_V2_REPORT.md) |
+| Quality and evaluation | **BLOCKED.** The Owner dataset is unavailable. Synthetic contract and replay checks are available. Live output quality, actual-hours MAE and Owner website acceptance remain unverified. |
+
+[QA report](AI_PHASE3_FINAL_QA_REPORT.md) ·
+[Controlled live plan](AI_PHASE3_LIVE_ACCEPTANCE_PLAN.md)
+
+## HT-AI-MVP website integration, Phase 2 — 2026-12-01
+
+| Requirement | Evidence and scope |
+| --- | --- |
+| Smart Task Generator | Chromium with fake Groq covers draft editing, rejection, explicit confirmation, persisted fields and reload. Video preserves evidence review and offers text fallback. |
+| Video coverage and governance | Eleven v2 FFmpeg/PostgreSQL rehearsals exercise full, partial, missing, malformed and safe stop cases. The website is capped at one frame per ordinary upload at the existing token settings. |
+| Feedback Analyzer | Scoped sources, multi-page selection and evidence are covered. Edited actions can populate the current Task comment draft. The explicit comment send is the only write in this handoff. |
+| Real content and Owner acceptance | Live Groq, website acceptance and evaluation await a separate gate. |
+
+[Phase 2 report](AI_PHASE2_WEBSITE_INTEGRATION_REPORT.md)
+
+## HT-AI-MVP Video AI core, Phase 1 — 2026-12-01
+
+| Requirement | Current evidence / remaining gate |
+| --- | --- |
+| Video frame coverage | PostgreSQL replay and keyless FFmpeg rehearsal verify no-evidence, blank sibling recovery, isolated failed frames, quota stops and text fallback. |
+| Evidence, drafting and confirmation | Scoped Vision results, explicit partial consent, direct observation, and server-rendered completion criteria from approved references. Related PostgreSQL and Chromium tests verify exact replay and edited 3.25-hour Task persistence. |
+| Governance and data | 6,000 TPM, per-request reservations and authorization unchanged. 48 development migrations, schema and data fingerprints matched. |
+| Real output quality | Updated Vietnamese prompt and verification rules are covered offline. Groq live quality, website acceptance and formal evaluation remain pending. |
+
+[Verification details](AI_PHASE1_VIDEO_CORE_REPORT.md)
+
 ## HT-AI-MVP video reference and Vietnamese UX — 2026-11-28
 
 | Requirement | Current scope |
@@ -25,11 +130,20 @@ See [AI_MVP](AI_MVP.md) for the contract and activation gates.
 
 Last updated: 2026-11-27
 
-## HT-TRASH-V1 — current development activation
+## HT-TRASH — final development activation — 2026-12-03
+
+Manual permanent delete stays enabled with `DJANGO_TRASH_PURGE_ENABLED=true`.
+Owner confirmation is available immediately after soft deletion. Restore
+closes at the 30-day deadline, when the automatic command first becomes
+eligible. Both paths keep existing dependency holds. Development automatic
+purge is registered and verified by a zero-due sweep. Production requires
+separate approval. [Current evidence](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
+
+## HT-TRASH-V1 — historical development migration checkpoint
 
 **HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
 
-| Requirement | Current evidence / remaining gate |
+| Requirement | Evidence at the migration checkpoint |
 |---|---|
 | Soft-delete/restore schema | workspace0006/tasks0006 APPLIED in that order; history 43, tables 31; nine legacy-NULL columns and approved checks/FKs/indexes verified |
 | Data preservation | All original counts and row hashes preserved, including Users/Sessions 5/3; content types 27/permissions 108 unchanged; final post-startup verification PASS |

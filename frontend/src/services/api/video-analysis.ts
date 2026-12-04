@@ -27,6 +27,7 @@ export interface VideoAvailability {
   max_size_bytes: number
   max_duration_seconds: number
   max_frames: number
+  max_frames_per_upload: number
 }
 
 export interface VideoObservation {
@@ -42,21 +43,24 @@ interface VideoFrame {
 }
 
 type VideoFrameFailure = VideoFrame & { error_code: string }
+type VideoFrameWarning = VideoFrame & { error_code: 'INVALID_OBSERVATION_DESCRIPTION' }
 
 interface VideoPartialResult {
   expected_frames: number
-  failed_frame: VideoFrameFailure
+  failed_frame?: VideoFrameFailure
   failed_frames?: VideoFrameFailure[]
+  frame_warnings?: VideoFrameWarning[]
 }
 
 export interface VideoAnalysis {
   id: string
-  status: 'PROCESSING' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'EXPIRED'
+  status: 'PROCESSING' | 'SUCCEEDED' | 'PARTIAL' | 'NO_EVIDENCE' | 'FAILED' | 'EXPIRED'
   created_at: string
   expires_at: string
   metadata: { duration_ms: number; width: number; height: number; container: string } | null
   frames: VideoFrame[]
   observations: VideoObservation[]
+  no_evidence_frames?: VideoFrame[]
   error_code: string | null
   proposal_id: string | null
   synthesis_error_code?: string | null
@@ -92,11 +96,15 @@ export function validVideoText(value: unknown, maximum: number, required = false
     !/[\0\uD800-\uDFFF]/u.test(value) && (!required || !!value.trim())
 }
 
+export function isObservedVideoFinding(item: VideoObservation): boolean {
+  return item.category !== 'VERIFY' && item.category !== 'PRODUCTION' && item.certainty === 'OBSERVED'
+}
+
 export function validateVideoAvailability(value: unknown): VideoAvailability {
-  if (!record(value) || !exact(value, ['enabled', 'reason', 'max_size_bytes', 'max_duration_seconds', 'max_frames']) ||
+  if (!record(value) || !exact(value, ['enabled', 'reason', 'max_size_bytes', 'max_duration_seconds', 'max_frames', 'max_frames_per_upload']) ||
       typeof value.enabled !== 'boolean' || !errorCode(value.reason) || (value.enabled && value.reason !== null) ||
       !integer(value.max_size_bytes, 1, 50 * 1024 * 1024) || !integer(value.max_duration_seconds, 1, 120) ||
-      !integer(value.max_frames, 1, 3)) throw invalidResponse()
+      !integer(value.max_frames, 1, 3) || !integer(value.max_frames_per_upload, value.enabled ? 1 : 0, value.max_frames)) throw invalidResponse()
   return value as unknown as VideoAvailability
 }
 
@@ -113,11 +121,16 @@ function validObservation(value: unknown, frameIds: ReadonlySet<string>): value 
 export function validateVideoAnalysis(value: unknown, expectedId?: string): VideoAnalysis {
   const fields = ['id', 'status', 'created_at', 'expires_at', 'metadata', 'frames', 'observations', 'error_code', 'proposal_id']
   if (!record(value)) throw invalidResponse()
+  const noEvidence = value.status === 'NO_EVIDENCE'
+  const incomplete = value.status === 'PARTIAL'
+  const hasPartial = Object.hasOwn(value, 'partial')
+  const hasEmptyFrames = Object.hasOwn(value, 'no_evidence_frames')
   if (Object.hasOwn(value, 'synthesis_error_code')) fields.push('synthesis_error_code')
-  if (value.status === 'PARTIAL') fields.push('partial')
+  if (incomplete || (noEvidence && hasPartial)) fields.push('partial')
+  if ((incomplete || noEvidence) && hasEmptyFrames) fields.push('no_evidence_frames')
   if (!exact(value, fields) ||
       !uuid(value.id) || (expectedId && value.id.toLowerCase() !== expectedId.toLowerCase()) ||
-      typeof value.status !== 'string' || !['PROCESSING', 'SUCCEEDED', 'PARTIAL', 'FAILED', 'EXPIRED'].includes(value.status) ||
+      typeof value.status !== 'string' || !['PROCESSING', 'SUCCEEDED', 'PARTIAL', 'NO_EVIDENCE', 'FAILED', 'EXPIRED'].includes(value.status) ||
       !isAiDateTime(value.created_at) || !isAiDateTime(value.expires_at) || Date.parse(value.created_at) >= Date.parse(value.expires_at) ||
       (value.proposal_id !== null && !uuid(value.proposal_id)) || !errorCode(value.error_code) ||
       (Object.hasOwn(value, 'synthesis_error_code') && !errorCode(value.synthesis_error_code)) ||
@@ -127,8 +140,11 @@ export function validateVideoAnalysis(value: unknown, expectedId?: string): Vide
   if (metadata !== null && (!record(metadata) || !exact(metadata, ['duration_ms', 'width', 'height', 'container']) ||
       !integer(metadata.duration_ms, 1, 120000) || !integer(metadata.width, 1, 8192) ||
       !integer(metadata.height, 1, 8192) || !validVideoText(metadata.container, 80, true))) throw invalidResponse()
-  if (value.status === 'SUCCEEDED' || value.status === 'PARTIAL') {
+  if (value.status === 'SUCCEEDED' || incomplete) {
     if (metadata === null || !value.frames.length || !value.observations.length || value.error_code !== null) throw invalidResponse()
+  } else if (noEvidence) {
+    if (metadata === null || value.error_code !== null || value.proposal_id !== null ||
+        Boolean(value.frames.length) !== Boolean(value.observations.length) || (!value.frames.length && !hasEmptyFrames)) throw invalidResponse()
   } else if (value.observations.length || (value.status === 'EXPIRED' && (metadata !== null || value.frames.length))) {
     throw invalidResponse()
   }
@@ -138,19 +154,36 @@ export function validateVideoAnalysis(value: unknown, expectedId?: string): Vide
     if (!record(frame) || !exact(frame, ['id', 'timestamp_ms']) || !validFrame(frame, maxTimestamp) || ids.has(frame.id)) throw invalidResponse()
     ids.add(frame.id)
   }
-  if (value.status === 'PARTIAL') {
+  const seen = new Set(ids)
+  if (hasEmptyFrames) {
+    const frames = value.no_evidence_frames
+    if (!Array.isArray(frames) || !integer(frames.length, 1, 3 - ids.size)) throw invalidResponse()
+    let previousTimestamp = -1
+    for (const frame of frames) {
+      if (!record(frame) || !exact(frame, ['id', 'timestamp_ms']) || !validFrame(frame, maxTimestamp) ||
+          seen.has(frame.id) || frame.timestamp_ms <= previousTimestamp) throw invalidResponse()
+      seen.add(frame.id)
+      previousTimestamp = frame.timestamp_ms
+    }
+  }
+  if (hasPartial) {
     const partial = value.partial
     if (!record(partial)) throw invalidResponse()
-    const partialFields = ['expected_frames', 'failed_frame']
+    const partialFields = ['expected_frames']
+    const hasFirstFailure = Object.hasOwn(partial, 'failed_frame')
     const hasFailures = Object.hasOwn(partial, 'failed_frames')
+    const hasWarnings = Object.hasOwn(partial, 'frame_warnings')
+    if (hasFirstFailure) partialFields.push('failed_frame')
     if (hasFailures) partialFields.push('failed_frames')
+    if (hasWarnings) partialFields.push('frame_warnings')
     const first = partial.failed_frame
-    if (!exact(partial, partialFields) || !integer(partial.expected_frames, value.frames.length + 1, 3) ||
-        !validFailedFrame(first, maxTimestamp) || ids.has(first.id)) throw invalidResponse()
+    if (!exact(partial, partialFields) || !integer(partial.expected_frames, value.frames.length + (hasWarnings ? 0 : 1), 3) ||
+        seen.size > partial.expected_frames || (!hasEmptyFrames && !hasFirstFailure && !hasWarnings) ||
+        (hasFirstFailure && (!validFailedFrame(first, maxTimestamp) || seen.has(first.id) || seen.size === partial.expected_frames))) throw invalidResponse()
     if (hasFailures) {
       const failures = partial.failed_frames
-      if (!Array.isArray(failures) || !integer(failures.length, 2, partial.expected_frames - value.frames.length)) throw invalidResponse()
-      const seen = new Set(ids)
+      if (!validFailedFrame(first, maxTimestamp) || !Array.isArray(failures) ||
+          !integer(failures.length, 2, partial.expected_frames - seen.size)) throw invalidResponse()
       let previousTimestamp = -1
       for (const frame of failures) {
         if (!validFailedFrame(frame, maxTimestamp) || seen.has(frame.id) || frame.timestamp_ms <= previousTimestamp) throw invalidResponse()
@@ -160,8 +193,20 @@ export function validateVideoAnalysis(value: unknown, expectedId?: string): Vide
       const [leading] = failures
       if (leading.id !== first.id || leading.timestamp_ms !== first.timestamp_ms || leading.error_code !== first.error_code) throw invalidResponse()
     }
+    if (hasWarnings) {
+      const warnings = partial.frame_warnings
+      if (!Array.isArray(warnings) || !integer(warnings.length, 1, ids.size)) throw invalidResponse()
+      let previousTimestamp = -1
+      for (const frame of warnings) {
+        if (!validFailedFrame(frame, maxTimestamp) || frame.error_code !== 'INVALID_OBSERVATION_DESCRIPTION' ||
+            frame.timestamp_ms <= previousTimestamp || !value.frames.some((candidate) =>
+              candidate.id === frame.id && candidate.timestamp_ms === frame.timestamp_ms)) throw invalidResponse()
+        previousTimestamp = frame.timestamp_ms
+      }
+    }
   }
-  if (!value.observations.every((observation) => validObservation(observation, ids))) throw invalidResponse()
+  if (!value.observations.every((observation) => validObservation(observation, ids)) ||
+      (noEvidence && value.observations.some(isObservedVideoFinding))) throw invalidResponse()
   return value as unknown as VideoAnalysis
 }
 

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FeedbackAnalyzer } from './FeedbackAnalyzer'
 import { AuthProvider, useAuth } from '../auth/AuthProvider'
 import { authApi } from '../../services/api/queries'
@@ -16,6 +16,9 @@ import type { Deliverable, Review, TaskComment } from '../../services/api/collab
 import { feedbackAnalysisApi } from '../../services/api/feedback-analysis'
 import type { FeedbackAnalysisInput, FeedbackAnalysisResult } from '../../services/api/feedback-analysis'
 import { workApi } from '../../services/api/work-management'
+import type { Task } from '../../services/api/work-management'
+import { TaskCollaboration } from '../collaboration/TaskCollaboration'
+import type { CommentComposerHandle } from '../collaboration/TaskCollaboration'
 
 const userId = '00000000-0000-4000-8000-000000000701'
 const profileId = '00000000-0000-4000-8000-000000000702'
@@ -55,22 +58,26 @@ function outcome(input: FeedbackAnalysisInput): FeedbackAnalysisResult {
 }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done }); return { promise, resolve } }
 const denied = vi.fn()
-function Harness({ allowed = true }: { allowed?: boolean }) {
+function Harness({ allowed = true, withComposer = false }: { allowed?: boolean; withComposer?: boolean }) {
   const auth = useAuth()
   const [scope, setScope] = useState({ profileId, workspaceId, taskId })
-  if (auth.status !== 'authenticated') return <p>Phiên chưa đăng nhập</p>
+  const composer = useRef<CommentComposerHandle>(null)
+  const task: Task = { id: scope.taskId, workspace_id: scope.workspaceId, parent_id: null, title: 'Công việc thử nghiệm', description: null,
+    priority: 'MEDIUM', status: 'WORKING', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: stamp, updated_at: stamp }
+  if (auth.status !== 'authenticated' || !auth.user) return <p>Phiên chưa đăng nhập</p>
   return <><button type="button" onClick={() => setScope((current) => ({ ...current, taskId: otherId }))}>Đổi công việc thử nghiệm</button>
     <button type="button" onClick={() => setScope((current) => ({ ...current, profileId: otherId, workspaceId: otherId }))}>Đổi tổ chức thử nghiệm</button>
     <button type="button" onClick={() => void auth.signOut()}>Đăng xuất thử nghiệm</button>
-    <FeedbackAnalyzer {...scope} allowed={allowed} onDenied={denied} /></>
+    {withComposer && <TaskCollaboration profileId={scope.profileId} workspaceId={scope.workspaceId} task={task} currentUserId={auth.user.id} active composerRef={composer} />}
+    <FeedbackAnalyzer {...scope} allowed={allowed} onDenied={denied} onDraftComment={withComposer ? (text) => composer.current?.appendDraft(text) ?? 'unavailable' : undefined} /></>
 }
-function mount(allowed = true) {
+function mount(allowed = true, withComposer = false) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false } } })
-  const view = render(<QueryClientProvider client={cache}><AuthProvider><Harness allowed={allowed} /></AuthProvider></QueryClientProvider>)
+  const view = render(<QueryClientProvider client={cache}><AuthProvider><Harness allowed={allowed} withComposer={withComposer} /></AuthProvider></QueryClientProvider>)
   return { cache, ...view, actions: userEvent.setup() }
 }
-async function open() {
-  const view = mount()
+async function open(withComposer = false) {
+  const view = mount(true, withComposer)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Phân tích phản hồi' })).toBeEnabled())
   await view.actions.click(screen.getByRole('button', { name: 'Phân tích phản hồi' }))
   await screen.findByRole('group', { name: 'Phản hồi đánh giá' })
@@ -89,11 +96,81 @@ beforeEach(() => {
   vi.spyOn(aiApi, 'availability').mockResolvedValue(available)
   vi.spyOn(collaborationApi, 'deliverables').mockResolvedValue(page([deliverable]))
   vi.spyOn(collaborationApi, 'comments').mockResolvedValue(page([comment]))
+  vi.spyOn(collaborationApi, 'commentCapabilities').mockResolvedValue({ createComment: true })
   vi.spyOn(feedbackAnalysisApi, 'analyze').mockImplementation(async (_p, _w, _t, input) => outcome(input))
   vi.spyOn(workApi, 'createTask').mockRejectedValue(new Error('Analyzer cannot mutate Tasks'))
   for (const name of ['submitDeliverable', 'approveDeliverable', 'requestDeliverableChanges', 'createComment', 'updateComment', 'deleteComment'] as const) {
     vi.spyOn(collaborationApi, name).mockRejectedValue(new Error('Analyzer cannot mutate collaboration'))
   }
+})
+
+async function prepareCommentDraft() {
+  vi.mocked(aiApi.availability).mockResolvedValue({ ...available, mode: 'groq_live', generated_by_ai: true,
+    reason: null, scenarios: [], limits: { ...available.limits, max_depth: 0 } })
+  vi.mocked(feedbackAnalysisApi.analyze).mockResolvedValue({ ...outcome({ sources: [] }),
+    mode: 'groq_live', generated_by_ai: true, fixture_version: null, provider: 'groq', model: 'openai/gpt-oss-120b',
+    usage: { status: 'provider_reported', input_tokens: 20, billable_output_tokens: 15, cost_usd: null },
+    sources: [{ kind: 'manual', id: null, ref: 'S1' }] })
+  const view = await open(true)
+  fireEvent.change(screen.getByLabelText('Nhập phản hồi bổ sung'), { target: { value: 'Phụ đề chạy quá nhanh.' } })
+  await view.actions.click(screen.getByRole('button', { name: 'Phân tích bằng AI' }))
+  const resultEditor = await screen.findByLabelText('Gợi ý 1')
+  return { ...view, resultEditor }
+}
+
+describe('reviewed suggestions in the Task comment composer', () => {
+  it('keeps typed content, adds the edited suggestion once and sends only after an explicit submit', async () => {
+    const pending = deferred<TaskComment>()
+    vi.mocked(collaborationApi.createComment).mockReturnValue(pending.promise)
+    const { actions, resultEditor } = await prepareCommentDraft()
+    const draft = screen.getByLabelText('Nội dung bình luận')
+    const existing = 'Ghi chú đã có\n\n• Kiểm tra tốc độ ở giây đầu. Tách thêm bản ngắn.'
+    fireEvent.change(draft, { target: { value: existing } })
+    fireEvent.change(resultEditor, { target: { value: ' Kiểm tra tốc độ ở giây đầu. ' } })
+    const apply = screen.getByRole('button', { name: 'Đưa gợi ý vào bình luận' })
+    await actions.dblClick(apply)
+    expect(draft).toHaveFocus()
+    expect(draft).toHaveValue(`${existing}\n\n• Kiểm tra tốc độ ở giây đầu.`)
+    expect(collaborationApi.createComment).not.toHaveBeenCalled()
+    await actions.click(screen.getByRole('button', { name: 'Bỏ kết quả' }))
+    expect(draft).toHaveValue(`${existing}\n\n• Kiểm tra tốc độ ở giây đầu.`)
+    fireEvent.change(draft, { target: { value: 'Kiểm tra tốc độ ở giây đầu trước khi nộp.' } })
+    const send = screen.getByRole('button', { name: 'Gửi bình luận' })
+    fireEvent.submit(send.closest('form') as HTMLFormElement)
+    fireEvent.submit(send.closest('form') as HTMLFormElement)
+    expect(collaborationApi.createComment).toHaveBeenCalledExactlyOnceWith(profileId, workspaceId, taskId,
+      { content: 'Kiểm tra tốc độ ở giây đầu trước khi nộp.' }, expect.any(AbortSignal))
+    await act(async () => { pending.resolve({ ...comment, id: otherId, content: 'Kiểm tra tốc độ ở giây đầu trước khi nộp.' }) })
+    expect(await screen.findByText('Đã gửi bình luận.')).toBeVisible()
+    expect(collaborationApi.updateComment).not.toHaveBeenCalled()
+    expect(collaborationApi.requestDeliverableChanges).not.toHaveBeenCalled()
+    expect(workApi.createTask).not.toHaveBeenCalled()
+  })
+
+  it('keeps both drafts when the merged text is too long, then clears the composer on scope change', async () => {
+    const { actions, resultEditor } = await prepareCommentDraft()
+    const draft = screen.getByLabelText('Nội dung bình luận')
+    const text = '🎞'.repeat(3999)
+    fireEvent.change(draft, { target: { value: text } })
+    await actions.click(screen.getByRole('button', { name: 'Đưa gợi ý vào bình luận' }))
+    expect(await screen.findByText(/Bản nháp sẽ vượt 4.000 ký tự/)).toBeVisible()
+    expect(draft).toHaveValue(text)
+    expect(resultEditor).toHaveValue('Kiểm tra tương phản phụ đề.')
+    await actions.click(screen.getByRole('button', { name: 'Đổi công việc thử nghiệm' }))
+    expect(await screen.findByLabelText('Nội dung bình luận')).toHaveValue('')
+    expect(screen.queryByLabelText('Gợi ý 1')).not.toBeInTheDocument()
+    expect(collaborationApi.createComment).not.toHaveBeenCalled()
+  })
+
+  it('uses the server comment capability even if analysis is available', async () => {
+    vi.mocked(collaborationApi.commentCapabilities).mockResolvedValue({ createComment: false })
+    const { actions, resultEditor } = await prepareCommentDraft()
+    await actions.click(screen.getByRole('button', { name: 'Đưa gợi ý vào bình luận' }))
+    expect(await screen.findByText(/Chưa thể mở ô bình luận/)).toBeVisible()
+    expect(screen.queryByLabelText('Nội dung bình luận')).not.toBeInTheDocument()
+    expect(resultEditor).toBeVisible()
+    expect(collaborationApi.createComment).not.toHaveBeenCalled()
+  })
 })
 
 it.each([

@@ -239,6 +239,7 @@ class ReassignmentApiTests(_ReassignmentFixture, APITestCase):
 
     def test_member_viewer_and_outsider_cannot_manage_assignment(self):
         task = self.new_task()
+        start_task(actor=self.editor, task_id=task.pk, **self.scope())
         for actor, expected in ((self.editor, 403), (self.viewer, 403), (self.outsider, 404)):
             self.client.force_authenticate(actor)
             self.assertEqual(self.client.post(self.url(task, 'unassign'), self.api_expectation(task), format='json').status_code, expected)
@@ -284,15 +285,16 @@ class ReassignmentApiTests(_ReassignmentFixture, APITestCase):
 
     def test_capabilities_and_compensation_update_after_unassignment(self):
         task = self.new_task()
+        start_task(actor=self.editor, task_id=task.pk, **self.scope())
         self.client.force_authenticate(self.editor)
         detail = self.client.get(self.url(task))
         self.assertFalse(detail.data['can_assign']); self.assertFalse(detail.data['can_unassign'])
         self.assertEqual(detail.data['estimated_compensation_vnd'], '500000')
         unassign_task(actor=self.owner, task_id=task.pk, **self.expectation(task), **self.scope())
         detail = self.client.get(self.url(task))
-        self.assertIsNone(detail.data['active_assignment']); self.assertIsNone(detail.data['estimated_compensation_vnd'])
-        self.assertFalse(detail.data['can_start']); self.assertFalse(detail.data['can_submit'])
-        self.assertEqual(self.client.patch(self.url(task), {'estimated_compensation_vnd': '1'}, format='json').status_code, 403)
+        self.assertEqual(detail.status_code, 404)
+        self.assertNotIn('estimated_compensation_vnd', detail.data)
+        self.assertEqual(self.client.patch(self.url(task), {'estimated_compensation_vnd': '1'}, format='json').status_code, 404)
 
     def test_csrf_anonymous_and_method_boundaries(self):
         task = self.new_task()

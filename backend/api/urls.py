@@ -1,9 +1,12 @@
 from django.urls import include, path
 
+from apps.tasks.dashboard import DashboardView
+
 from .views import HealthCheckView
 
 
 urlpatterns = [
+    path("v1/dashboard/", DashboardView.as_view(), name="dashboard"),
     path("v1/", include("apps.trash.urls")),
     path(
         "auth/",

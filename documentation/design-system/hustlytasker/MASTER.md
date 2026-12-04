@@ -1,5 +1,21 @@
 # HustlyTasker web design system
 
+## Compact workspace overview — 2026-12-03
+
+The Dashboard uses existing Plus Jakarta Sans, teal and lime tokens, white
+cards and Phosphor icons. Use a short headline on the dark banner and quiet,
+decorative CSS geometry. Three complete organization links sit above four
+indicators. The Dashboard main container has a 1680 px maximum with the shared
+page gutters. Attention and activity use two equal columns above 1050 px and
+stack at narrower widths. The three desktop grids use 16 px column gaps from
+1200 px. Compact cards use existing font sizes and wrap titles. Focus follows
+the linked attention heading and links keep the shared visible outline. The
+native layout scrolls on small screens.
+
+UI UX Pro Max's minimal grid, reflow, and accessible loading guidance informed
+the layout. The existing palette, fonts and shared components remain the design
+source for these changes.
+
 ## Video reference generator — 2026-11-28
 
 Keep the existing Generator route, shared form controls, teal/neutral palette
@@ -31,6 +47,33 @@ text-generator action is available when the selected findings lack direct
 evidence. The focused UI UX Pro Max UX and React searches informed accessible
 recovery, derived counts and controlled consent. Isolated Playwright verified
 keyboard operation, axe and layout at 375 px.
+
+Video analysis shows frames without a model observation separately from
+failed frames. A result with no direct evidence opens on the focusable
+review heading and exposes any verification notes as read-only. It offers
+text generation as the clear next action using the existing controls.
+Coverage counts and labels derive from the server response. The focused
+UI UX Pro Max empty-state recovery and React stable-key guidance informed
+this change.
+
+An incomplete finding inside an otherwise usable frame has its own short
+warning beside the frame ID and timestamp. The frame still contributes to
+coverage, and the partial result still asks for consent before synthesis.
+
+Phase 2 places the server-advertised upload frame limit near video consent
+and connects it to the Analyze button's accessible description. Keep the
+visible actual frame count in results. Edited Feedback actions can move to
+the existing comment textarea as a local draft, with a visible explanation
+and focus on the textarea. Keep **Gửi bình luận** as the explicit write
+action. Preserve other text and show recovery guidance when permission or
+length prevents the transfer. Focused UI UX Pro Max searches covered form
+submission feedback, unobscured focus and React controlled input patterns.
+
+Video synthesis budget errors use the shared alert and focusable
+summary. Keep evidence controls and the manager brief editable after
+rejection. The message names both recovery options. Focused UX and
+React searches covered error recovery, accessible notification and
+local form state.
 
 ## Vietnamese locale and feedback source selection — 2026-11-28
 
@@ -104,7 +147,9 @@ Pagination and native Dialog. Global **Thùng rác** remains reachable near the
 sidebar end even when the last Profile is deleted. Use wrapping type filters,
 a persistent search label and readable object cards; metadata becomes one column
 on mobile. Countdown and retention blockers use text as well as visual state.
-The deadline is eligibility for conditional purge, not a promise of deletion.
+The deadline marks the end of restore and the earliest automatic purge.
+Manual permanent-delete availability follows the server capability and has
+no age threshold. Display retention holds as text.
 
 Delete, restore and permanent purge have explicit confirmations; Workspace and
 Profile purge require the exact name. Pending locks duplicate submission/dismissal;

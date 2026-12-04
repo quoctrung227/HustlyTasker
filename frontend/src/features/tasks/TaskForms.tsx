@@ -52,8 +52,9 @@ type TaskEditProps = ScopeProps & SavedProps & {
   onUpdate: (input: TaskUpdateInput, signal?: AbortSignal) => Promise<Task>
 }
 type TaskStartProps = ScopeProps & SavedProps & {
-  task: Task
+  task: Pick<Task, 'id' | 'workspace_id' | 'can_start'>
   active?: boolean
+  buttonClassName?: string
   onStart: (signal?: AbortSignal) => Promise<Task>
 }
 type FormProps = { onCancel: () => void; onPendingChange: (pending: boolean) => void } & SavedProps & (
@@ -246,7 +247,7 @@ export function TaskStart(props: TaskStartProps) {
   return <ScopedTaskStart key={`${props.profileId}:${props.workspaceId}:${props.task.id}`} {...props} />
 }
 
-function ScopedTaskStart({ profileId, workspaceId, task, active = false, onStart, onSaved, onDenied }: TaskStartProps) {
+function ScopedTaskStart({ profileId, workspaceId, task, active = false, buttonClassName, onStart, onSaved, onDenied }: TaskStartProps) {
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [needsRefresh, setNeedsRefresh] = useState(false)
@@ -281,7 +282,7 @@ function ScopedTaskStart({ profileId, workspaceId, task, active = false, onStart
   if (!allowed && !failure) return null
   return <div>
     {failure && <FormFailure failure={failure} ids={{}} title="Chưa thể bắt đầu công việc" />}
-    {allowed && !needsRefresh && <Button busy={pending} onClick={() => { void start() }}>Bắt đầu công việc</Button>}
+    {allowed && !needsRefresh && <Button className={buttonClassName} busy={pending} onClick={() => { void start() }}>Bắt đầu công việc</Button>}
   </div>
 }
 

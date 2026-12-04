@@ -30,6 +30,18 @@ fixed synthetic manifest. See [AI_MVP](AI_MVP.md#groq-free-provider-integration)
 
 # HT-TRASH-V1 — conditional purge Owner decision and resume boundary
 
+## Current Owner decision — manual and automatic retention — 2026-12-03
+
+The Owner removed the manual minimum age. A confirmed purge may run at any time
+after explicit soft deletion by the authorized scope. Restore is available within
+30 days to an authorized actor. Automatic purge may start after 720 hours and
+still respects separately deleted children's deadlines. Existing dependency,
+history, audit and original-file protections apply to both paths. Manual
+development activation stands. The Owner subsequently approved automatic
+purge registration on development after a fresh zero-due preview.
+Production activation still requires a separate approval.
+[Trash design](TRASH_V1_DESIGN.md)
+
 ## Subsequent Owner authorization — controlled development schema only
 
 Date: 2026-11-20.

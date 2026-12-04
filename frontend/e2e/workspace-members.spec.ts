@@ -226,11 +226,12 @@ test.describe('Workspace access and members — real isolated Django/PostgreSQL'
     if (!assigned.active_assignment) throw new Error('Expected the confirmed isolated Task assignment.')
     assignmentId = assigned.active_assignment.id
 
-    await recipient.goto(`${taskList}/${taskId}`)
-    await expect(recipient.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
+    await recipient.goto(taskList)
+    const assignedCard = recipient.locator('.task-row').filter({ has: recipient.getByText(taskTitle, { exact: true }) })
     const started = recipient.waitForResponse((result) => new URL(result.url()).pathname === `${apiTasks}${taskId}/start/` && result.request().method() === 'POST')
-    await recipient.getByRole('button', { name: 'Bắt đầu công việc', exact: true }).click()
+    await assignedCard.getByRole('button', { name: 'Bắt đầu công việc', exact: true }).click()
     expect((await started).status()).toBe(200)
+    await expect(recipient.getByRole('heading', { name: taskTitle, exact: true })).toBeVisible()
     expect(await currentTask(recipient, taskId)).toMatchObject({ status: 'WORKING', can_submit: true })
   })
 

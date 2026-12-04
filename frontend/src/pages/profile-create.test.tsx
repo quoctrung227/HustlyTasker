@@ -8,6 +8,7 @@ import { AppRoutes } from '../app/App'
 import { AuthProvider } from '../features/auth/AuthProvider'
 import { ApiError, apiClient } from '../services/api/client'
 import { notificationApi } from '../services/api/collaboration'
+import { dashboardApi } from '../services/api/dashboard'
 import { authApi, queryKeys, tenantApi } from '../services/api/queries'
 import type { Page, Profile, User } from '../services/api/types'
 import { workApi } from '../services/api/work-management'
@@ -39,6 +40,8 @@ beforeEach(() => {
   vi.spyOn(authApi, 'me').mockResolvedValue(user)
   vi.spyOn(authApi, 'logout').mockResolvedValue(undefined)
   vi.spyOn(notificationApi, 'unreadCount').mockResolvedValue(0)
+  vi.spyOn(notificationApi, 'feed').mockResolvedValue(page([]))
+  vi.spyOn(dashboardApi, 'summary').mockResolvedValue({ profiles: [], attention: [], counts: { to_start: 0, working: 0, due_soon: 0 } })
   vi.spyOn(tenantApi, 'profiles').mockResolvedValue(page([]))
   vi.spyOn(tenantApi, 'createProfile').mockResolvedValue(profile)
   vi.spyOn(tenantApi, 'profile').mockImplementation(async (id) => ({ ...profile, id }))

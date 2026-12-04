@@ -205,13 +205,16 @@ class NotificationTests(NotificationFixture, APITestCase):
                 self.assertEqual((AuditLog.objects.count(), Notification.objects.count()), before)
 
     def test_comment_notification_failure_rolls_back_comment_and_audit(self):
+        self.assign()
+        start_task(actor=self.editor, **self.scope())
         before = AuditLog.objects.count()
+        notifications_before = Notification.objects.count()
         with patch("apps.notifications.services.Notification.objects.get_or_create", side_effect=RuntimeError("notification unavailable")):
             with self.assertRaises(RuntimeError):
                 create_comment(actor=self.editor, content="Rollback comment", **self.scope())
         self.assertFalse(TaskComment.objects.exists())
         self.assertEqual(AuditLog.objects.count(), before)
-        self.assertFalse(Notification.objects.exists())
+        self.assertEqual(Notification.objects.count(), notifications_before)
 
     def test_outer_business_rollback_leaves_no_notification(self):
         before = AuditLog.objects.count()
@@ -292,7 +295,10 @@ class NotificationTests(NotificationFixture, APITestCase):
         self.assertEqual(set(response.data), {"count", "next", "previous", "results"})
         row = response.data["results"][0]
         self.assertEqual((row["title"], row["message"]), EVENT_CONTENT["TASK_ASSIGNED"])
-        self.assertEqual(row["target_url"], reverse("tasks:task-detail", kwargs=self.scope()))
+        self.assertEqual(row["target_url"], reverse("tasks:task-list", kwargs={"profile_id": self.profile.pk, "workspace_id": self.workspace.pk}))
+        start_task(actor=self.editor, **self.scope())
+        started = self.client.get(self.feed_url()).data["results"][0]
+        self.assertEqual(started["target_url"], reverse("tasks:task-detail", kwargs=self.scope()))
         self.assertFalse({"user", "user_id", "event", "event_id", "email"} & set(row))
         self.assertEqual(self.client.get(self.feed_url(), {"is_read": "invalid"}).status_code, 400)
 

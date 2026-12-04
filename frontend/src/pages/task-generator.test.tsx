@@ -46,7 +46,8 @@ const liveProposal: AiProposal = { ...available, mode: 'openai_live', scenario_i
   payload: { ...plan, tasks: plan.tasks.map((task) => ({ ...task, parent_ref: null, estimated_hours: 2.5 })) },
   usage: { status: 'provider_reported', cost_usd: '0.00009750', input_tokens: 150, billable_output_tokens: 75 } }
 const groqAvailability: AiAvailability = { ...liveAvailability, mode: 'groq_live' }
-const videoAvailability = { enabled: true, reason: null, max_size_bytes: 52428800, max_duration_seconds: 120, max_frames: 3 }
+const videoAvailability = { enabled: true, reason: null, max_size_bytes: 52428800, max_duration_seconds: 120,
+  max_frames: 3, max_frames_per_upload: 1 }
 const videoResult: VideoAnalysis = {
   id: otherProfileId, status: 'SUCCEEDED', created_at: timestamp, expires_at: new Date(Date.now() + 86400000).toISOString(),
   metadata: { duration_ms: 4000, width: 160, height: 90, container: 'mp4' },
@@ -223,6 +224,7 @@ describe('video reference generator UI', () => {
     const actions = userEvent.setup()
     renderRoute()
     const button = await screen.findByRole('button', { name: 'Phân tích video bằng AI' })
+    expect(button).toHaveAccessibleDescription(/tối đa 1 khung hình mỗi lần tải lên/)
     const file = new File(['synthetic video'], 'video-mau.mp4', { type: 'video/mp4' })
     await actions.upload(screen.getByLabelText('Tệp video mẫu'), file)
     expect(button).toBeDisabled()
@@ -233,6 +235,7 @@ describe('video reference generator UI', () => {
     expect(upload).toHaveBeenCalledTimes(1)
     await actions.click(recover)
     await screen.findByRole('heading', { name: 'Kết quả phân tích video mẫu' })
+    expect(screen.getByText('Đã phân tích 1 khung hình.')).toBeVisible()
     expect(upload.mock.calls[0]?.slice(0, 4)).toEqual(upload.mock.calls[1]?.slice(0, 4))
     expect(screen.getByText('F1 · 00:01,250')).toBeVisible()
     expect(propose).not.toHaveBeenCalled()
@@ -263,6 +266,43 @@ describe('video reference generator UI', () => {
       observations: [videoResult.observations[0]], approved_suggestions: [1], requirements: 'Giữ màu nền.',
     }, expect.any(String), expect.any(AbortSignal))
     expect(aiApi.confirm).not.toHaveBeenCalled()
+  })
+
+  it('keeps the video evidence and brief editable when synthesis exceeds the input budget', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const lookup = vi.spyOn(videoApi, 'analysis').mockResolvedValue(videoResult)
+    const groqProposal: AiProposal = { ...liveProposal, mode: 'groq_live', scenario_id: 'groq-live-v1', provider: 'groq', model: 'openai/gpt-oss-120b' }
+    const propose = vi.spyOn(videoApi, 'propose')
+      .mockRejectedValueOnce(new ApiError(400, 'validation', 'Too large', {}, null, 'INPUT_TOO_LARGE'))
+      .mockResolvedValueOnce(groqProposal)
+    vi.mocked(aiApi.proposal).mockResolvedValue(groqProposal)
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    const draft = await screen.findByRole('button', { name: 'Tạo bản nháp công việc' })
+    const observation = screen.getByRole('checkbox', { name: 'Dùng quan sát 1 cho bản nháp' })
+    const suggestion = screen.getByRole('checkbox', { name: 'Chấp thuận gợi ý 2 làm yêu cầu' })
+    const brief = screen.getByLabelText('Nội dung yêu cầu')
+    await actions.click(suggestion)
+    await actions.type(brief, 'Giữ bố cục bên phải.')
+    await actions.click(draft)
+    const feedback = await screen.findByText(/Nội dung tạo bản nháp vượt giới hạn/)
+    expect(feedback.closest('[role="alert"]')).toBeVisible()
+    expect(feedback.closest('.form-summary')).toHaveFocus()
+    expect(observation).toBeChecked()
+    expect(suggestion).toBeChecked()
+    expect(brief).toHaveValue('Giữ bố cục bên phải.')
+    expect(propose).toHaveBeenCalledOnce()
+    expect(lookup).toHaveBeenCalledOnce()
+    await actions.click(suggestion)
+    await actions.clear(brief)
+    await actions.type(brief, 'Giữ bố cục.')
+    await actions.click(draft)
+    expect(await screen.findByLabelText('Tên công việc 1')).toBeVisible()
+    expect(propose).toHaveBeenLastCalledWith(profileId, workspaceId, videoResult.id, {
+      observations: [videoResult.observations[0]], requirements: 'Giữ bố cục.',
+    }, expect.any(String), expect.any(AbortSignal))
+    expect(propose.mock.calls[1]?.[4]).not.toBe(propose.mock.calls[0]?.[4])
   })
 
   it('requires explicit partial acceptance and a retained observation before creating a draft', async () => {
@@ -305,6 +345,28 @@ describe('video reference generator UI', () => {
     expect(aiApi.confirm).not.toHaveBeenCalled()
   })
 
+  it('shows the quota wait and never submits a second upload while the first is pending', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const pending = deferred<ApiError>()
+    const analyze = vi.spyOn(videoApi, 'analyze').mockImplementationOnce(async () => { throw await pending.promise })
+    const actions = userEvent.setup()
+    renderRoute()
+    const button = await screen.findByRole('button', { name: 'Phân tích video bằng AI' })
+    await actions.upload(screen.getByLabelText('Tệp video mẫu'), new File(['mô phỏng'], 'video.mp4', { type: 'video/mp4' }))
+    await actions.click(screen.getByRole('checkbox', { name: /Tôi có quyền chia sẻ/ }))
+    const form = screen.getByRole('form', { name: 'Tải video mẫu' })
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(button).toBeDisabled()
+    expect(screen.getByText('Đang tải video và phân tích các khung hình…')).toBeVisible()
+    expect(analyze).toHaveBeenCalledTimes(1)
+    await act(async () => pending.resolve(new ApiError(429, 'throttled', 'Hạn mức', {}, 42, 'RATE_LIMITED')))
+    expect(await screen.findByText('Đã đạt hạn mức AI. Hãy chờ ít nhất 42 giây.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Phân tích video bằng AI' })).toBeEnabled()
+    expect(analyze).toHaveBeenCalledTimes(1)
+  })
+
   it('shows all recorded frame failures and requires consent for the surviving observation', async () => {
     vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
     vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
@@ -335,15 +397,76 @@ describe('video reference generator UI', () => {
   it('offers text generation with no submission when the surviving video evidence needs verification', async () => {
     vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
     vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
-    vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...partialVideoResult, observations: [verifySecondFrame] })
+    vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...partialVideoResult, status: 'NO_EVIDENCE', observations: [verifySecondFrame] })
     const propose = vi.spyOn(videoApi, 'propose')
     const actions = userEvent.setup()
     renderRoute(`${route}?analysis=${videoResult.id}`)
-    expect(await screen.findByRole('button', { name: 'Tạo bản nháp công việc' })).toBeDisabled()
+    const heading = await screen.findByRole('heading', { name: 'Kết quả phân tích video mẫu' })
+    expect(heading).toHaveFocus()
+    expect(screen.getByText('Không đủ bằng chứng từ video')).toBeVisible()
+    expect(screen.getByText('Màu chữ chờ xác minh.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp công việc' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Tôi chấp nhận dùng kết quả/ })).not.toBeInTheDocument()
     await actions.click(screen.getByRole('button', { name: 'Tạo công việc từ mô tả' }))
     expect(await screen.findByLabelText('Mô tả yêu cầu (bắt buộc)')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Dùng mô tả văn bản' })).toHaveFocus()
+    expect(propose).not.toHaveBeenCalled()
+    expect(aiApi.generate).not.toHaveBeenCalled()
+  })
+
+  it('shows an empty frame beside usable findings without reporting the frame as an error', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    const empty = { id: 'F3', timestamp_ms: 4800 }
+    vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...partialVideoResult, no_evidence_frames: [empty],
+      partial: { expected_frames: 3 } })
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    expect(await screen.findByText('Khung F3 (00:04,800) không có quan sát được ghi nhận.')).toBeVisible()
+    expect(screen.getByText('Có nhận xét từ 2/3 khung hình.')).toBeVisible()
+    expect(screen.queryByText(/chưa phân tích được|chưa được xử lý/)).not.toBeInTheDocument()
+    const consent = screen.getByRole('checkbox', { name: 'Tôi chấp nhận dùng kết quả phân tích một phần để tạo bản nháp.' })
+    expect(consent).toHaveAccessibleDescription(/Có nhận xét từ 2\/3 khung hình.*F3/)
+    expect(screen.getByRole('button', { name: 'Tạo bản nháp công việc' })).toBeDisabled()
+  })
+
+  it('shows a discarded finding warning with full frame coverage and requires consent', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    vi.spyOn(videoApi, 'analysis').mockResolvedValue({ ...videoResult, status: 'PARTIAL', partial: { expected_frames: 1,
+      frame_warnings: [{ id: 'F1', timestamp_ms: 1250, error_code: 'INVALID_OBSERVATION_DESCRIPTION' }],
+    } })
+    const actions = userEvent.setup()
+    renderRoute(`${route}?analysis=${videoResult.id}`)
+    expect(await screen.findByText('Khung F1 (00:01,250) có nhận xét thiếu mô tả đã được loại bỏ.')).toBeVisible()
+    expect(screen.getByText('Đã phân tích 1/1 khung hình.')).toBeVisible()
+    expect(screen.queryByText(/chưa phân tích được|chưa được xử lý/)).not.toBeInTheDocument()
+    expect(screen.getByText('Logo nằm góc phải.')).toBeVisible()
+    const consent = screen.getByRole('checkbox', { name: 'Tôi chấp nhận dùng kết quả phân tích một phần để tạo bản nháp.' })
+    const draft = screen.getByRole('button', { name: 'Tạo bản nháp công việc' })
+    expect(consent).toHaveAccessibleDescription(/Đã phân tích 1\/1 khung hình.*F1.*thiếu mô tả/)
+    expect(draft).toBeDisabled()
+    await actions.click(consent)
+    expect(draft).toBeEnabled()
+  })
+
+  it('allows text fallback after an upload with no observations', async () => {
+    vi.mocked(aiApi.availability).mockResolvedValue(groqAvailability)
+    vi.spyOn(videoApi, 'availability').mockResolvedValue(videoAvailability)
+    vi.spyOn(videoApi, 'analyze').mockResolvedValue({ ...videoResult, status: 'NO_EVIDENCE', frames: [], observations: [],
+      no_evidence_frames: videoResult.frames, partial: { expected_frames: 1 } })
+    const propose = vi.spyOn(videoApi, 'propose')
+    const actions = userEvent.setup()
+    renderRoute()
+    await screen.findByRole('button', { name: 'Phân tích video bằng AI' })
+    await actions.upload(screen.getByLabelText('Tệp video mẫu'), new File(['mô phỏng'], 'video.mp4', { type: 'video/mp4' }))
+    await actions.click(screen.getByRole('checkbox', { name: 'Tôi có quyền chia sẻ các khung hình được lấy mẫu từ video này với Groq.' }))
+    await actions.click(screen.getByRole('button', { name: 'Phân tích video bằng AI' }))
+    expect(await screen.findByText('Không đủ bằng chứng từ video')).toBeVisible()
+    expect(screen.getByText('Có nhận xét từ 0/1 khung hình.')).toBeVisible()
+    expect(screen.getByText('Khung F1 (00:01,250) không có quan sát được ghi nhận.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp công việc' })).not.toBeInTheDocument()
+    await actions.click(screen.getByRole('button', { name: 'Tạo công việc từ mô tả' }))
+    expect(await screen.findByLabelText('Mô tả yêu cầu (bắt buộc)')).toBeVisible()
     expect(propose).not.toHaveBeenCalled()
     expect(aiApi.generate).not.toHaveBeenCalled()
   })

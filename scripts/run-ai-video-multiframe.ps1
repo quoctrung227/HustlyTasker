@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('full','empty-first','empty-two','malformed-first','malformed-middle','malformed-last',
+    'malformed-all','empty-all','timeout','rate-limited','invalid-usage')][string]$Scenario = 'full')
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -76,8 +77,8 @@ function Invoke-IsolatedPython([string]$File, [string[]]$Arguments, [hashtable]$
     } finally { $process.Dispose() }
 }
 
-$receipt = [ordered]@{run_id=$runId; window_kind='groq-video-quality-multiframe-fake-v1'; status='STOPPED';
-    provider_requests=0; stage='isolated-database'; database=$database}
+$receipt = [ordered]@{run_id=$runId; window_kind='groq-video-quality-multiframe-fake-v2'; status='STOPPED';
+    provider_requests=0; stage='isolated-database'; database=$database; scenario=$Scenario}
 $networkId = $null
 $containerId = $null
 $values = @{}
@@ -123,22 +124,27 @@ try {
         DJANGO_AI_PROVIDER='groq'; DJANGO_AI_MODEL='openai/gpt-oss-120b'; DJANGO_AI_VISION_MODEL='qwen/qwen3.8-27b'
         DJANGO_AI_CONTROLLED_LIVE='false'; DJANGO_AI_FIXTURE_ENABLED='false'; DJANGO_AI_GROQ_FREE_TIER_CONFIRMED='true'
     }
-    $bootstrap = Join-Path $root '.local_backups/HT-AI-MVP-VIDEO-RETEST/bootstrap.py'
-    $receipt.bootstrap = Invoke-IsolatedPython $bootstrap @($database,$system,[string]$port) $values 100
+    $runner = Join-Path $PSScriptRoot 'ai_video_multiframe_rehearsal.py'
+    $runnerArguments = @('--run-id',$runId,'--database',$database,'--system-id',$system,'--loopback-port',[string]$port,'--scenario',$Scenario)
+    $receipt.python_sha256 = (Get-FileHash -LiteralPath $runner -Algorithm SHA256).Hash
+    $receipt.bootstrap = Invoke-IsolatedPython $runner ($runnerArguments + '--bootstrap') $values 100
     if ($receipt.bootstrap.exit -ne 0) { throw 'Isolated schema setup failed' }
     # Django uses its live code path, but this keyless worker installs only the fake transport.
     $values.DJANGO_AI_LIVE_ENABLED = 'true'
     $values.DJANGO_AI_VIDEO_ENABLED = 'true'
     $receipt.stage = 'fake-rehearsal'
-    $runner = Join-Path $PSScriptRoot 'ai_video_multiframe_rehearsal.py'
     $receipt.result_path = Join-Path $run 'result.json'
-    $receipt.python_sha256 = (Get-FileHash -LiteralPath $runner -Algorithm SHA256).Hash
-    $receipt.rehearsal = Invoke-IsolatedPython $runner @('--run-id',$runId,'--database',$database,
-        '--system-id',$system,'--loopback-port',[string]$port) $values 350
+    $receipt.rehearsal = Invoke-IsolatedPython $runner $runnerArguments $values 350
     if ($receipt.rehearsal.exit -ne 0) { throw 'Multiframe rehearsal did not pass' }
     $verified = Get-Content -LiteralPath $receipt.result_path -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($verified.status -ne 'PASS' -or $verified.provider_requests -ne 0 -or
-        ($verified.attempts.slot -join ',') -ne 'F1,F2,F3,text' -or $verified.reserved_tokens -ne 18944) {
+    $terminal = $Scenario -in @('timeout','rate-limited','invalid-usage')
+    $noSynthesis = $Scenario -in @('empty-all','malformed-all')
+    $slots = if ($terminal) {'F1'} elseif ($noSynthesis) {'F1,F2,F3'} else {'F1,F2,F3,text'}
+    $reserve = if ($terminal) {4608} elseif ($noSynthesis) {13824} else {18944}
+    if ($verified.status -ne 'PASS' -or $verified.window_kind -ne $receipt.window_kind -or
+        $verified.provider_requests -ne 0 -or $verified.scenario -ne $Scenario -or
+        ($verified.attempts.slot -join ',') -ne $slots -or $verified.reserved_tokens -ne $reserve -or
+        $verified.normal_upload_capacity -ne 1 -or $verified.rehearsal_samples -ne 3 -or $verified.runtime_tpm -ne 6000) {
         throw 'Unexpected rehearsal result'
     }
     $receipt.status = 'PASS'

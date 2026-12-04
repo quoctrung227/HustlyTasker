@@ -220,13 +220,35 @@ class TrashAnalyticsTests(TrashAccessFixture, APITestCase):
         self.assertEqual(detail.data['results'], [])
         self.assertEqual(detail.data['employee']['finance']['approved_total_vnd'], '250000')
 
-    def test_deleted_workspace_keeps_approved_finance_for_current_authorized_roles(self):
+    def test_deleted_workspace_keeps_management_finance_but_hides_editor_data(self):
         self.approval()
         self.mark(self.workspace)
         self.assertEqual(self.summary()['finance']['approved_total_vnd'], '250000')
+        editor = self.summary(self.editor)
+        self.assertEqual(editor['kpis']['total_tasks'], 0)
+        self.assertIsNone(editor['finance'])
+        self.assertFalse(editor['scope']['historical_approvals_include_deleted'])
+        self.mark(self.workspace, False)
         self.assertEqual(self.summary(self.editor)['finance']['approved_total_vnd'], '250000')
+        self.mark(self.workspace)
         WorkspaceMember.objects.filter(workspace=self.workspace, user=self.editor).update(role='VIEWER')
         self.assertIsNone(self.summary(self.editor)['finance'])
+
+    def test_editor_task_deletion_and_restore_change_counts_and_snapshot_totals(self):
+        self.approval()
+        before = self.summary(self.editor)
+        self.assertEqual(before['kpis']['total_tasks'], 1)
+        self.assertEqual(before['finance']['approved_total_vnd'], '250000')
+        self.assertIsNone(before['finance']['estimated_total_vnd'])
+        self.mark(self.task)
+        deleted = self.summary(self.editor)
+        self.assertEqual(deleted['kpis']['total_tasks'], 0)
+        self.assertIsNone(deleted['finance']['approved_total_vnd'])
+        self.mark(self.task, False)
+        restored = self.summary(self.editor)
+        self.assertEqual(restored['kpis']['total_tasks'], 1)
+        self.assertEqual(restored['finance']['approved_total_vnd'], '250000')
+        self.assertIsNone(restored['finance']['estimated_total_vnd'])
 
     def test_restore_reveals_operational_task_without_repricing_old_approval(self):
         self.approval()

@@ -1,5 +1,113 @@
 # CHANGELOG
 
+## Unreleased — 2026-12-03 — Compact Dashboard
+
+- Bring recent authorized organizations above the work indicators. Show three
+  prioritized work items and three recent notifications, using the existing
+  Task and notification access rules.
+
+## Unreleased — 2026-12-03 — Editor personal analytics
+
+- Count currently assigned Editor work and split started estimates from
+  completed compensation snapshots. Remove transferred and deleted work from
+  personal totals. Use personal metric cards and keep employee and chart data in
+  their existing authorized scopes. [Task design](TASK_REASSIGN_ANALYTICS_V1.md)
+
+## Unreleased — 2026-12-03 — Editor Start and Task access
+
+- Show the current Editor's assigned Task as a limited list card until Start.
+  Open detail after the locked state transition succeeds. Remove the former
+  Editor's access when management withdraws or transfers the assignment.
+  Apply the same boundary to documents, pay, discussion, submissions and reviews.
+  [Task design](TASK_REASSIGN_ANALYTICS_V1.md)
+
+## Unreleased — 2026-12-03 — Development Trash scheduler
+
+- Enable the approved 15-minute Windows task after a zero-due dry-run.
+  Forward the purge command's exit status and output for the restricted
+  scheduler log. [Activation evidence](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
+
+## Unreleased — 2026-12-03 — Trash retention policy
+
+- Allow confirmed manual permanent deletion from the moment of soft deletion.
+  Apply the 30-day threshold only to restore expiry and automatic purge.
+  Provide a disabled 15-minute Windows schedule template. [Design](TRASH_V1_DESIGN.md)
+
+## Unreleased — 2026-12-03 — Trash permanent delete
+
+- Reject cross-Workspace parent references at purge, display unsafe dependency
+  blockers on the affected rows and refresh Trash after a refused or uncertain
+  purge without resending the mutation. [Design](TRASH_V1_DESIGN.md)
+
+## Unreleased — 2026-12-02 — Vision observation category guidance
+
+- Map visible text, colors, shapes and layout to their existing
+  Vision categories. Keep VERIFY with UNKNOWN and preserve the
+  existing validator.
+  [Vision blocker report](AI_VISION_BLOCKER_RESOLUTION_REPORT.md)
+
+## Unreleased — 2026-12-02 — Vision prompt coverage
+
+- Ask Vision to inspect visible text, main colors, shapes and layout
+  in order. Update the existing wire prompt assertion.
+  [Targeted verification](AI_TARGETED_QUALITY_COMPLETION_REPORT.md)
+
+## Unreleased — 2026-12-02 — Vision and Feedback prompts
+
+- Ask Vision to return independent, image-grounded claims. Direct
+  Feedback to analyze the selected source text when focus is blank
+  and cite evidence for each issue.
+  [Offline verification](AI_FINAL_QUALITY_FIX_REPORT.md)
+
+## Unreleased — 2026-12-02 — Video synthesis input budget
+
+- Compact the synthesis prompt and run the existing encoder before
+  persisting a synthesis claim. Preserve the selected evidence and
+  brief on input-budget rejection. Verify the eight-finding request
+  against exact copies of the saved Vision receipts.
+  [Offline report](AI_PHASE3B_SYNTHESIS_BUDGET_FIX_REPORT.md)
+
+## Unreleased — 2026-12-02 — Controlled Live V2 preflight
+
+- Pin the fixed launcher and matching rehearsal evidence. Recognize the
+  single reviewed pre-dispatch abort by its exact run and evidence hashes.
+  [Phase 3B result](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## Unreleased — 2026-12-02 — Controlled Live V2 launcher
+
+- Separate the rehearsal receipt and loopback port variables from the
+  dot-sourced Django launcher's parameters. Add a fake-only switch that
+  runs live receipt validation before the isolated bootstrap.
+  [Phase 3B evidence](AI_PHASE3B_CONTROLLED_LIVE_ACCEPTANCE_REPORT.md)
+
+## Unreleased — 2026-12-02 — Offline evaluation model labels
+
+- Accept a namespaced saved model label such as `openai/gpt-oss-120b` in the
+  offline evaluation CLI. Case IDs retain their previous validator.
+  [Phase 3A report](AI_PHASE3_FINAL_QA_REPORT.md)
+
+## Unreleased — 2026-12-01 — Website AI workflow, Phase 2
+
+- Video upload announces the configured per-upload ceiling. At 6,000 TPM,
+  the standard synchronous upload can plan one frame in a fresh window.
+- Transfer edited Feedback actions into the existing Task comment composer.
+  Sending is an explicit, normal comment action with existing permissions.
+- The isolated v2 runner exercises partial coverage and terminal provider
+  failures with fake transport and real FFmpeg, PostgreSQL and Django.
+  [Phase 2 report](AI_PHASE2_WEBSITE_INTEGRATION_REPORT.md)
+
+## Unreleased — 2026-12-01 — Video AI core, Phase 1
+
+- Record valid empty Vision responses as `NO_EVIDENCE` for review and keep
+  per-frame usage. Retain validated siblings of a blank observation and
+  show a warning and coverage before the manager approves a partial result.
+- Remove unmeasured model HEX codes and qualify unsupported visual claims.
+  Require direct observation and approved source references for completion
+  criteria in the editable Task draft. Preserve manager-selected deadlines
+  and edited estimates.
+- Extend keyless FFmpeg and browser regression for full, partial and empty
+  outcomes. [Phase 1 report](AI_PHASE1_VIDEO_CORE_REPORT.md)
+
 ## Unreleased — 2026-11-28 — Continue after an empty video frame result
 
 - Continue to the next frame after a reconciled empty-list or blank-description

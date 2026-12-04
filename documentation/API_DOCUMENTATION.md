@@ -1,5 +1,30 @@
 # HUSTLYTASKER API DOCUMENTATION
 
+## Dashboard overview — 2026-12-03
+
+`GET /api/v1/dashboard/` requires an active authenticated account and returns a
+non-cacheable read projection. Optional `recent` accepts up to 20 repeated UUID
+parameters in most-recent-first order. The endpoint ranks only currently readable
+Profiles. Unranked Profiles use the existing `created_at`, `id` order. Optional
+`attention` accepts `to_start`, `working`, or `due_soon`. Unknown fields and invalid
+values return `400`.
+
+The response includes up to three `profiles` (`id`, `name`, `status`), three open
+Task counters (`to_start`, `working`, `due_soon`), and up to three `attention`
+rows (`id`, `title`, `status`, `deadline`, `profile_id`, `profile_name`,
+`workspace_id`, `workspace_name`). A Task row carries no brief, compensation, or
+related resource content. Counts use `ASSIGNED`, `WORKING`, and due timestamps
+from now through 72 hours ahead, respectively. The default attention order is
+overdue, then due within 72 hours, then remaining assigned Tasks, with dates
+and IDs providing stable ordering within priorities.
+
+Task queries use active non-deleted Profiles and Workspaces and the existing
+Task-read boundary. Owner/Admin grants apply per Profile or Workspace. Editor
+rows require the current active assignment and existing list-eligible status.
+Viewer reads retain their granted Workspace scope. Task and ancestor deletion
+exclude a Task from the projection. Recent activity and unread counts use the
+existing Notification routes and their independent authorization.
+
 ## Video reference analysis and synthesis
 
 Below the existing `/api/v1/profiles/{profile_id}/workspaces/{workspace_id}/ai/`
@@ -9,19 +34,18 @@ non-cacheable.
 
 | Method and path | Request and result |
 |---|---|
-| `OPTIONS video-analyses/` | Reports `video_analysis` readiness, reason and current bytes, seconds and frame caps. Video stays disabled until configuration, decoder and `ai.0005` are ready. |
-| `POST video-analyses/` | Bounded multipart with one `video` file, `share_consent=true` and UUID `Idempotency-Key`. Creates a durable operation and returns 201 when it has a full or partial result to review. A matching key/file returns 200 with current scoped status. A changed file under the same key returns 409. |
-| `GET video-analyses/{analysis_id}/` | Returns `PROCESSING`, `SUCCEEDED`, `PARTIAL`, `FAILED` or projected `EXPIRED`. Full and partial results include only validated frames and observations. Successful frames can be noncontiguous. `PARTIAL` includes `partial.expected_frames` and the first `partial.failed_frame` with `id`, `timestamp_ms` and safe `error_code`. When two or more frames fail, `partial.failed_frames` lists all recorded failures in order. The expected count is the plan after quota limits. Expired rows hide results. |
-| `POST video-analyses/{analysis_id}/propose/` | UUID `Idempotency-Key` and optional `observations`, `approved_suggestions`, `requirements`, `task_count`, `target_deadline`. A new video proposal requires at least one unchanged direct observation chosen from the server result. `approved_suggestions` contains explicitly approved zero-based indices of eligible production suggestions. An unexpired `PARTIAL` result also requires boolean `accept_partial: true`. Both return the existing `ai.v1` proposal. A matching completed replay returns 200. A competing or ambiguously dispatched claim returns 409. |
+| `OPTIONS video-analyses/` | Reports `video_analysis` readiness, reason, size and duration caps, configured `max_frames` and `max_frames_per_upload`. The latter is the per-upload upper bound from configured Vision and shared Groq windows before current usage and scoped budgets. Defaults of 4,608 reserved tokens and 6,000 TPM cap it at 1 even when `max_frames` is 3. When the configuration cannot reserve one frame, the response is disabled with `AI_NOT_CONFIGURED` unless another readiness reason applies. Video also requires a ready decoder and `ai.0005`. |
+| `POST video-analyses/` | Bounded multipart with one `video` file, `share_consent=true` and UUID `Idempotency-Key`. Creates a durable operation and returns 201 with `SUCCEEDED`, `PARTIAL` or `NO_EVIDENCE` when the processing completed with a scoped result. A matching key/file returns 200 with current scoped status. A changed file under the same key returns 409. |
+| `GET video-analyses/{analysis_id}/` | Returns `PROCESSING`, `SUCCEEDED`, `PARTIAL`, `NO_EVIDENCE`, `FAILED` or projected `EXPIRED`. `frames` contains validated frames with findings and can be noncontiguous. A correctly shaped empty response contributes an entry to optional `no_evidence_frames`, with `id` and `timestamp_ms`. `NO_EVIDENCE` indicates no direct observation is available for a new proposal. Verify-only findings may still be returned for review. Incomplete results include `partial.expected_frames`. With failures, `partial.failed_frame` identifies the first and `partial.failed_frames` lists all when there are at least two. Optional `partial.frame_warnings` identifies retained frames where a blank observation was discarded. Each failure or warning carries its `id`, `timestamp_ms` and safe `error_code`. Expired rows hide results. |
+| `POST video-analyses/{analysis_id}/propose/` | UUID `Idempotency-Key` and `observations`, with optional `approved_suggestions`, `requirements`, `task_count`, `target_deadline`. A new video proposal requires at least one unchanged direct observation chosen from the server result. `approved_suggestions` contains explicitly approved zero-based indices of eligible production suggestions. An unexpired `PARTIAL` result also requires boolean `accept_partial: true`. `NO_EVIDENCE` cannot create a video proposal. The existing `ai.v1` payload keeps completion criteria in the editable description. Deadline is inherited from the manager's date or remains null. A matching completed replay returns 200. A competing or ambiguously dispatched claim returns 409. |
 
 The server filters uncertain findings out of the required synthesis context
 and verifies selected text, classification and frame references against
-the scoped analysis. An empty observation selection is allowed with an
-approved suggestion or a nonblank manager requirement. The synthesis
-receives approved techniques, manager requirements and trusted metadata
-separately from visual observations. Unsupported technical claims in
-required Task fields fail provider response validation. This reuses the
-existing terminal receipt and idempotency rules.
+the scoped analysis. A new proposal requires a selected direct observation.
+The synthesis receives approved techniques, manager requirements and
+verified metadata separately from visual observations. Recognized unsupported
+technical claims in model-authored Task fields fail provider response
+validation. The existing terminal receipt and idempotency rules apply.
 
 Video responses contain no binary media and no account data outside the scoped
 result. The proposal is independent of its source analysis after generation.
@@ -29,8 +53,10 @@ It uses the existing detail, reject and explicit confirm routes. No Task or
 Assignment is created by upload or synthesis. The API returns 413 for excess
 upload size, 400 for invalid media/duration/consent, 410 for expired synthesis,
 429 for quota, 503 for unavailable media infrastructure, and 504 for decoder
-or provider timeout. Model-input size rejection uses `INPUT_TOO_LARGE` before
-dispatch. [Video retention and rollout](AI_MVP.md#video-reference-implementation-and-owner-acceptance-2026-11-28)
+or provider timeout. Video synthesis input rejection returns HTTP 400
+`INPUT_TOO_LARGE` before committing a synthesis claim or reserving provider
+quota. The same analysis remains available for a revised selection or brief.
+[Video retention and rollout](AI_MVP.md#video-reference-implementation-and-owner-acceptance-2026-11-28)
 
 ## HT-AI-MVP live contracts — Groq development schema applied
 
@@ -72,6 +98,11 @@ The Analyzer UI can select eligible comments across pages through the scoped
 comments GET. It excludes soft-deleted comments and submits explicit IDs.
 The selection stops with an error if it exceeds 20 sources or 12,000 source
 characters. Server-side checks still use current Task access and source data.
+The user may transfer edited action text to the same Task's comment composer.
+That transfer stays in the browser. Only the separate **Gửi bình luận**
+action sends `{content}` to the existing scoped `POST tasks/{task_id}/comments/`
+route. The normal comment path checks session, CSRF, tenant and write
+capability and derives the author from the session. Review remains unchanged.
 Both live adapters return HTTP 400 `INPUT_TOO_LARGE` before dispatch when the
 encoded input exceeds the provider limit.
 
@@ -85,14 +116,14 @@ available as an explicitly labeled mode under their existing conditions.
 
 ## Trash V1 current contract — development migrations APPLIED
 
-**HT-TRASH-V1 — DEVELOPMENT MIGRATION COMPLETE — PENDING OWNER MANUAL ACCEPTANCE.**
+**HT-TRASH — MANUAL PERMANENT DELETE AND AUTOMATIC PURGE ENABLED ON DEVELOPMENT.**
 
 `workspace.0006_soft_delete` then `tasks.0006_soft_delete` are APPLIED development
-after controlled backup/restore and exact-target gates; the existing contract
-below is unchanged. Official local startup and non-mutating HTTP/handler smoke
-passed; authenticated manual UI acceptance is still pending. Actual purge flag
-is false and no scheduler is active. [Rollout evidence](TRASH_V1_ROLLOUT.md) and
-[HANDOVER](HANDOVER.md) record current receipts.
+after controlled backup/restore and exact-target gates. On 2026-12-03 the
+Owner approved enabling the development purge flag and later approved the
+15-minute automatic task. Read-only HTTP/handler checks and an actual zero-due
+scheduled sweep passed.
+[Activation evidence](HANDOVER.md#ht-trash--automatic-purge-enabled-on-development--2026-12-03)
 SessionAuthentication, active identity, CSRF on POST and current tenant authority
 remain mandatory; staff status alone grants no access.
 
@@ -101,7 +132,7 @@ remain mandatory; staff status alone grants no access.
 | `GET /api/v1/trash/` | Authorized explicit deletion entries; fixed20/page, `object_type=TASK|WORKSPACE|PROFILE`, search≤100characters, positive `page`, optional authorized `profile_id` |
 | `POST /api/v1/trash/{task|workspace|profile}/{id}/delete/` | Strict `{}`; soft-delete only, return200Trash item; repeat retains initial deadline |
 | `POST /api/v1/trash/{task|workspace|profile}/{id}/restore/` | Strict `{}`; current authority, live parent and `now < purge_after`; clear own metadata only, return204 |
-| `POST /api/v1/trash/{task|workspace|profile}/{id}/purge/` | Strict `confirm:true`; Workspace/Profile also exact `confirmation_name`; current Profile Owner, enabled purge, elapsed720hours and all retention/FK checks; return204 only after successful mutation |
+| `POST /api/v1/trash/{task|workspace|profile}/{id}/purge/` | Strict `confirm:true`; Workspace/Profile also exact `confirmation_name`; active Profile Owner, enabled purge, explicit soft deletion and all retention/FK checks; return204 only after successful mutation. Manual purge is available before or after the 30-day deadline. |
 
 Item fields: `id`, `object_type`, `title`, authorized `profile_id`, nullable
 `workspace_id`/`parent_id`, safe `deleted_by.display_name`, `deleted_at`,
@@ -113,19 +144,27 @@ services recheck authority/state and never trust the hint as a permanent grant.
 Authenticated context is supplied consistently to read and manual mutation
 responses, so the same current role receives the same `can_delete` decision.
 
+When an item's dependency scope cannot be verified, it remains visible with a
+blocker and an empty `affected_counts` map. Other rows remain available.
+
 Hidden/wrong scope is404; invalid/unknown input400; unauthorized identity or
-Owner-only action may be403; stale parent/expiry, disabled purge, protected
-Review/financial/Invitation history and unresolved references return409. Blocked
-data remains retained. Thirty days is evaluation eligibility, not guaranteed
-physical deletion. Restore cannot revive independent child deletion or revoked
-rights. Parent purge also respects each independently deleted child's unexpired
-retention deadline. ACTIVE/ARCHIVED and Task workflow statuses stay separate from
-deletion.
+Owner-only action may be403. A target that is active, restored or only deleted
+through a parent returns409 with `NOT_DELETED` on a permitted manual request.
+Stale parent/expiry, disabled purge, protected Review/financial/Invitation history
+and unresolved references also return409. Restore cannot revive independent
+child deletion or revoked rights. Restore closes at 30 days, the earliest point
+the automatic command can purge. An automatic parent purge waits for separately
+deleted children to reach their own deadlines. ACTIVE/ARCHIVED and Task workflow
+statuses stay separate from deletion.
+
+A Task referencing a parent in another Workspace cannot be permanently purged
+until that data issue is resolved. After a successful purge, a repeated manual
+request for that UUID returns 404 without a second mutation.
 
 All original AuditLogs are retained. Every Review state blocks physical purge in
 V1, as do completed Task history, Invitation retention and unresolved AI/FKs.
-The command is not an HTTP scheduler. The two approved schema migrations are
-complete; development purge and scheduler activation remain unapproved.
+The development scheduler invokes the management command outside the HTTP
+API. Production activation requires separate approval.
 See [design and impact matrix](TRASH_V1_DESIGN.md).
 
 ## HT-ORG-INVITATION-V2 — verified contract and controlled development activation
@@ -393,12 +432,23 @@ but aggregates use separate SQL statements, not a repeatable-read dashboard
 snapshot; simultaneous writes can temporarily produce different widget totals.
 Revalidation converges; no financial-ledger consistency is claimed.
 
-`scope` includes mode (`management`/`self`), profile_id, workspace_id|null,
+`scope` includes mode (`management`/`self`/`editor`), profile_id, workspace_id|null,
 timezone, from, to, start_at, end_before, snapshot_at,
 cohort_basis=`task_created_at`, approvals_basis=`review_created_at`,
 include_subtasks=true. Stored child Tasks count even though ordinary Task UI
 hides hierarchy. `capabilities` includes can_view_employee_breakdown and
 can_view_financial_totals; these are presentation hints, not reusable authority.
+
+In `editor` mode the summary includes only Tasks with a current active
+assignment for the authenticated User in their Editor Workspaces. Soft-deleted
+Tasks and approvals from those Tasks are outside the personal scope.
+`distribution` contains `ASSIGNED`, `WORKING`, `REVIEW` and `COMPLETED`.
+`approval_trend` is empty and both `/employees/` and `/employees/{id}/` return
+`404`. `estimated_total_vnd` covers `WORKING` and `REVIEW` Tasks created in the
+selected period. `approved_total_vnd` uses the approved uploader's canonical
+compensation snapshots dated by `Review.created_at` for still-assigned completed
+Tasks. These are monetary values for work, with no payment status in the API.
+See [personal statistics rules](TASK_REASSIGN_ANALYTICS_V1.md#editor-personal-statistics--2026-12-03).
 
 Metric definitions:
 
@@ -1739,11 +1789,22 @@ Viewer and staff without that exact Editor authority do not gain execution.
 Missing/mismatched serializer context fails closed. No new global User identity
 or self-membership endpoint is exposed.
 
+**Current Editor Start contract (2026-12-03).** Before Start, `GET .../tasks/`
+returns the current Editor's `ASSIGNED` row with `id`, `workspace_id`, `title`,
+`status`, `priority`, `deadline`, `active_assignment` (display name only),
+`can_view_details: false` and `can_start`. Detail and nested comment,
+deliverable, review and Subtask routes return `404`. A different or former
+Editor sees no row. After Start, the current Editor gets the standard DTO
+and existing field-level RBAC in `WORKING`, `REVIEW` and `COMPLETED`.
+Before Start, `TASK_ASSIGNED` notifications link to the Workspace Task list.
+Removal notifications remain generic and link to that list.
+
 The flag is a display hint only. Existing `POST .../tasks/{task_id}/start/` still
 accepts an empty object, requires SessionAuthentication + CSRF and repeats live
 authorization/assignment/status checks under transaction locks. Success200
-transitions ASSIGNED → WORKING and returns `can_start:false`; nonassignee/role
-denial403, inaccessible nested scope404, wrong workflow state409. No automatic
+transitions ASSIGNED → WORKING and returns `can_start:false`; an Editor with
+no current assignment gets `404`, a readable but unauthorized role gets `403`,
+and a repeated Start on the current started assignment gets `409`. No automatic
 retry, review bypass, completion or parent/child propagation is introduced.
 
 Existing manager-only `GET .../workspaces/{workspace_id}/members/` adds:

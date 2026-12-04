@@ -98,7 +98,7 @@ class AIError(Exception):
 
 
 class InvalidFrameObservations(AIError):
-    """The matched frame has no substantive findings."""
+    """The frame completion has malformed or invalid observation content."""
 
     def __init__(self):
         super().__init__(ErrorCode.INVALID_PROVIDER_RESPONSE)

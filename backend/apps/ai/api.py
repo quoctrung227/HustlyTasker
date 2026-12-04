@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
+from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -154,7 +155,9 @@ class FixtureGenerationMinuteThrottle(UserRateThrottle):
 
 class FixtureGenerationDayThrottle(UserRateThrottle):
     scope = "ai_fixture_generation_day"
-    rate = "20/day"
+
+    def get_rate(self):
+        return f"{settings.AI_API_DAILY_REQUEST_LIMIT}/day"
 
 
 class ProposalApiMixin(TenantApiViewMixin):

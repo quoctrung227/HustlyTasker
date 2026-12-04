@@ -17,9 +17,10 @@ from apps.workspace.models import Profile, ProfileMembership, Workspace, Workspa
 from apps.workspace.services import create_profile_with_owner
 
 from .access import task_compensation_visible_to
-from .analytics import _financial_tasks, analytics_employees, resolve_analytics_scope
+from .analytics import _financial_tasks, analytics_summary, resolve_analytics_scope
 from .analytics_serializers import AnalyticsQuerySerializer
 from .models import Task, TaskAssignment
+from .services import approve_deliverable, assign_task, start_task, submit_deliverable, unassign_task
 
 
 User = get_user_model()
@@ -260,21 +261,122 @@ class AnalyticsApiTests(APITestCase):
         self.assertEqual(own["scope"]["mode"], "self")
         self.assertEqual(own["kpis"]["total_tasks"], 0)
 
-    def test_member_self_scope_does_not_disclose_coworker_tasks_or_money(self):
-        own = self.task(actor=self.editor, amount="10")
-        self.task(title="Coworker private task", actor=self.other, amount="987654321")
+    def test_editor_scope_does_not_disclose_coworker_tasks_or_money(self):
+        self.task(actor=self.editor, status="ASSIGNED", amount="987654321")
+        self.task(title="Coworker private task", actor=self.other, status="WORKING", amount="123456789")
         self.client.force_login(self.editor)
         data = self.summary()
-        self.assertEqual(data["scope"]["mode"], "self")
+        self.assertEqual(data["scope"]["mode"], "editor")
         self.assertEqual(data["kpis"]["total_tasks"], 1)
-        self.assertEqual(data["finance"]["estimated_total_vnd"], "10")
+        self.assertEqual(data["distribution"], [
+            {"status": "ASSIGNED", "count": 1}, {"status": "WORKING", "count": 0},
+            {"status": "REVIEW", "count": 0}, {"status": "COMPLETED", "count": 0},
+        ])
+        self.assertFalse(data["capabilities"]["can_view_employee_breakdown"])
+        self.assertEqual(data["approval_trend"], [])
+        self.assertIsNone(data["finance"]["estimated_total_vnd"])
+        self.assertEqual(data["finance"]["estimated_known_tasks"], 0)
         self.assertNotIn("987654321", json.dumps(data))
-        members = self.client.get(self.url("employees/"), self.query())
-        self.assertEqual([row["id"] for row in members.data["results"]], [str(self.memberships["editor"].pk)])
-        denied = self.client.get(self.url(f"employees/{self.memberships['other'].pk}/"), self.query())
-        self.assertEqual(denied.status_code, 404)
-        own_detail = self.client.get(self.url(f"employees/{self.memberships['editor'].pk}/"), self.query())
-        self.assertEqual([row["id"] for row in own_detail.data["results"]], [str(own.pk)])
+        self.assertNotIn("123456789", json.dumps(data))
+        for url in ("employees/", f"employees/{self.memberships['other'].pk}/", f"employees/{self.memberships['editor'].pk}/"):
+            self.assertEqual(self.client.get(self.url(url), self.query(ordering="-approved_value")).status_code, 404)
+        for key in ("user_id", "membership_id", "mode", "export"):
+            self.assertEqual(self.client.get(self.url(), self.query(**{key: str(self.other.pk)})).status_code, 400)
+        self.client.force_login(self.other)
+        self.assertEqual(self.summary()["finance"]["estimated_total_vnd"], "123456789")
+
+    def test_editor_counts_and_estimates_follow_start_review_and_approval(self):
+        task = self.task(status="ASSIGNED", actor=self.editor, amount="25", deadline=CREATED)
+        self.task(status="ASSIGNED", actor=self.editor, amount="900")
+        self.task(status="WORKING", actor=self.editor, amount="15")
+        self.task(status="REVIEW", actor=self.editor, amount="30")
+        # Inactive history must not multiply counts or affect attribution.
+        TaskAssignment.objects.create(task=task, user=self.other, is_active=False)
+        scope = {"profile_id": self.profile.pk, "workspace_id": self.workspace.pk, "task_id": task.pk}
+        self.client.force_login(self.editor)
+        start_task(actor=self.editor, **scope)
+        started = self.summary()
+        self.assertEqual(started["kpis"]["total_tasks"], 4)
+        self.assertEqual(started["kpis"]["overdue_tasks"], 1)
+        self.assertEqual(started["finance"]["estimated_total_vnd"], "70")
+        submitted = submit_deliverable(actor=self.editor, file_url="https://example.test/product", **scope)
+        under_review = self.summary()
+        self.assertEqual(under_review["kpis"]["review_tasks"], 2)
+        self.assertEqual(under_review["finance"]["estimated_total_vnd"], "70")
+        approve_deliverable(actor=self.owner, deliverable_id=submitted.pk, **scope)
+        Task.objects.filter(pk=task.pk).update(estimated_compensation_vnd="999")
+        finished = self.summary()
+        self.assertEqual({row["status"]: row["count"] for row in finished["distribution"]},
+                         {"ASSIGNED": 1, "WORKING": 1, "REVIEW": 1, "COMPLETED": 1})
+        self.assertEqual(finished["kpis"]["overdue_tasks"], 0)
+        self.assertEqual(finished["finance"]["estimated_total_vnd"], "45")
+        self.assertEqual(finished["finance"]["approved_total_vnd"], "25")
+
+    def test_editor_reassignment_removes_counts_and_new_editor_starts_before_seeing_value(self):
+        task = self.task(status="WORKING", actor=self.editor, amount="65")
+        scope = {"profile_id": self.profile.pk, "workspace_id": self.workspace.pk, "task_id": task.pk}
+        self.client.force_login(self.editor)
+        self.assertEqual(self.summary()["finance"]["estimated_total_vnd"], "65")
+        current = TaskAssignment.objects.get(task=task, is_active=True)
+        assign_task(actor=self.owner, target_profile_membership_id=self.memberships["other"].pk,
+                    expected_assignment_id=current.pk, expected_assigned_at=current.assigned_at, **scope)
+        self.assertEqual(self.summary()["kpis"]["total_tasks"], 0)
+        self.assertIsNone(self.summary()["finance"]["estimated_total_vnd"])
+        self.client.force_login(self.other)
+        assigned = self.summary()
+        self.assertEqual(assigned["distribution"][0], {"status": "ASSIGNED", "count": 1})
+        self.assertIsNone(assigned["finance"]["estimated_total_vnd"])
+        start_task(actor=self.other, **scope)
+        self.assertEqual(self.summary()["finance"]["estimated_total_vnd"], "65")
+        current = TaskAssignment.objects.get(task=task, is_active=True)
+        unassign_task(actor=self.owner, expected_assignment_id=current.pk, expected_assigned_at=current.assigned_at, **scope)
+        self.assertEqual(self.summary()["kpis"]["total_tasks"], 0)
+        self.assertIsNone(self.summary()["finance"]["estimated_total_vnd"])
+
+    def test_editor_filters_count_creation_and_value_review_dates_independently(self):
+        past = self.task(status="WORKING", actor=self.editor, amount="400", created=CREATED - timedelta(days=30))
+        self.approve(past, actor=self.editor, amount="80")
+        self.task(status="ASSIGNED", actor=self.editor, amount="10")
+        self.task(status="WORKING", actor=self.editor, amount="900", workspace=self.sibling)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(self.url(), self.query(workspace_id=str(self.sibling.pk))).status_code, 404)
+        self.assertEqual(self.client.get(self.url(profile=self.foreign_profile), self.query()).status_code, 404)
+        self.assertEqual(self.client.get(self.url(), self.query(workspace_id=str(self.foreign_workspace.pk))).status_code, 404)
+        WorkspaceMember.objects.create(workspace=self.sibling, user=self.editor, role="MEMBER")
+        all_workspaces = self.summary()
+        self.assertEqual(all_workspaces["kpis"]["total_tasks"], 2)
+        self.assertEqual(all_workspaces["finance"]["estimated_total_vnd"], "900")
+        current = self.summary(workspace_id=str(self.workspace.pk))
+        self.assertEqual(current["kpis"]["total_tasks"], 1)
+        self.assertIsNone(current["finance"]["estimated_total_vnd"])
+        self.assertEqual(current["finance"]["approved_total_vnd"], "80")
+        past_month = self.summary(**{"from": "2026-10-01", "to": "2026-10-31"})
+        self.assertEqual(past_month["distribution"][-1], {"status": "COMPLETED", "count": 1})
+        self.assertIsNone(past_month["finance"]["approved_total_vnd"])
+
+    def test_editor_selection_keeps_management_and_viewer_scopes_separate(self):
+        WorkspaceMember.objects.create(workspace=self.sibling, user=self.editor, role="ADMIN")
+        self.task(status="WORKING", actor=self.editor, amount="30")
+        self.task(workspace=self.sibling, amount="100")
+        self.client.force_login(self.editor)
+        self.assertEqual(self.summary()["finance"]["estimated_total_vnd"], "30")
+        selected = self.summary(workspace_id=str(self.sibling.pk))
+        self.assertEqual(selected["scope"]["mode"], "management")
+        self.assertEqual(selected["finance"]["estimated_total_vnd"], "100")
+        WorkspaceMember.objects.filter(workspace=self.sibling, user=self.editor).update(role="VIEWER")
+        selected = self.summary(workspace_id=str(self.sibling.pk))
+        self.assertEqual(selected["scope"]["mode"], "self")
+        self.assertIsNone(selected["finance"])
+
+    def test_editor_prepared_scope_fails_closed_after_workspace_role_change(self):
+        self.task(status="WORKING", actor=self.editor, amount="65")
+        serializer = AnalyticsQuerySerializer(data=self.query(workspace_id=str(self.workspace.pk)))
+        self.assertTrue(serializer.is_valid())
+        scope = resolve_analytics_scope(actor=self.editor, profile_id=self.profile.pk, filters=serializer.validated_data)
+        self.assertEqual(scope.mode, "editor")
+        WorkspaceMember.objects.filter(workspace=self.workspace, user=self.editor).update(role="VIEWER")
+        self.assertEqual(analytics_summary(scope)["kpis"]["total_tasks"], 0)
+        self.assertIsNone(analytics_summary(scope)["finance"])
 
     def test_viewer_retained_assignment_never_gets_finance(self):
         self.task(actor=self.viewer, amount="7654321")
@@ -293,7 +395,8 @@ class AnalyticsApiTests(APITestCase):
         self.approve(task, actor=self.editor, amount="123456789")
         self.client.force_login(self.editor)
         data = self.summary()
-        self.assertEqual(data["kpis"]["approved_tasks"], 1)
+        self.assertEqual(data["kpis"]["total_tasks"], 0)
+        self.assertEqual(data["kpis"]["approved_tasks"], 0)
         self.assertIsNone(data["finance"]["approved_total_vnd"])
         self.assertNotIn("123456789", json.dumps(data))
 
@@ -305,7 +408,7 @@ class AnalyticsApiTests(APITestCase):
         self.assertEqual(data["kpis"]["total_tasks"], 1)
         self.assertEqual(data["kpis"]["approved_tasks"], 0)
         self.assertEqual(data["kpis"]["unverified_completed_tasks"], 0)
-        self.assertEqual(data["approval_trend"][0]["count"], 0)
+        self.assertEqual(data["approval_trend"], [])
         self.assertIsNone(data["finance"]["approved_total_vnd"])
         self.assertNotIn("123456789", json.dumps(data))
 

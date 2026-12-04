@@ -8,6 +8,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
+from apps.audit.models import AuditLog
 from apps.reviews.models import Deliverable
 from apps.workspace.models import ProfileMembership, Workspace, WorkspaceMember
 from apps.workspace.admin import WorkspaceAdmin
@@ -345,6 +346,10 @@ class TaskApiTests(APITestCase):
                 client.force_login(actor)
                 list_response = client.get(self.task_list_url())
                 self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+                if actor == self.editor:
+                    self.assertNotIn(str(created_id), {str(item["id"]) for item in list_response.data["results"]})
+                    self.assertEqual(client.get(self.task_detail_url(created_id)).status_code, 404)
+                    continue
                 self.assertIn(
                     str(created_id),
                     {str(item["id"]) for item in list_response.data["results"]},
@@ -403,6 +408,9 @@ class TaskApiTests(APITestCase):
                 )
 
     def test_editor_viewer_and_unassigned_member_cannot_manage_tasks(self):
+        self.assign()
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.post(self.task_action_url("start"), {}, format="json").status_code, 200)
         for actor, expected in (
             (self.editor, status.HTTP_403_FORBIDDEN),
             (self.viewer, status.HTTP_403_FORBIDDEN),
@@ -537,6 +545,60 @@ class TaskApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(repeated.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(AuditLog.objects.filter(action="task.started", entity_id=self.task.id).count(), 1)
+        self.assertEqual(self.client.patch(self.task_detail_url(), {"status": "ASSIGNED"}, format="json").status_code, 403)
+        self.assertEqual(self.client.get(self.task_detail_url()).data["status"], Task.Status.WORKING)
+
+    def test_unstarted_editor_receives_only_preview_and_cannot_open_related_resources(self):
+        Task.objects.filter(pk=self.task.pk).update(
+            script_url="https://example.test/private-script", estimated_compensation_vnd=420000,
+        )
+        self.assign()
+        retained = Deliverable.objects.create(
+            task=self.task, uploaded_by=self.second_editor, status=Deliverable.Status.REJECTED,
+            file_url="https://example.test/retained-submission",
+        )
+        comment = TaskComment.objects.create(task=self.task, user=self.owner, content="Private task discussion")
+        detail = self.task_detail_url()
+        self.client.force_login(self.editor)
+        results = self.client.get(self.task_list_url()).data["results"]
+        self.assertEqual(len(results), 1)
+        preview = results[0]
+        self.assertEqual(set(preview), {
+            "id", "workspace_id", "title", "status", "priority", "deadline",
+            "active_assignment", "can_start", "can_view_details",
+        })
+        self.assertEqual(set(preview["active_assignment"]), {"display_name"})
+        self.assertFalse(preview["can_view_details"])
+        self.assertTrue(preview["can_start"])
+        for endpoint in (detail, f"{detail}subtasks/", f"{detail}comments/", f"{detail}comments/{comment.pk}/", self.deliverable_list_url()):
+            with self.subTest(endpoint=endpoint):
+                self.assertEqual(self.client.get(endpoint).status_code, 404)
+                self.assertEqual(self.client.options(endpoint).status_code, 404)
+        self.assertEqual(self.client.post(f"{detail}comments/", {"content": "Too early"}, format="json").status_code, 404)
+        self.assertEqual(self.client.post(self.review_url("approve", retained.pk), {}, format="json").status_code, 404)
+
+        self.client.force_login(self.workspace_admin)
+        self.assertEqual(self.client.get(detail).data["script_url"], "https://example.test/private-script")
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.post(f"{detail}start/", {}, format="json").status_code, 200)
+        self.assertEqual(self.client.get(detail).data["estimated_compensation_vnd"], "420000")
+        self.assertEqual(self.client.get(f"{detail}comments/{comment.pk}/").data["content"], "Private task discussion")
+        self.assertEqual(self.client.get(self.deliverable_list_url()).data["results"][0]["file_url"], retained.file_url)
+
+    def test_reassignment_relocks_detail_for_new_editor_and_removes_former_editor_access(self):
+        self.assign()
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.post(self.task_action_url("start"), {}, format="json").status_code, 200)
+        self.assertEqual(self.assign(membership=self.second_editor_membership).status_code, 200)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(self.task_detail_url()).status_code, 404)
+        self.assertEqual(self.client.get(self.task_list_url()).data["results"], [])
+        self.client.force_login(self.second_editor)
+        self.assertFalse(self.client.get(self.task_list_url()).data["results"][0]["can_view_details"])
+        self.assertEqual(self.client.get(self.task_detail_url()).status_code, 404)
+        self.assertEqual(self.client.post(self.task_action_url("start"), {}, format="json").status_code, 200)
+        self.assertEqual(self.client.get(self.task_detail_url()).status_code, 200)
 
     def test_unassigned_editor_cannot_start_or_submit(self):
         self.assign()
@@ -552,8 +614,8 @@ class TaskApiTests(APITestCase):
             {"file_url": "https://files.example.test/not-assigned"},
             format="json",
         )
-        self.assertEqual(start.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(submit.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(start.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(submit.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_revision_history_and_internal_approval_workflow(self):
         first = self.prepare_submitted_deliverable()

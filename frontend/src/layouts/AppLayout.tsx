@@ -5,6 +5,7 @@ import { Brand } from '../components/brand'
 import { Button, Dialog } from '../components/ui'
 import { useAuth } from '../features/auth/AuthProvider'
 import { NotificationMenu } from '../features/notifications/NotificationHub'
+import { RecentProfileVisit } from '../features/profiles/RecentProfileVisit'
 
 function Navigation({ close }: { close?: () => void }) {
   return <nav className="navigation" aria-label="Điều hướng chính">
@@ -26,6 +27,7 @@ export function AppLayout() {
   const initials = name.trim().slice(0, 1).toLocaleUpperCase('vi-VN')
   const section = location.pathname.startsWith('/profiles') ? 'Tổ chức' : location.pathname.startsWith('/invitations') ? 'Lời mời tổ chức' : location.pathname === '/analytics' ? 'Thống kê' : location.pathname === '/notifications' ? 'Thông báo' : location.pathname === '/trash' ? 'Thùng rác' : location.pathname === '/account' ? 'Tài khoản' : 'Tổng quan'
   return <div className="app-shell">
+    {user && <RecentProfileVisit userId={user.id} />}
     <a href="#main-content" className="skip-link">Đến nội dung chính</a>
     <aside className="sidebar" aria-label="Thanh bên">
       <Brand light />

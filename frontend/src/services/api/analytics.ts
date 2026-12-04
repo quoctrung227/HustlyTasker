@@ -7,7 +7,7 @@ import type { TaskStatus } from './work-management'
 export interface AnalyticsFilters { readonly workspace_id?: string; readonly from: string; readonly to: string }
 export type EmployeeOrdering = 'active_tasks' | '-active_tasks' | 'approved_tasks' | '-approved_tasks' | 'approved_value' | '-approved_value'
 export interface AnalyticsScope {
-  mode: 'management' | 'self'; profile_id: string; workspace_id: string | null
+  mode: 'management' | 'self' | 'editor'; profile_id: string; workspace_id: string | null
   timezone: 'Asia/Ho_Chi_Minh'; from: string; to: string; start_at: string; end_before: string; snapshot_at: string
   cohort_basis: 'task_created_at'; approvals_basis: 'review_created_at'; include_subtasks: true
 }
@@ -100,7 +100,7 @@ function pageNumber(value: number) { if (!Number.isSafeInteger(value) || value <
 function summary(value: unknown, profileId: string, filters: AnalyticsFilters): AnalyticsSummary {
   if (!record(value) || !record(value.scope) || !record(value.capabilities) || !record(value.kpis)) throw invalidResponse()
   const s = value.scope, k = value.kpis, c = value.capabilities
-  if (!['management', 'self'].includes(String(s.mode)) || s.profile_id !== entity(profileId) || s.workspace_id !== (filters.workspace_id ? entity(filters.workspace_id) : null) ||
+  if (!['management', 'self', 'editor'].includes(String(s.mode)) || s.profile_id !== entity(profileId) || s.workspace_id !== (filters.workspace_id ? entity(filters.workspace_id) : null) ||
     s.timezone !== 'Asia/Ho_Chi_Minh' || s.from !== filters.from || s.to !== filters.to || !timestamp(s.start_at) || !timestamp(s.end_before) || !timestamp(s.snapshot_at) ||
     s.cohort_basis !== 'task_created_at' || s.approvals_basis !== 'review_created_at' || s.include_subtasks !== true ||
     typeof c.can_view_employee_breakdown !== 'boolean' || typeof c.can_view_financial_totals !== 'boolean' || (c.can_view_financial_totals ? value.finance === null : value.finance !== null) ||
@@ -108,14 +108,16 @@ function summary(value: unknown, profileId: string, filters: AnalyticsFilters): 
     !Array.isArray(value.distribution) || !value.distribution.every((row) => record(row) && status(row.status) && count(row.count)) ||
     new Set(value.distribution.map((row) => row.status)).size !== value.distribution.length || value.distribution.reduce((total, row) => total + row.count, 0) !== k.total_tasks ||
     !Array.isArray(value.approval_trend) || !value.approval_trend.every((row) => record(row) && text(row.month) && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) && count(row.count))) throw invalidResponse()
+  if (s.mode === 'editor' && (c.can_view_employee_breakdown || value.approval_trend.length !== 0 || value.distribution.length !== 4 ||
+    value.distribution.some((row) => !['ASSIGNED', 'WORKING', 'REVIEW', 'COMPLETED'].includes(row.status)))) throw invalidResponse()
   return value as unknown as AnalyticsSummary
 }
 
 export const analyticsKeys = {
   profile: (profileId: string) => [...workKeys.profile(profileId), 'analytics'] as const,
-  summary: (profileId: string, filters: AnalyticsFilters) => [...analyticsKeys.profile(profileId), 'summary', filters] as const,
-  employees: (profileId: string, filters: AnalyticsFilters, search = '', ordering: EmployeeOrdering = '-active_tasks', page = 1, authority = 'unresolved') => [...analyticsKeys.profile(profileId), 'employees', authority, filters, search, ordering, page] as const,
-  employee: (profileId: string, filters: AnalyticsFilters, membershipId: string, page = 1, authority = 'unresolved') => [...analyticsKeys.profile(profileId), 'employee', authority, filters, membershipId, page] as const,
+  summary: (profileId: string, filters: AnalyticsFilters, actorId: string) => [...analyticsKeys.profile(profileId), 'summary', actorId, filters] as const,
+  employees: (profileId: string, filters: AnalyticsFilters, actorId: string, search = '', ordering: EmployeeOrdering = '-active_tasks', page = 1, authority = 'unresolved') => [...analyticsKeys.profile(profileId), 'employees', authority, actorId, filters, search, ordering, page] as const,
+  employee: (profileId: string, filters: AnalyticsFilters, actorId: string, membershipId: string, page = 1, authority = 'unresolved') => [...analyticsKeys.profile(profileId), 'employee', authority, actorId, filters, membershipId, page] as const,
 }
 export const analyticsApi = {
   async summary(profileId: string, filters: AnalyticsFilters, signal?: AbortSignal): Promise<AnalyticsSummary> {

@@ -231,11 +231,17 @@ class TaskBriefApiTests(APITestCase):
             with self.subTest(actor=actor.username):
                 self.client.force_login(actor)
                 response = self.client.get(self.url(self.task))
+                if actor == self.editor:
+                    self.assertEqual(response.status_code, 404)
+                    self.assertNotIn("estimated_compensation_vnd", response.data)
+                    continue
                 self.assertEqual(response.status_code, 200)
                 expected = "500000" if actor in (self.owner, self.manager) else None
                 self.assertEqual(response.data["estimated_compensation_vnd"], expected)
 
     def test_editor_and_viewer_cannot_edit_brief_or_pay(self):
+        Task.objects.filter(pk=self.task.pk).update(status=Task.Status.WORKING)
+        TaskAssignment.objects.create(task=self.task, user=self.editor)
         for actor in (self.editor, self.viewer):
             with self.subTest(actor=actor.username):
                 self.client.force_login(actor)

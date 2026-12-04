@@ -179,9 +179,10 @@ export function deliverableSubmissionError(value: string): string | null {
   return null
 }
 
-export function notificationTaskPath(notification: Pick<AppNotification, 'profile_id' | 'workspace_id' | 'task_id'>): string {
+export function notificationTaskPath(notification: Pick<AppNotification, 'profile_id' | 'workspace_id' | 'task_id'> & Partial<Pick<AppNotification, 'target_url'>>): string {
   if (!notification.workspace_id || !notification.task_id) throw new ApiError(404, 'not-found', 'Thông báo này không có đích công việc.')
-  return `/profiles/${entityId(notification.profile_id)}/workspaces/${entityId(notification.workspace_id)}/tasks/${entityId(notification.task_id)}`
+  const list = `/profiles/${entityId(notification.profile_id)}/workspaces/${entityId(notification.workspace_id)}/tasks`
+  return notification.target_url === `/api/v1${list}/` ? list : `${list}/${entityId(notification.task_id)}`
 }
 
 const scopeKey = (userId: string, profileId: string, workspaceId: string, taskId: string) =>

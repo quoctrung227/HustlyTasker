@@ -18,12 +18,15 @@ from apps.workspace.access import (
 )
 from apps.workspace.models import ProfileMembership, WorkspaceMember
 
+from .access import STARTED_TASK_STATUSES, current_task_assignment, editor_in_workspace
 from .analytics_serializers import ANALYTICS_TIMEZONE
 from .models import Task, TaskAssignment
 from .presentation import assignee_display_name
 
 
 TERMINAL_STATUSES = (Task.Status.COMPLETED, Task.Status.CANCELLED)
+EDITOR_ACTIVE_STATUSES = (Task.Status.WORKING, Task.Status.REVIEW)
+EDITOR_STATUSES = (Task.Status.ASSIGNED, *EDITOR_ACTIVE_STATUSES, Task.Status.COMPLETED)
 MONEY_FIELD = DecimalField(max_digits=38, decimal_places=0)
 
 
@@ -90,14 +93,26 @@ def resolve_analytics_scope(*, actor, profile_id, filters):
             )
             workspaces = workspaces.alias(_analytics_manager=Exists(still_manager)).filter(_analytics_manager=True)
             historical_workspaces = historical_workspaces.alias(_analytics_manager=Exists(still_manager)).filter(_analytics_manager=True)
+    if mode == "self":
+        editor_role = Exists(editor_in_workspace(context.user_id, OuterRef("pk")))
+        editor_workspaces = workspaces.filter(editor_role)
+        if historical_workspaces.filter(editor_role).exists():
+            mode = "editor"
+            workspaces = historical_workspaces = editor_workspaces
+        else:
+            # Scope decisions and aggregates run in separate statements. If a
+            # role changes, Editor work must not fall through to legacy self.
+            workspaces = workspaces.filter(~editor_role)
+            historical_workspaces = historical_workspaces.filter(~editor_role)
     workspace_ids = workspaces.values("pk")
     historical_workspace_ids = historical_workspaces.values("pk")
     tasks = Task.objects.filter(task_live_q(), workspace_id__in=workspace_ids)
     historical_tasks = Task.objects.filter(workspace_id__in=historical_workspace_ids)
-    if mode == "self":
-        own_assignment = TaskAssignment.objects.filter(
-            task_id=OuterRef("pk"), user_id=context.user_id, is_active=True,
-        )
+    own_assignment = current_task_assignment(context.user_id, OuterRef("pk"))
+    if mode == "editor":
+        tasks = tasks.filter(Exists(own_assignment), status__in=EDITOR_STATUSES)
+        historical_tasks = tasks
+    elif mode == "self":
         own_credit = _canonical_reviews().filter(
             deliverable__task_id=OuterRef("pk"), deliverable__uploaded_by_id=context.user_id,
         )
@@ -128,7 +143,7 @@ def _approval_events(scope):
         deliverable__task_id__in=scope.historical_tasks.values("pk"),
         created_at__gte=scope.start_at, created_at__lt=scope.end_before,
     )
-    if scope.mode == "self":
+    if scope.mode != "management":
         events = events.filter(deliverable__uploaded_by_id=scope.profile_context.user_id)
     return events
 
@@ -138,6 +153,8 @@ def _financial_tasks(scope, *, include_deleted=False):
     tasks = scope.historical_tasks if include_deleted else scope.tasks
     if scope.mode == "management":
         return tasks
+    if scope.mode == "editor":
+        return tasks.filter(status__in=STARTED_TASK_STATUSES)
     membership = WorkspaceMember.objects.filter(
         workspace_id=OuterRef("workspace_id"), user_id=scope.profile_context.user_id,
         is_active=True,
@@ -149,7 +166,10 @@ def _financial_tasks(scope, *, include_deleted=False):
         _analytics_pay_admin=Exists(membership.filter(role=WorkspaceMember.Role.ADMIN)),
         _analytics_pay_editor=Exists(membership.filter(role=WorkspaceMember.Role.MEMBER)),
         _analytics_pay_assigned=Exists(current_assignment),
-    ).filter(Q(_analytics_pay_admin=True) | Q(_analytics_pay_editor=True, _analytics_pay_assigned=True))
+    ).filter(
+        Q(_analytics_pay_admin=True)
+        | Q(_analytics_pay_editor=True, _analytics_pay_assigned=True, status__in=STARTED_TASK_STATUSES)
+    )
 
 
 def _can_read_money(scope):
@@ -180,7 +200,23 @@ def _event_finance(events):
     }
 
 
+def _approval_trend(scope, events):
+    months = {
+        row["month"].strftime("%Y-%m"): row["count"]
+        for row in events.annotate(month=TruncMonth("created_at", tzinfo=ANALYTICS_TIMEZONE))
+        .values("month").annotate(count=Count("pk")).order_by("month")
+    }
+    trend = []
+    year, month = scope.from_date.year, scope.from_date.month
+    while (year, month) <= (scope.to_date.year, scope.to_date.month):
+        label = f"{year:04d}-{month:02d}"
+        trend.append({"month": label, "count": months.get(label, 0)})
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return trend
+
+
 def analytics_summary(scope):
+    editor = scope.mode == "editor"
     cohort = _cohort(scope)
     canonical = _canonical_reviews().filter(deliverable__task_id=OuterRef("pk"))
     credited = canonical if scope.mode == "management" else canonical.filter(deliverable__uploaded_by_id=scope.profile_context.user_id)
@@ -201,21 +237,12 @@ def analytics_summary(scope):
         user_id=OuterRef("deliverable__uploaded_by_id"),
     )
     result["unattributed_approved_tasks"] = events.alias(_has_tenant_identity=Exists(attributed)).filter(_has_tenant_identity=False).count()
-    months = {
-        row["month"].strftime("%Y-%m"): row["count"]
-        for row in events.annotate(month=TruncMonth("created_at", tzinfo=ANALYTICS_TIMEZONE))
-        .values("month").annotate(count=Count("pk")).order_by("month")
-    }
-    trend = []
-    year, month = scope.from_date.year, scope.from_date.month
-    while (year, month) <= (scope.to_date.year, scope.to_date.month):
-        label = f"{year:04d}-{month:02d}"
-        trend.append({"month": label, "count": months.get(label, 0)})
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
     can_money = _can_read_money(scope)
     finance = None
     if can_money:
         financial = _financial_tasks(scope)
+        if editor:
+            financial = financial.filter(status__in=EDITOR_ACTIVE_STATUSES)
         estimates = financial.filter(created_at__gte=scope.start_at, created_at__lt=scope.end_before).aggregate(
             amount=Sum("estimated_compensation_vnd", output_field=MONEY_FIELD),
             known=Count("pk", filter=Q(estimated_compensation_vnd__isnull=False)),
@@ -237,13 +264,13 @@ def analytics_summary(scope):
             "cohort_basis": "task_created_at", "approvals_basis": "review_created_at",
             "include_subtasks": True,
             "operational_tasks_exclude_deleted": True,
-            "historical_approvals_include_deleted": True,
+            "historical_approvals_include_deleted": not editor,
             "deleted_task_details_omitted": True,
         },
         "capabilities": {"can_view_employee_breakdown": scope.mode == "management", "can_view_financial_totals": can_money},
         "kpis": result, "finance": finance,
-        "distribution": [{"status": status, "count": distribution.get(status, 0)} for status in Task.Status.values],
-        "approval_trend": trend,
+        "distribution": [{"status": status, "count": distribution.get(status, 0)} for status in (EDITOR_STATUSES if editor else Task.Status.values)],
+        "approval_trend": [] if editor else _approval_trend(scope, events),
     }
 
 
@@ -262,6 +289,8 @@ def _sum_subquery(queryset, grouping, field, predicate=None):
 
 
 def analytics_employees(scope, *, search="", ordering="-active_tasks"):
+    if scope.mode == "editor":
+        return ProfileMembership.objects.none()
     current = _cohort(scope).exclude(status__in=TERMINAL_STATUSES).filter(
         assignments__user_id=OuterRef("user_id"), assignments__is_active=True,
     )

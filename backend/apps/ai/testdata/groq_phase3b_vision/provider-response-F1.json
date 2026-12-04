@@ -1,0 +1,37 @@
+{
+  "window_kind": "groq-video-multiframe-live-v2",
+  "run_id": "c7b00b8caa804db69e5a4a8291e7916f",
+  "mode": "live",
+  "slot": "F1",
+  "expected_model": "qwen/qwen3.8-27b",
+  "timestamp_ms": 0,
+  "reserved_tokens": 4608,
+  "http_status": 200,
+  "latency_ms": 1461,
+  "capture_status": "captured",
+  "body_bytes": 1797,
+  "body_sha256": "33ac4713421efeffadc7ecee7cf8f0215d6c5907b31609cb6209dc308322e31d",
+  "response": {
+    "object": "chat.completion",
+    "model": "qwen/qwen3.8-27b",
+    "usage": {
+      "queue_time": 0.34304417,
+      "prompt_tokens": 893,
+      "prompt_time": 0.070752777,
+      "completion_tokens": 291,
+      "completion_time": 0.609088559,
+      "total_tokens": 1184,
+      "total_time": 0.679841336
+    },
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "{\"frame_id\": \"F1\", \"observations\": [{\"category\": \"GRAPHICS\", \"certainty\": \"OBSERVED\", \"description\": \"M\u1ed9t h\u00ecnh vu\u00f4ng c\u00f3 m\u00e0u v\u00e0ng, chi\u1ebfm kho\u1ea3ng 15% chi\u1ec1u r\u1ed9ng c\u1ee7a khung h\u00ecnh, \u0111\u01b0\u1ee3c \u0111\u1eb7t \u1edf ph\u1ea7n n\u1eeda tr\u00ean b\u00ean ph\u1ea3i c\u1ee7a khu v\u1ef1c m\u00e0u xanh l\u00e1 c\u00e2y.\"}, {\"category\": \"GRAPHICS\", \"certainty\": \"OBSERVED\", \"description\": \"M\u1ed9t \u0111\u01b0\u1eddng k\u1ebb ngang m\u1ecfng, m\u00e0u v\u00e0ng, n\u1eb1m ngay d\u01b0\u1edbi d\u00f2ng ch\u1eef l\u1edbn m\u00e0u tr\u1eafng.\"}, {\"category\": \"GRAPHICS\", \"certainty\": \"OBSERVED\", \"description\": \"N\u1ec1n c\u1ee7a khung h\u00ecnh \u0111\u01b0\u1ee3c chia th\u00e0nh hai ph\u1ea7n: ph\u1ea7n tr\u00ean c\u00f3 m\u00e0u xanh l\u00e1 c\u00e2y \u0111\u1eadm (teal) v\u00e0 ph\u1ea7n d\u01b0\u1edbi m\u00e0u tr\u1eafng, chia \u0111\u00f4i theo chi\u1ec1u d\u1ecdc.\"}, {\"category\": \"TYPOGRAPHY\", \"certainty\": \"OBSERVED\", \"description\": \"D\u00f2ng ch\u1eef l\u1edbn \\\"M\u1ede \u0110\u1ea6U\\\" v\u1edbi ph\u00f4ng ch\u1eef kh\u00f4ng ch\u00e2n (sans-serif), m\u00e0u tr\u1eafng, in hoa, k\u00edch th\u01b0\u1edbc l\u1edbn.\"}, {\"category\": \"TYPOGRAPHY\", \"certainty\": \"OBSERVED\", \"description\": \"D\u00f2ng ch\u1eef nh\u1ecf h\u01a1n \\\"HUSTLYTASKER DEMO 01\\\" v\u1edbi ph\u00f4ng ch\u1eef kh\u00f4ng ch\u00e2n (sans-serif), m\u00e0u tr\u1eafng, in hoa, k\u00edch th\u01b0\u1edbc nh\u1ecf, n\u1eb1m b\u00ean d\u01b0\u1edbi d\u00f2ng ch\u1eef ch\u00ednh.\"}], \"timestamp_ms\": 0}"
+        }
+      }
+    ]
+  }
+}

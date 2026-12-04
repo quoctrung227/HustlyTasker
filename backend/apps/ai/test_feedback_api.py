@@ -451,7 +451,7 @@ class FeedbackAnalysisApiTests(APITestCase):
 
     def test_generation_and_analysis_share_quota_but_options_consume_none(self):
         self.assertEqual(FixtureGenerationMinuteThrottle.rate, "3/minute")
-        self.assertEqual(FixtureGenerationDayThrottle.rate, "20/day")
+        self.assertEqual(FixtureGenerationDayThrottle().rate, "20/day")
         for _ in range(5):
             self.assertEqual(self.client.options(self.url()).status_code, 200)
         generator_url = reverse("ai:proposal-generate", kwargs={"profile_id": str(self.profile.pk), "workspace_id": str(self.workspace.pk)})

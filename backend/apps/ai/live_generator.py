@@ -80,8 +80,12 @@ def _iso_deadline(value):
 @sensitive_variables("raw", "data", "tasks", "plan", "row")
 def parse_live_plan(raw, *, count, deadline):
     """Validate shape and size, add stable refs and copy only the supplied date."""
+    return _parse_live_plan_data(_strict_json(raw, LIMITS, parse_float=Decimal), count=count, deadline=deadline)
+
+
+@sensitive_variables()
+def _parse_live_plan_data(data, *, count, deadline):
     code = ErrorCode.INVALID_PROVIDER_RESPONSE
-    data = _strict_json(raw, LIMITS, parse_float=Decimal)
     _object(data, fields=("tasks", "assumptions", "warnings"), code=code, path="response")
     tasks = []
     signatures = set()

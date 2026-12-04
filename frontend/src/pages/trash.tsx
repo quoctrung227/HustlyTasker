@@ -21,9 +21,7 @@ const reasonLabels: Record<string, string> = {
   EXPIRED: 'Đã hết thời hạn khôi phục 30 ngày.',
   RESTORE_EXPIRED: 'Đã hết thời hạn khôi phục 30 ngày.',
   PURGE_DISABLED: 'Xóa vĩnh viễn đang chờ phê duyệt kích hoạt.',
-  PURGE_NOT_DUE: 'Chưa đủ 30 ngày kể từ thời điểm xóa.',
-  RETENTION_NOT_ELAPSED: 'Chưa đủ 30 ngày kể từ thời điểm xóa.',
-  NOT_DUE: 'Chưa đủ 30 ngày kể từ thời điểm xóa.',
+  NOT_DELETED: 'Mục này không còn trong Thùng rác.',
   FINANCIAL_HISTORY: 'Lịch sử nghiệm thu hoặc tiền công đang được bảo toàn.',
   PROTECTED_FINANCIAL_HISTORY: 'Lịch sử nghiệm thu hoặc tiền công đang được bảo toàn.',
   PROTECTED_HISTORY: 'Lịch sử nghiệm thu hoặc tiền công đang được bảo toàn.',
@@ -40,6 +38,7 @@ function actorLabel(item: TrashItem) {
   return label && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(label) ? label : 'Người dùng không còn khả dụng'
 }
 function ImpactCounts({ item }: { item: TrashItem }) {
+  if (Object.keys(item.affected_counts).length === 0) return <p className="trash-impact">Chưa thể xác minh dữ liệu liên quan.</p>
   const counts = Object.entries(item.affected_counts).filter(([key, value]) => countLabels[key] && value > 0)
   return <p className="trash-impact"><strong>Dữ liệu bị ảnh hưởng: </strong>{counts.length ? counts.map(([key, value]) => `${value.toLocaleString('vi-VN')} ${countLabels[key]}`).join(' · ') : 'Không có dữ liệu con.'}</p>
 }
@@ -97,7 +96,7 @@ export function TrashPage() {
     const action = selection.action
     if ((action === 'restore' && !selected.can_restore) || (action === 'purge' && (!selected.can_purge || !understood || (selected.object_type !== 'TASK' && confirmation !== selected.title)))) return
     const controller = new AbortController()
-    request.current = controller; setPending(true); setFailure('')
+    request.current = controller; setPending(true); setFailure(''); setNotice('')
     try {
       if (action === 'restore') await trashApi.restore(selected.object_type, selected.id, controller.signal)
       else await trashApi.purge(selected, confirmation, controller.signal)
@@ -109,16 +108,26 @@ export function TrashPage() {
       heading.current?.querySelector('h1')?.focus({ preventScroll: true })
     } catch (error) {
       if (controller.signal.aborted) return
-      const unknownResult = !isApiError(error) || error.status === 0 || error.status >= 500
-      setUncertain(unknownResult)
-      setFailure(unknownResult ? 'Chưa thể xác nhận kết quả. Tải lại trạng thái trước khi thao tác tiếp; hệ thống không tự gửi lại yêu cầu.' : isApiError(error) ? error.message : 'Chưa thể xử lý mục trong Thùng rác.')
+      const status = isApiError(error) ? error.status : 0
+      const unknownResult = status === 0 || status >= 500
+      if (action === 'purge' && (unknownResult || [403, 404, 409].includes(status))) {
+        setSelection(null)
+        setFailure(unknownResult
+          ? 'Chưa thể xác nhận kết quả xóa. Kiểm tra trạng thái mới nhất trong Thùng rác.'
+          : 'Không thể xóa vĩnh viễn. Kiểm tra lại quyền và điều kiện của mục trong Thùng rác.')
+        await query.refetch()
+      } else {
+        setUncertain(unknownResult)
+        setFailure(unknownResult ? 'Chưa thể xác nhận kết quả. Tải lại trạng thái trước khi thao tác tiếp; hệ thống không tự gửi lại yêu cầu.' : isApiError(error) ? error.message : 'Chưa thể xử lý mục trong Thùng rác.')
+      }
     } finally { if (!controller.signal.aborted) { request.current = null; setPending(false) } }
   }
   const requiresName = selected?.object_type !== 'TASK'
   const filtered = !!filters.object_type || !!filters.search || !!filters.profile_id
   return <>
-    <div ref={heading}><PageHeader eyebrow="QUẢN LÝ DỮ LIỆU" title="Thùng rác" description="Khôi phục dữ liệu đã xóa trong 30 ngày. Xóa vĩnh viễn chỉ khi đủ quyền và đủ điều kiện bảo toàn lịch sử." /></div>
+    <div ref={heading}><PageHeader eyebrow="QUẢN LÝ DỮ LIỆU" title="Thùng rác" description="Bạn có thể khôi phục trong 30 ngày. Chủ sở hữu có thể xóa vĩnh viễn bất cứ lúc nào khi mục đủ điều kiện." /></div>
     {notice && <Alert kind="success">{notice}</Alert>}
+    {failure && !selected && <div ref={summary} className="form-summary" tabIndex={-1}><Alert kind="error">{failure}</Alert></div>}
     <div className="trash-toolbar">
       <fieldset className="trash-type-filters"><legend className="sr-only">Lọc loại dữ liệu</legend>
         {([{ type: undefined, label: 'Tất cả' }, { type: 'TASK', label: trashTypeLabels.TASK }, { type: 'WORKSPACE', label: trashTypeLabels.WORKSPACE }, { type: 'PROFILE', label: trashTypeLabels.PROFILE }] as const).map(({ type, label }) =>
@@ -126,13 +135,13 @@ export function TrashPage() {
       </fieldset>
       <FormField id="trash-search" label="Tìm trong Thùng rác" hint="Tìm kiếm trên máy chủ, tối đa 100 ký tự."><Input type="search" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={pending} /></FormField>
     </div>
-    <p className="read-note">Lưu trữ và xóa là hai thao tác riêng. Khôi phục không tự kích hoạt lại quyền đã thu hồi. Mục có lịch sử được bảo vệ có thể được giữ lại sau ngày đến hạn.</p>
+    <p className="read-note">Sau 30 ngày, mục đến hạn tự động xóa. Tác vụ định kỳ chỉ xử lý mục đủ điều kiện khi được bật. Dữ liệu thuộc diện bảo toàn vẫn được giữ lại.</p>
     {query.isPending ? <PageSkeleton label="Đang tải Thùng rác…" /> : query.isError ? <ErrorState error={query.error} onRetry={() => { void query.refetch() }} /> : query.data.results.length === 0 ?
       <Card><EmptyState title={filtered ? 'Không tìm thấy mục phù hợp' : 'Thùng rác trống'} description={filtered ? 'Thử thay đổi từ khóa hoặc bỏ bộ lọc để xem các mục bạn được phép quản lý.' : 'Các mục được chuyển vào Thùng rác sẽ hiển thị tại đây theo quyền hiện tại.'} action={filtered ? <Button variant="secondary" onClick={() => { setDraft(''); setParams({}) }}>Bỏ bộ lọc</Button> : undefined} /></Card> : <>
         <p className="subtle-label">{query.data.count.toLocaleString('vi-VN')} mục trong phạm vi quản lý của bạn</p>
         <ul className="trash-list" aria-label="Các mục trong Thùng rác">{query.data.results.map((item) => <li key={`${item.object_type}:${item.id}`}>
           <Card className="trash-card"><div className="trash-card__heading"><div><p className="eyebrow">{trashTypeLabels[item.object_type]}</p><h2>{item.title}</h2></div><span className="trash-countdown">{item.days_remaining > 0 ? `Còn ${item.days_remaining.toLocaleString('vi-VN')} ngày` : 'Đã đến hạn'}</span></div>
-            <dl className="trash-metadata"><div><dt>Người xóa</dt><dd>{actorLabel(item)}</dd></div><div><dt>Thời điểm xóa</dt><dd><time dateTime={item.deleted_at}>{dateTimeLabel(item.deleted_at)}</time></dd></div><div><dt>Ngày đến hạn xóa</dt><dd><time dateTime={item.purge_after}>{dateTimeLabel(item.purge_after)}</time></dd></div></dl>
+            <dl className="trash-metadata"><div><dt>Người xóa</dt><dd>{actorLabel(item)}</dd></div><div><dt>Thời điểm xóa</dt><dd><time dateTime={item.deleted_at}>{dateTimeLabel(item.deleted_at)}</time></dd></div><div><dt>Hạn tự động xóa</dt><dd><time dateTime={item.purge_after}>{dateTimeLabel(item.purge_after)}</time></dd></div></dl>
             <ImpactCounts item={item} />
             {item.parent_deleted && <p className="read-note">Đối tượng cha đang ở trong Thùng rác. Cần khôi phục đối tượng cha trước.</p>}
             {item.restore_blocker && <p className="field__hint">Khôi phục: {reason(item.restore_blocker)}</p>}
@@ -146,7 +155,7 @@ export function TrashPage() {
       {failure && <div ref={summary} className="form-summary" tabIndex={-1}><Alert kind="error">{failure}</Alert></div>}
       <p><strong>{selected.title}</strong></p><ImpactCounts item={selected} />
       {selection.action === 'restore' ? <p>Khôi phục mục này với trạng thái nghiệp vụ hiện có. Những đối tượng con đã xóa riêng và quyền đã thu hồi không tự được khôi phục.</p> : <>
-        <Alert kind="error" title="Không thể hoàn tác">Thao tác xóa vĩnh viễn chỉ thực hiện sau khi máy chủ kiểm tra quyền, thời hạn và các dữ liệu cần bảo toàn.</Alert>
+        <Alert kind="error" title="Không thể hoàn tác">Máy chủ sẽ kiểm tra quyền và dữ liệu cần bảo toàn trước khi xóa vĩnh viễn mục này.</Alert>
         {requiresName && <FormField id="trash-confirmation-name" label="Nhập chính xác tên để xác nhận" hint={`Tên cần nhập: ${selected.title}`}><Input value={confirmation} autoComplete="off" disabled={pending || uncertain} onChange={(event) => setConfirmation(event.target.value)} /></FormField>}
         <label className="trash-confirmation"><input type="checkbox" checked={understood} disabled={pending || uncertain} onChange={(event) => setUnderstood(event.target.checked)} />Tôi hiểu dữ liệu được chọn sẽ bị xóa vĩnh viễn.</label>
       </>}

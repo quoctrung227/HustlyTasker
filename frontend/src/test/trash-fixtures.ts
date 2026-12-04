@@ -12,6 +12,6 @@ export function trashItem(changes: Partial<TrashItem> = {}): TrashItem {
     workspace_id: trashIds.workspace, parent_id: null, deleted_by: { display_name: 'Quản lý kiểm thử' },
     deleted_at: '2026-10-01T10:00:00Z', purge_after: '2026-10-31T10:00:00Z', days_remaining: 5,
     parent_deleted: false, affected_counts: { tasks: 1, assignments: 1, reviews: 0 }, can_restore: true, can_purge: false,
-    restore_blocker: null, purge_blockers: [{ code: 'RETENTION_NOT_ELAPSED', message: 'Chưa đủ thời hạn lưu giữ.' }], ...changes,
+    restore_blocker: null, purge_blockers: [{ code: 'OWNER_REQUIRED', message: 'Chỉ chủ sở hữu được xóa vĩnh viễn.' }], ...changes,
   }
 }

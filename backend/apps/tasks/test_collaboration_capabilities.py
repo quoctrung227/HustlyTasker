@@ -100,13 +100,17 @@ class CollaborationCapabilityTests(APITestCase):
                 continue
             with self.subTest(status=task_status):
                 Task.objects.filter(pk=self.task.pk).update(status=task_status)
+                if task_status in (Task.Status.PENDING, Task.Status.ASSIGNED, Task.Status.CANCELLED):
+                    self.assertEqual(self.client.get(self.url()).status_code, 404)
+                    self.assertEqual(self.submit().status_code, 404)
+                    continue
                 self.assertIs(self.task_data()["can_submit"], False)
                 self.assertEqual(self.submit().status_code, 409)
 
     def test_other_editor_cannot_submit_despite_same_workspace_role(self):
         self.client.force_login(self.peer)
-        self.assertIs(self.task_data()["can_submit"], False)
-        self.assertEqual(self.submit().status_code, 403)
+        self.assertEqual(self.client.get(self.url()).status_code, 404)
+        self.assertEqual(self.submit().status_code, 404)
 
     def test_managers_viewers_and_staff_cannot_inherit_executor_power(self):
         for actor in (self.owner, self.admin, self.manager, self.viewer):
@@ -142,7 +146,7 @@ class CollaborationCapabilityTests(APITestCase):
 
     def test_subtask_uses_its_own_assignment_and_workflow(self):
         Task.objects.filter(pk=self.child.pk).update(status=Task.Status.WORKING)
-        self.assertIs(self.task_data(self.child)["can_submit"], False)
+        self.assertEqual(self.submit(self.child).status_code, 404)
         TaskAssignment.objects.create(task=self.child, user=self.editor)
         self.assertIs(self.task_data(self.child)["can_submit"], True)
         self.assertEqual(self.submit(self.child).status_code, 201)
@@ -152,8 +156,8 @@ class CollaborationCapabilityTests(APITestCase):
     def test_stale_submit_hint_does_not_survive_assignment_revocation(self):
         self.assertIs(self.task_data()["can_submit"], True)
         TaskAssignment.objects.filter(task=self.task).update(is_active=False)
-        self.assertEqual(self.submit().status_code, 403)
-        self.assertIs(self.task_data()["can_submit"], False)
+        self.assertEqual(self.submit().status_code, 404)
+        self.assertEqual(self.client.get(self.url()).status_code, 404)
         self.assertFalse(Deliverable.objects.filter(task=self.task).exists())
 
     def test_stale_submit_hint_does_not_survive_membership_role_change(self):
@@ -195,12 +199,14 @@ class CollaborationCapabilityTests(APITestCase):
 
     def test_reviewer_roles_have_capabilities_and_executor_viewer_do_not(self):
         deliverable = self.review_ready()
-        for actor, expected in ((self.owner, True), (self.admin, True), (self.manager, True), (self.editor, False), (self.peer, False), (self.viewer, False)):
+        for actor, expected in ((self.owner, True), (self.admin, True), (self.manager, True), (self.editor, False), (self.viewer, False)):
             with self.subTest(actor=actor.username):
                 self.client.force_login(actor)
                 self.assert_review_hint(deliverable, expected)
                 if not expected:
                     self.assertEqual(self.decide(deliverable).status_code, 403)
+        self.client.force_login(self.peer)
+        self.assertEqual(self.decide(deliverable).status_code, 404)
 
     def test_approve_response_clears_capabilities_after_existing_service_transition(self):
         deliverable = self.review_ready()
@@ -349,14 +355,15 @@ class CollaborationCapabilityTests(APITestCase):
 
     def test_peer_and_historical_viewer_author_have_no_comment_mutation_capabilities(self):
         own_viewer = TaskComment.objects.create(task=self.task, user=self.viewer, content="Legacy viewer feedback")
-        for actor, comment in ((self.peer, self.comment), (self.viewer, own_viewer)):
-            with self.subTest(actor=actor.username):
-                self.client.force_login(actor)
-                data = self.comment_data(comment)
-                self.assertIs(data["can_edit"], False)
-                self.assertIs(data["can_delete"], False)
-                self.assertEqual(self.client.patch(self.comment_url(comment), {"content": "No change"}, format="json").status_code, 403)
-                self.assertEqual(self.client.delete(self.comment_url(comment)).status_code, 403)
+        self.client.force_login(self.peer)
+        self.assertEqual(self.client.get(self.comment_url(self.comment)).status_code, 404)
+        self.assertEqual(self.client.delete(self.comment_url(self.comment)).status_code, 404)
+        self.client.force_login(self.viewer)
+        data = self.comment_data(own_viewer)
+        self.assertIs(data["can_edit"], False)
+        self.assertIs(data["can_delete"], False)
+        self.assertEqual(self.client.patch(self.comment_url(own_viewer), {"content": "No change"}, format="json").status_code, 403)
+        self.assertEqual(self.client.delete(self.comment_url(own_viewer)).status_code, 403)
 
     def test_stale_comment_author_hint_does_not_survive_role_downgrade(self):
         self.assertIs(self.comment_data()["can_edit"], True)

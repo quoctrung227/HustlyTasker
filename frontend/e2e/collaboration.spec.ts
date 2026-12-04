@@ -110,6 +110,7 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
   })
 
   test('Editor edits an existing comment after reload/navigation and creates/soft-deletes a new comment', async ({ page }) => {
+    test.setTimeout(60_000)
     await loginUI(page, 'editor')
     await page.goto(`${taskBase}/${commentId}`)
     await expect(page.getByRole('heading', { name: 'Thảo luận', exact: true })).toBeVisible()
@@ -170,10 +171,10 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
     await expect(page.getByText('Bình luận đã được xóa.', { exact: true })).toBeVisible()
   })
 
-  test('React UI submits, requests changes, resubmits and approves; a separate fresh submission is approved', async ({ page, browser }) => {
+  test('React UI submits, requests changes, resubmits and approves; a separate fresh submission is approved', async ({ page, browser, baseURL }) => {
     test.setTimeout(180_000)
     await loginUI(page, 'editor')
-    const reviewerContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' })
+    const reviewerContext = await browser.newContext({ baseURL })
     const reviewerPage = await reviewerContext.newPage()
     reviewerPage.on('pageerror', (error) => failures.get(page)?.push(error.name))
     reviewerPage.on('response', (response) => { if (response.status() >= 500) failures.get(page)?.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`) })
@@ -307,7 +308,7 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
     }
   })
 
-  test('revoked target disappears from feed/count and session expiry removes private collaboration UI', async ({ page, playwright }) => {
+  test('revoked target disappears from feed/count and session expiry removes private collaboration UI', async ({ page, playwright, baseURL }) => {
     await loginUI(page, 'editor')
     await page.goto('/notifications')
     await expect(page.getByRole('heading', { name: 'Thông báo', exact: true })).toBeVisible()
@@ -317,7 +318,7 @@ test.describe('Collaboration UI — real isolated Django/PostgreSQL, no API mock
     expect(feed.results.length).toBeGreaterThan(0)
     const known = feed.results[0]
     if (!known) throw new Error('Owned event missing.')
-    const manager = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:5173' })
+    const manager = await playwright.request.newContext({ baseURL })
     try {
       await loginAPI(manager, 'manager')
       const response = await manager.delete(`/api/v1/profiles/${profileId}/workspaces/${workspaceId}/members/${fixtureId('editor_active_membership')}/`, { headers: { 'X-CSRFToken': await csrf(manager) } })

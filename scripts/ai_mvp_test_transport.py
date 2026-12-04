@@ -70,6 +70,9 @@ def browser_fake_decode(upload, *, max_frames=None):
     if marker == b"synthetic-video-decoder-marker":
         yield PreparedVideo({"duration_ms": 4000, "width": 160, "height": 90, "container": "mp4"},
                             (VideoFrame("F1", 1250, jpeg),))
+    elif marker == b"synthetic-video-no-evidence":
+        yield PreparedVideo({"duration_ms": 6000, "width": 640, "height": 360, "container": "mp4"},
+                            (VideoFrame("F1", 0, jpeg),))
     elif marker == b"synthetic-video-partial-replay":
         # The real upload normally selects one frame at 6000 TPM. Only this
         # fixture expands selection, with an elapsed-window simulation below.
@@ -139,8 +142,9 @@ def groq_video_browser_post(self, *, url, body, timeout_seconds, max_response_by
             output = json.loads(VIDEO_REPLAY_PATH.read_text(encoding="utf-8"))[frame["frame_id"]]
             if output["timestamp_ms"] != frame["timestamp_ms"]:
                 raise AssertionError("Unexpected recorded frame timestamp.")
+            output["observations"].append({"category": "VERIFY", "certainty": "UNKNOWN", "description": ""})
             input_tokens, output_tokens = 883, 169
-    elif request["model"] == GROQ_MODEL and schema["name"] == "hustlytasker_video_task_plan_v1":
+    elif request["model"] == GROQ_MODEL and schema["name"] == "hustlytasker_video_task_plan_v2":
         data = json.loads(user_content)
         source_frame = "F3" if data["media"]["duration_ms"] == 6000 else "F1"
         frames = set(data["frames"])
@@ -154,7 +158,8 @@ def groq_video_browser_post(self, *, url, body, timeout_seconds, max_response_by
             raise AssertionError("An uncertain motion claim entered the required observations.")
         output = {"tasks": [{"title": f"Công việc kiểm thử video {index + 1}",
                             "description": f"Chuẩn bị đồ họa theo khung hình {source_frame}.",
-                            "priority": "MEDIUM", "estimated_hours": 2}
+                            "priority": "MEDIUM", "estimated_hours": 2,
+                            "completion_refs": ["O1"] + (["P1"] if data["approved"] else [])}
                            for index in range(data["count"] or 1)], "assumptions": [], "warnings": []}
         input_tokens, output_tokens = 210, 80
     else:

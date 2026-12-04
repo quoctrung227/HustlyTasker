@@ -21,6 +21,7 @@ export interface TaskAssignment {
   assigned_at: string
 }
 export interface Task extends TaskBrief {
+  can_view_details?: true
   id: string
   workspace_id: string
   parent_id: string | null
@@ -44,6 +45,18 @@ export interface Task extends TaskBrief {
   created_at: string
   updated_at: string
 }
+export interface TaskPreview {
+  id: string
+  workspace_id: string
+  title: string
+  status: TaskStatus
+  priority: TaskPriority
+  deadline: string | null
+  active_assignment: Pick<TaskAssignment, 'display_name'> | null
+  can_start: boolean
+  can_view_details: false
+}
+export type TaskListItem = Task | TaskPreview
 export interface WorkspaceMember {
   id: string
   profile_membership_id: string
@@ -115,6 +128,7 @@ function pageNumber(page: number): number {
 }
 function isTask(value: unknown): value is Task {
   return record(value) && isTaskBrief(value) && uuid(value.id) && uuid(value.workspace_id) && nullableUuid(value.parent_id) &&
+    (value.can_view_details === undefined || value.can_view_details === true) &&
     text(value.title) && nullableText(value.description) && contains(taskStatuses, value.status) &&
     (value.estimated_hours == null || isEstimatedHours(value.estimated_hours)) &&
     (value.can_assign === undefined || typeof value.can_assign === 'boolean') && (value.can_unassign === undefined || typeof value.can_unassign === 'boolean') &&
@@ -123,6 +137,13 @@ function isTask(value: unknown): value is Task {
     dateTime(value.created_at) && dateTime(value.updated_at) && (value.active_assignment === null ||
       (record(value.active_assignment) && uuid(value.active_assignment.id) && nullableUuid(value.active_assignment.profile_membership_id) && dateTime(value.active_assignment.assigned_at) &&
         (value.active_assignment.display_name === undefined || value.active_assignment.display_name === null || (text(value.active_assignment.display_name) && value.active_assignment.display_name.trim().length > 0))))
+}
+function isTaskListItem(value: unknown): value is TaskListItem {
+  if (!record(value) || value.can_view_details !== false) return isTask(value)
+  return uuid(value.id) && uuid(value.workspace_id) && text(value.title) && value.status === 'ASSIGNED' &&
+    contains(taskPriorities, value.priority) && (value.deadline === null || dateTime(value.deadline)) &&
+    typeof value.can_start === 'boolean' && (value.active_assignment === null ||
+      (record(value.active_assignment) && nullableText(value.active_assignment.display_name)))
 }
 function isMember(value: unknown): value is WorkspaceMember {
   return record(value) && uuid(value.id) && uuid(value.profile_membership_id) && memberRole(value.role) &&
@@ -214,10 +235,10 @@ export const workKeys = {
 }
 
 export const workApi = {
-  async tasks(profileId: string, workspaceId: string, filters: TaskFilters = {}, page = 1, signal?: AbortSignal): Promise<Page<Task>> {
-    const data = asPage(await apiClient.request<unknown>(`${taskPath(profileId, workspaceId)}?${taskQuery(filters, page)}`, { signal, protected: true }), isTask)
+  async tasks(profileId: string, workspaceId: string, filters: TaskFilters = {}, page = 1, signal?: AbortSignal): Promise<Page<TaskListItem>> {
+    const data = asPage(await apiClient.request<unknown>(`${taskPath(profileId, workspaceId)}?${taskQuery(filters, page)}`, { signal, protected: true }), isTaskListItem)
     if (data.results.some((task) => !sameId(task.workspace_id, workspaceId))) throw invalidResponse()
-    return { ...data, results: data.results.map((task) => ({ ...task, ...normalizeTaskBrief(task) })) }
+    return { ...data, results: data.results.map((task) => task.can_view_details === false ? task : { ...task, ...normalizeTaskBrief(task) }) }
   },
   async task(profileId: string, workspaceId: string, taskId: string, signal?: AbortSignal): Promise<Task> {
     return taskResult(await apiClient.request<unknown>(taskPath(profileId, workspaceId, taskId), { signal, protected: true }), workspaceId, taskId)

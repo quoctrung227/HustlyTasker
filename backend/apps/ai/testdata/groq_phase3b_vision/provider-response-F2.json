@@ -1,0 +1,37 @@
+{
+  "window_kind": "groq-video-multiframe-live-v2",
+  "run_id": "c7b00b8caa804db69e5a4a8291e7916f",
+  "mode": "live",
+  "slot": "F2",
+  "expected_model": "qwen/qwen3.8-27b",
+  "timestamp_ms": 3000,
+  "reserved_tokens": 4608,
+  "http_status": 200,
+  "latency_ms": 679,
+  "capture_status": "captured",
+  "body_bytes": 937,
+  "body_sha256": "3e4a8f7f0be86e0a1428631f240e2a98592befda297ce2972c7432845b1b6a8f",
+  "response": {
+    "object": "chat.completion",
+    "model": "qwen/qwen3.8-27b",
+    "usage": {
+      "queue_time": 0.116082302,
+      "prompt_tokens": 896,
+      "prompt_time": 0.065395712,
+      "completion_tokens": 108,
+      "completion_time": 0.214939413,
+      "total_tokens": 1004,
+      "total_time": 0.280335125
+    },
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "{\"frame_id\": \"F2\", \"observations\": [{\"category\": \"GRAPHICS\", \"certainty\": \"OBSERVED\", \"description\": \"n\u1ec1n xanh \u0111\u1eadm v\u1edbi 3 h\u00ecnh ch\u1eef nh\u1eadt m\u00e0u cam x\u1ebfp t\u0103ng d\u1ea7n \u0111\u1ed9 cao\"}, {\"category\": \"TYPOGRAPHY\", \"certainty\": \"OBSERVED\", \"description\": \"ch\u1eef tr\u1eafng 'BA B\u01af\u1edaC' v\u00e0 'HUSTLYTASKER DEMO 02'\"}], \"timestamp_ms\": 3000}"
+        }
+      }
+    ]
+  }
+}

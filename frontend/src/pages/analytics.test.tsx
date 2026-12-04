@@ -7,7 +7,8 @@ import { AppLayout } from '../layouts/AppLayout'
 import { ApiError } from '../services/api/client'
 import { analyticsApi, analyticsAuthority, analyticsKeys, formatAnalyticsVnd } from '../services/api/analytics'
 import { tenantApi } from '../services/api/queries'
-import { analyticsEmployee as employee, analyticsFilters as filters, analyticsMemberId as memberId, analyticsOtherId as otherId, analyticsProfileId as profileId, analyticsSummary as summary, analyticsTimestamp as timestamp, analyticsWorkspaceId as workspaceId } from '../test/analytics-fixtures'
+import type { AnalyticsSummary } from '../services/api/analytics'
+import { analyticsActorId as actorId, analyticsEditorSummary as editorSummary, analyticsEmployee as employee, analyticsFilters as filters, analyticsMemberId as memberId, analyticsOtherId as otherId, analyticsProfileId as profileId, analyticsSummary as summary, analyticsTimestamp as timestamp, analyticsWorkspaceId as workspaceId } from '../test/analytics-fixtures'
 import { AnalyticsPage } from './analytics'
 
 vi.mock('../features/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: '00000000-0000-4000-8000-000000000399', username: 'synthetic_actor' }, signOut: vi.fn() }) }))
@@ -26,8 +27,9 @@ beforeEach(() => {
   vi.spyOn(analyticsApi, 'employees').mockResolvedValue(page([employee]))
   vi.spyOn(analyticsApi, 'employee').mockResolvedValue({ ...page([task]), employee })
 })
-function setup(path = `/analytics?profile_id=${profileId}&from=${filters.from}&to=${filters.to}`) {
+function setup(path = `/analytics?profile_id=${profileId}&from=${filters.from}&to=${filters.to}`, seed?: (client: QueryClient) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } })
+  seed?.(client)
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes><Route path="/analytics" element={<AnalyticsPage />} /></Routes></MemoryRouter></QueryClientProvider>)
   return client
 }
@@ -110,6 +112,37 @@ describe('approved analytics dashboard layout', () => {
 })
 
 describe('analytics authority and tenant privacy', () => {
+  it('renders personal metrics and two distinct amounts without querying Team views', async () => {
+    vi.mocked(analyticsApi.summary).mockResolvedValue(editorSummary)
+    setup()
+    const kpis = await screen.findByRole('region', { name: 'Chỉ số công việc của tôi' })
+    for (const label of ['Chưa bắt đầu', 'Đang thực hiện', 'Chờ duyệt', 'Đã hoàn thành', 'Quá hạn']) {
+      expect(within(kpis).getByRole('heading', { name: label })).toBeVisible()
+    }
+    const finance = screen.getByRole('region', { name: 'Thù lao của tôi' })
+    expect(within(finance).getByText('125.000 ₫')).toBeVisible()
+    expect(within(finance).getByText('500.000 ₫')).toBeVisible()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Biểu đồ công việc' })).not.toBeInTheDocument()
+    expect(analyticsApi.employees).not.toHaveBeenCalled()
+    expect(analyticsApi.employee).not.toHaveBeenCalled()
+  })
+  it('revalidates a persisted management summary before rendering a changed Editor scope', async () => {
+    let resolve: ((value: AnalyticsSummary) => void) | undefined
+    vi.mocked(analyticsApi.summary).mockReturnValue(new Promise((done) => { resolve = done }))
+    const employeeKey = analyticsKeys.employees(profileId, filters, actorId, '', '-active_tasks', 1, analyticsAuthority(summary))
+    const client = setup(undefined, (cache) => {
+      cache.setQueryData(analyticsKeys.summary(profileId, filters, actorId), summary)
+      cache.setQueryData(employeeKey, page([employee]))
+    })
+    expect(await screen.findByText('Đang tính thống kê từ dữ liệu thực…')).toBeVisible()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText('1.999.999.999.999.999.998 ₫')).not.toBeInTheDocument()
+    await act(async () => resolve?.(editorSummary))
+    expect(await screen.findByRole('region', { name: 'Thù lao của tôi' })).toBeVisible()
+    await waitFor(() => expect(client.getQueryData(employeeKey)).toBeUndefined())
+    expect(analyticsApi.employees).not.toHaveBeenCalled()
+  })
   it('does not retain prior-Profile data while the next Profile request is pending', async () => {
     vi.mocked(analyticsApi.summary).mockImplementation(async (id) => id === otherId ? new Promise(() => {}) : summary)
     setup(); const user = userEvent.setup()
@@ -122,11 +155,11 @@ describe('analytics authority and tenant privacy', () => {
   it('clears management employee caches before a delayed self/redacted response can reuse them', async () => {
     const client = setup()
     await screen.findByRole('button', { name: 'Xem chi tiết Editor kiểm thử' })
-    const oldKey = analyticsKeys.employees(profileId, filters, '', '-active_tasks', 1, analyticsAuthority(summary))
+    const oldKey = analyticsKeys.employees(profileId, filters, actorId, '', '-active_tasks', 1, analyticsAuthority(summary))
     expect(client.getQueryData(oldKey)).toBeDefined()
     vi.mocked(analyticsApi.summary).mockResolvedValue({ ...summary, scope: { ...summary.scope, mode: 'self' }, capabilities: { can_view_employee_breakdown: false, can_view_financial_totals: false }, finance: null })
     vi.mocked(analyticsApi.employees).mockReturnValue(new Promise(() => {}))
-    await act(async () => { await client.invalidateQueries({ queryKey: analyticsKeys.summary(profileId, filters) }) })
+    await act(async () => { await client.invalidateQueries({ queryKey: analyticsKeys.summary(profileId, filters, actorId) }) })
     expect(await screen.findByRole('heading', { name: 'Hiệu suất của tôi' })).toBeVisible()
     expect(screen.queryByText('Editor kiểm thử')).not.toBeInTheDocument()
     expect(screen.queryByText('1.999.999.999.999.999.998 ₫')).not.toBeInTheDocument()
@@ -138,7 +171,7 @@ describe('analytics authority and tenant privacy', () => {
     const client = setup()
     await screen.findByRole('button', { name: 'Xem chi tiết Editor kiểm thử' })
     vi.mocked(analyticsApi.summary).mockRejectedValue(new ApiError(status, status === 403 ? 'forbidden' : 'not-found', 'Phạm vi không còn khả dụng.'))
-    await act(async () => { await client.invalidateQueries({ queryKey: analyticsKeys.summary(profileId, filters) }) })
+    await act(async () => { await client.invalidateQueries({ queryKey: analyticsKeys.summary(profileId, filters, actorId) }) })
     expect(await screen.findByRole('alert')).toHaveTextContent('Phạm vi không còn khả dụng.')
     await waitFor(() => expect(client.getQueriesData({ queryKey: analyticsKeys.profile(profileId) }).length).toBe(0))
     expect(screen.queryByText('Editor kiểm thử')).not.toBeInTheDocument()

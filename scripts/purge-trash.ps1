@@ -22,13 +22,19 @@ try {
     $htInfo = New-HustlyDevelopmentProcessInfo -Repository $htRepository -Values $htValues -Mode check
     $htInfo.Arguments = 'manage.py purge_trash' + $(if ($Execute) { ' --execute' } else { '' })
     $htInfo.CreateNoWindow = $true
+    $htInfo.RedirectStandardOutput = $true
+    $htInfo.RedirectStandardError = $true
     $htInfo.EnvironmentVariables['PGCONNECT_TIMEOUT'] = '10'
     $htInfo.EnvironmentVariables['PGOPTIONS'] = '-c lock_timeout=5000 -c statement_timeout=60000'
     $htProcess = [Diagnostics.Process]::new()
     $htProcess.StartInfo = $htInfo
     if (-not $htProcess.Start()) { throw 'Existing backend virtualenv could not start.' }
     $htHandle = $htProcess.Handle
+    $htStdout = $htProcess.StandardOutput.ReadToEndAsync()
+    $htStderr = $htProcess.StandardError.ReadToEndAsync()
     $htProcess.WaitForExit()
+    if ($htStdout.Result) { Write-Output $htStdout.Result.TrimEnd([char[]]"`r`n") }
+    if ($htStderr.Result) { [Console]::Error.Write($htStderr.Result) }
     exit ([int]$htProcess.ExitCode)
 } finally {
     $htValues.Clear()
