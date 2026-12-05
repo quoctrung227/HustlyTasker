@@ -1,5 +1,13 @@
 # Task reassignment and analytics V1
 
+## HT-ANALYTICS-COMPACT — 05/12/2026
+
+Trang Thống kê dùng một panel lọc chung, tự xuống hàng ở màn hình hẹp. Từ 1440 px, sáu KPI chia đều một hàng. Trên desktop, giảm padding ô lọc, nút, khối thù lao, biểu đồ và hàng của bảng nhân viên. Phạm vi dữ liệu quản lý và Editor tiếp tục do API quyết định. Kiểm tra Chromium tại 1920×1080 và kiểm tra responsive, axe đạt.
+
+## Phạm vi v5 — 04/12/2026
+
+Task độc lập trong Workspace là đơn vị phân công và thống kê. Scope cá nhân dựa vào assignment đang hiệu lực; không có chỉ báo include_subtasks. Phạm vi xóa mềm gồm chính Task, Workspace và Profile. Cách tính tiền công, snapshot và quy tắc giao lại giữ nguyên.
+
 ## Editor personal statistics — 2026-12-03
 
 The existing analytics summary exposes `scope.mode = editor` when the selected

@@ -52,7 +52,7 @@ def discussion_fixture(namespace):
         profile=result["foreign_profile"], owner=result["foreign_owner"], name="Foreign October", period=date(2026, 10, 1),
     )
     task = result["task"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion root", status=Task.Status.WORKING)
-    result["child"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion child", parent=task)
+    result["child"] = Task.objects.create(workspace=workspace, created_by=result["owner"], title="Discussion child")
     result["sibling_task"] = Task.objects.create(workspace=result["sibling"], created_by=result["owner"], title="Other month")
     result["foreign_task"] = Task.objects.create(workspace=result["foreign_workspace"], created_by=result["foreign_owner"], title="Other tenant")
     TaskAssignment.objects.create(task=task, user=result["editor"], is_active=True)
@@ -88,7 +88,7 @@ class TaskCommentTests(APITestCase):
         return self.client.post(self.url(**url_kwargs), payload if payload is not None else {"content": "New feedback"}, format="json")
 
     def test_create_normalizes_text_binds_author_and_leaves_task_state_unchanged(self):
-        before = (self.task.status, self.task.priority, self.task.deadline, self.task.parent_id)
+        before = (self.task.status, self.task.priority, self.task.deadline)
         response = self.post({"content": "  Cần chỉnh sửa phần mở đầu.  "})
         self.assertEqual(response.status_code, 201)
         created = TaskComment.objects.get(pk=response.data["id"])
@@ -96,7 +96,7 @@ class TaskCommentTests(APITestCase):
         self.assertEqual((created.user_id, created.task_id), (self.editor.id, self.task.id))
         self.assertEqual(response.data["author_profile_membership_id"], str(self.editor_membership.id))
         self.task.refresh_from_db()
-        self.assertEqual((self.task.status, self.task.priority, self.task.deadline, self.task.parent_id), before)
+        self.assertEqual((self.task.status, self.task.priority, self.task.deadline), before)
 
     def test_subtask_uses_same_comment_api_without_leaking_parent_comments(self):
         Task.objects.filter(pk=self.child.pk).update(status=Task.Status.WORKING)

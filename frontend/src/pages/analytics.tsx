@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { ChartBarIcon, CheckCircleIcon, ClockIcon, ListChecksIcon, PlayCircleIcon, UserMinusIcon, WarningCircleIcon } from '@phosphor-icons/react'
@@ -25,18 +25,16 @@ export function AnalyticsPage() {
   const profiles = useQuery({ queryKey: queryKeys.profiles(profilePage), queryFn: ({ signal }) => tenantApi.profiles(profilePage, signal) })
   const profileId = search.get('profile_id') || profiles.data?.results[0]?.id || ''
   const selected = useQuery({ queryKey: queryKeys.profile(profileId), queryFn: ({ signal }) => tenantApi.profile(profileId, signal), enabled: !!profileId && profiles.isSuccess })
+  const profileFilter = profiles.data && <div><label className="field">Chọn tổ chức<select className="input" value={profileId} onChange={(event) => { setSearch({ profile_id: event.target.value }) }}>
+        {selected.data && !profiles.data.results.some((row) => row.id === profileId) && <option value={profileId}>{selected.data.name}</option>}{profiles.data.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select></label>{profiles.data.count > 20 && <Pagination label="Phân trang tổ chức" page={profilePage} count={profiles.data.count} onPageChange={setProfilePage} />}</div>
   return <>
     <PageHeader eyebrow="GÓC NHÌN CÔNG VIỆC" title="Thống kê" description="Theo dõi công việc và thù lao theo phạm vi truy cập" />
-    {profiles.isPending ? <PageSkeleton /> : profiles.isError ? <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} /> : !profiles.data.count ? <EmptyState title="Chưa có tổ chức để thống kê" description="Tạo hoặc tham gia một tổ chức để bắt đầu theo dõi công việc." action={<Link className="button button--primary" to="/profiles">Xem tổ chức</Link>} /> : <>
-      <Card className="analytics-profile-filter"><label className="field">Chọn tổ chức<select className="input" value={profileId} onChange={(event) => { setSearch({ profile_id: event.target.value }) }}>
-        {selected.data && !profiles.data.results.some((row) => row.id === profileId) && <option value={profileId}>{selected.data.name}</option>}{profiles.data.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-      </select></label>{profiles.data.count > 20 && <Pagination label="Phân trang tổ chức" page={profilePage} count={profiles.data.count} onPageChange={setProfilePage} />}</Card>
-      {selected.isError ? <ErrorState error={selected.error} /> : !selected.isSuccess ? <PageSkeleton /> : <ScopedAnalytics key={`${user?.id}:${profileId}`} profileId={profileId} />}
-    </>}
+    {profiles.isPending ? <PageSkeleton /> : profiles.isError ? <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} /> : !profiles.data.count ? <EmptyState title="Chưa có tổ chức để thống kê" description="Tạo hoặc tham gia một tổ chức để bắt đầu theo dõi công việc." action={<Link className="button button--primary" to="/profiles">Xem tổ chức</Link>} /> : !selected.isSuccess ? <><Card className="analytics-profile-filter">{profileFilter}</Card>{selected.isError ? <ErrorState error={selected.error} /> : <PageSkeleton />}</> : <ScopedAnalytics profileFilter={profileFilter} key={`${user?.id}:${profileId}`} profileId={profileId} />}
   </>
 }
 
-function ScopedAnalytics({ profileId }: { profileId: string }) {
+function ScopedAnalytics({ profileId, profileFilter }: { profileId: string; profileFilter: ReactNode }) {
   const actorId = useAuth().user?.id ?? ''
   const cache = useQueryClient()
   const [search, setSearch] = useSearchParams(), [workspacePage, setWorkspacePage] = useState(1)
@@ -77,7 +75,7 @@ function ScopedAnalytics({ profileId }: { profileId: string }) {
   }, [summary.isSuccess, authority, cache, profileId])
   const unavailableWorkspace = !!workspaceId && !selectedWorkspace.isSuccess
   return <div className="analytics-page">
-    <Card className="analytics-filter-card"><div className="analytics-workspace-filter"><label className="field">Chọn không gian làm việc<select className="input" value={workspaceId} disabled={!workspaces.isSuccess} onChange={(event) => { const next = new URLSearchParams(search); next.set('profile_id', profileId); if (event.target.value) next.set('workspace_id', event.target.value); else next.delete('workspace_id'); setSearch(next) }}><option value="">Tất cả không gian làm việc</option>
+    <Card className="analytics-filter-card">{profileFilter}<div className="analytics-workspace-filter"><label className="field">Chọn không gian làm việc<select className="input" value={workspaceId} disabled={!workspaces.isSuccess} onChange={(event) => { const next = new URLSearchParams(search); next.set('profile_id', profileId); if (event.target.value) next.set('workspace_id', event.target.value); else next.delete('workspace_id'); setSearch(next) }}><option value="">Tất cả không gian làm việc</option>
       {selectedWorkspace.data && !workspaces.data?.results.some((row) => row.id === workspaceId) && <option value={workspaceId}>{selectedWorkspace.data.name}</option>}{workspaces.data?.results.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>{workspaces.isError && <ErrorState error={workspaces.error} onRetry={() => void workspaces.refetch()} />}{workspaces.data && workspaces.data.count > 20 && <Pagination label="Phân trang không gian làm việc" page={workspacePage} count={workspaces.data.count} onPageChange={setWorkspacePage} />}</div>
       <TimeFilters key={`${from}:${to}`} from={from} to={to} onApply={(range) => { const next = new URLSearchParams(search); next.set('profile_id', profileId); next.set('from', range.from); next.set('to', range.to); setSearch(next) }} />
@@ -139,7 +137,7 @@ function AnalyticsContent({ profileId, filters, summary, onDenied }: { profileId
   if (summary.scope.mode === 'editor') return <EditorAnalytics filters={filters} summary={summary} />
   const self = summary.scope.mode === 'self'
   const cards = [
-    { key: 'total_tasks', label: 'Tổng công việc', Icon: ListChecksIcon, hint: 'Công việc được tạo trong khoảng ngày đã chọn, bao gồm dữ liệu công việc con trước đây.' },
+    { key: 'total_tasks', label: 'Tổng công việc', Icon: ListChecksIcon, hint: 'Công việc được tạo trong khoảng ngày đã chọn.' },
     { key: 'approved_tasks', label: 'Đã nghiệm thu', Icon: CheckCircleIcon, hint: 'Công việc tạo trong kỳ, đã hoàn thành và có đánh giá phê duyệt để đối chiếu.' },
     { key: 'working_tasks', label: 'Đang thực hiện', Icon: ChartBarIcon, hint: 'Công việc tạo trong kỳ và đang thực hiện.' },
     { key: 'review_tasks', label: 'Đang đánh giá', Icon: ClockIcon, hint: 'Công việc tạo trong kỳ và đang đánh giá.' },

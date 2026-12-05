@@ -423,7 +423,7 @@ def exercise(window, evidence):
         expect(client.post(confirm, confirmation, format="json", HTTP_IDEMPOTENCY_KEY=key), 200, "CONFIRM_REPLAY")
         task = Task.objects.get()
         detail = reverse("tasks:task-detail", kwargs={**scope, "task_id": task.pk})
-        require(task.parent_id is None and task.estimated_hours == Decimal("3.25")
+        require(task.estimated_hours == Decimal("3.25")
                 and task.deadline == datetime.fromisoformat(DEADLINE) and not TaskAssignment.objects.exists()
                 and task.description == draft["description"]
                 and expect(client.get(detail), 200, "TASK_READBACK")["estimated_hours"] == "3.25",

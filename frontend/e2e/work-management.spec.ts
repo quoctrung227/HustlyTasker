@@ -39,7 +39,6 @@ const apiTasks = `${apiWorkspace}tasks/`
 type TaskResponse = {
   id: string
   title: string
-  parent_id: string | null
   priority: string
   deadline: string | null
   status: string
@@ -227,7 +226,7 @@ test.describe('Real work-management UI — isolated Django/PostgreSQL, no API mo
     await expect(page.getByRole('heading', { name: 'Hierarchy root Integration', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Phân cấp công việc', exact: true })).toHaveCount(0)
     const legacyChild = await getTask(page.request, fixtureId('task_child'))
-    expect(legacyChild.parent_id).toBe(rootId)
+    expect(legacyChild).not.toHaveProperty('parent_id')
     await page.goto(`${taskPage}/${legacyChild.id}`)
     await expect(page.getByRole('heading', { name: 'Hierarchy child Integration', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Tạo công việc con', exact: true })).toHaveCount(0)
@@ -247,7 +246,7 @@ test.describe('Real work-management UI — isolated Django/PostgreSQL, no API mo
     for (const data of [{ deadline: 'invalid-date' }, { deadline: '9999-12-31T23:59:59-23:59' }, { priority: 'UNAPPROVED' }]) {
       expect((await page.request.patch(`${apiTasks}${rootId}/`, { headers, data })).status()).toBe(400)
     }
-    expect((await getTask(page.request, rootId)).parent_id).toBeNull()
+    expect((await getTask(page.request, rootId))).not.toHaveProperty('parent_id')
   })
 
   test('Viewer sees permitted Tasks while write controls, CSRF and cross-tenant access stay closed', async ({ page }) => {

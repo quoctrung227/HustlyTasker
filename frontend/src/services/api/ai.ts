@@ -20,7 +20,7 @@ export type AiUnavailableReason = 'AI_NOT_CONFIGURED' | 'AI_MIGRATION_REQUIRED' 
 export type AiUsage = { input_tokens: number | null; billable_output_tokens: number | null; cost_usd: string | null; status: 'fixture_zero' | 'provider_reported' }
 export interface AiTaskNode<Hours = number> {
   local_ref: string
-  parent_ref: string | null
+  parent_ref: null
   title: string
   description: string
   priority: TaskPriority
@@ -61,7 +61,7 @@ export interface AiAvailability {
   generated_by_ai: boolean
   reason?: AiUnavailableReason | null
   scenarios: { id: AiScenarioId; label: string; brief: string }[]
-  limits: { max_brief_chars: 6000; max_tasks: 20; max_depth: 0 | 3; max_request_bytes: 32768 }
+  limits: { max_brief_chars: 6000; max_tasks: 20; max_depth: 0; max_request_bytes: 32768 }
 }
 export type AiGenerateInput = { readonly scenario_id: AiScenarioId; readonly brief?: string } |
   { readonly brief: string; readonly task_count?: number; readonly target_deadline?: string | null }
@@ -128,29 +128,18 @@ export function validateAiPlan(value: unknown, mode?: AiMode, edited = false): A
   if (!record(value) || !exact(value, ['contract_version', 'tasks', 'assumptions', 'warnings']) ||
       value.contract_version !== 'ai.task-plan.v1' || !Array.isArray(value.tasks) ||
       value.tasks.length < 1 || value.tasks.length > 20 || !strings(value.assumptions) || !strings(value.warnings)) throw invalidResponse()
-  const nodes = new Map<string, AiTaskNode<string | number>>()
+  const refs = new Set<string>()
   const live = isLiveAiMode(mode)
   for (const item of value.tasks) {
     if (!record(item)) throw invalidResponse()
     const fields = ['local_ref', 'parent_ref', 'title', 'description', 'priority', 'proposed_deadline', 'notes']
     if (live || (mode !== 'fixture_demo' && Object.hasOwn(item, 'estimated_hours'))) fields.push('estimated_hours')
     if (!exact(item, fields) ||
-        !ref(item.local_ref) || nodes.has(item.local_ref) || !(item.parent_ref === null || ref(item.parent_ref)) ||
-        (live && item.parent_ref !== null) ||
+        !ref(item.local_ref) || refs.has(item.local_ref) || item.parent_ref !== null ||
         (Object.hasOwn(item, 'estimated_hours') && !validAiEstimate(item.estimated_hours, edited)) ||
         !safeText(item.title, 255, true) || !safeText(item.description, 2000) || !safeText(item.notes, 500) ||
         !aiPriorities.some((priority) => priority === item.priority) || !nullableDate(item.proposed_deadline)) throw invalidResponse()
-    nodes.set(item.local_ref, item as unknown as AiTaskNode<string | number>)
-  }
-  for (const node of nodes.values()) {
-    let current = node, depth = 0
-    const visited = new Set<string>([node.local_ref])
-    while (current.parent_ref !== null) {
-      const parent = nodes.get(current.parent_ref)
-      if (!parent || visited.has(parent.local_ref) || ++depth > 3) throw invalidResponse()
-      visited.add(parent.local_ref)
-      current = parent
-    }
+    refs.add(item.local_ref)
   }
   if (!sizeWithin(value, 65536)) throw invalidResponse()
   return value as unknown as AiTaskPlan<string | number>
@@ -207,7 +196,7 @@ export function validateAiAvailability(value: unknown): AiAvailability {
       (live && (value.enabled ? value.reason !== null : !unavailableReasons.some((reason) => reason === value.reason))) ||
       !exact(value.limits, ['max_brief_chars', 'max_tasks', 'max_depth', 'max_request_bytes']) ||
       value.limits.max_brief_chars !== 6000 || value.limits.max_tasks !== 20 ||
-      value.limits.max_depth !== (live ? 0 : 3) || value.limits.max_request_bytes !== 32768 ||
+      value.limits.max_depth !== 0 || value.limits.max_request_bytes !== 32768 ||
       !sizeWithin(value, 65536)) throw invalidResponse()
   const ids = new Set<string>()
   for (const item of value.scenarios) {

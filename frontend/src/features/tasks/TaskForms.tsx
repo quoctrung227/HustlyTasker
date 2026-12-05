@@ -63,7 +63,7 @@ type FormProps = { onCancel: () => void; onPendingChange: (pending: boolean) => 
   | { mode: 'create'; initialDescription?: string; onSubmit: TaskCreateProps['onCreate'] }
   | { mode: 'edit'; task: Task; onSubmit: TaskEditProps['onUpdate'] }
 )
-type Field = 'title' | 'description' | 'priority' | 'deadline' | 'parent_id' | 'target_profile_membership_id' | TaskDocumentField | 'estimated_compensation_vnd'
+type Field = 'title' | 'description' | 'priority' | 'deadline' | 'target_profile_membership_id' | TaskDocumentField | 'estimated_compensation_vnd'
 type Failure = { message: string; fields: Partial<Record<Field, string>> }
 
 function FormFailure({ failure, ids, title = 'Chưa thể lưu công việc' }: { failure: Failure; ids: Partial<Record<Field, string>>; title?: string }) {

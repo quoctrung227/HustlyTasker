@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { countTasks, csrf, fixtureId, generateUI, login, openTasksFromNavigation, required, scope } from './ai-helpers'
 
-test('synthetic brief → real preview/edit → explicit confirmation creates scoped Task/Subtask only once', async ({ page }) => {
+test('synthetic brief → real preview/edit → explicit confirmation creates two independent Tasks only once', async ({ page }) => {
   test.setTimeout(120_000)
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.name))
@@ -41,11 +41,11 @@ test('synthetic brief → real preview/edit → explicit confirmation creates sc
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Đã tạo công việc', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Kiểm tra và xác nhận', exact: true })).toHaveCount(0)
-  const root = await (await page.request.get(`${scope().apiTasks}${result.created_tasks.item_1}/`)).json() as { title: string; priority: string; deadline: string; parent_id: string | null; status: string }
-  const child = await (await page.request.get(`${scope().apiTasks}${result.created_tasks.item_2}/`)).json() as { title: string; parent_id: string | null; status: string }
-  expect(root).toMatchObject({ title: 'Synthetic edited parent Integration', priority: 'HIGH', parent_id: null, status: 'PENDING' })
+  const root = await (await page.request.get(`${scope().apiTasks}${result.created_tasks.item_1}/`)).json() as { title: string; priority: string; deadline: string; status: string }
+  const child = await (await page.request.get(`${scope().apiTasks}${result.created_tasks.item_2}/`)).json() as { title: string; status: string }
+  expect(root).toMatchObject({ title: 'Synthetic edited parent Integration', priority: 'HIGH', status: 'PENDING' })
   expect(Date.parse(root.deadline)).toBe(Date.parse(deadline))
-  expect(child).toMatchObject({ title: 'Synthetic edited child Integration', parent_id: result.created_tasks.item_1, status: 'PENDING' })
+  expect(child).toMatchObject({ title: 'Synthetic edited child Integration', status: 'PENDING' })
   await page.getByRole('link', { name: 'Xem danh sách công việc', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Synthetic edited parent Integration', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Synthetic edited child Integration', exact: true })).toBeVisible()

@@ -23,9 +23,6 @@ class Task(BaseModel):
     deleted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", editable=False)
     purge_after = models.DateTimeField(null=True, blank=True, editable=False)
 
-    # Root depth is zero: at most three parent edges (four visible levels).
-    MAX_HIERARCHY_DEPTH = 3
-
     class Status(models.TextChoices):
         PENDING = "PENDING"
         ASSIGNED = "ASSIGNED"
@@ -48,13 +45,6 @@ class Task(BaseModel):
         related_name="tasks"
     )
 
-    parent = models.ForeignKey(
-        "self",
-        on_delete=models.PROTECT,
-        related_name="subtasks",
-        blank=True,
-        null=True,
-    )
 
 
     title = models.CharField(
@@ -127,10 +117,6 @@ class Task(BaseModel):
                 name="task_trash_metadata_valid",
             ),
             models.CheckConstraint(
-                condition=~models.Q(id=models.F("parent_id")),
-                name="task_not_own_parent",
-            ),
-            models.CheckConstraint(
                 condition=models.Q(
                     status__in=(
                         "PENDING",
@@ -170,10 +156,6 @@ class Task(BaseModel):
         indexes = [
             models.Index(fields=("purge_after", "id"), condition=models.Q(deleted_at__isnull=False), name="task_trash_due_idx"),
             models.Index(
-                fields=("workspace", "parent", "created_at"),
-                name="task_ws_parent_created_idx",
-            ),
-            models.Index(
                 fields=("workspace", "status", "-created_at"),
                 name="task_ws_status_created_idx",
             ),
@@ -203,50 +185,6 @@ class Task(BaseModel):
                 self.deadline.astimezone(datetime_timezone.utc)
             except (OverflowError, ValueError):
                 raise ValidationError({"deadline": "Datetime is outside the supported range."}) from None
-
-        seen = {self.pk}
-        parent_id = self.parent_id
-        depth = 0
-        while parent_id is not None:
-            if parent_id in seen:
-                raise ValidationError({"parent": "A Task hierarchy cannot contain a cycle."})
-            seen.add(parent_id)
-            parent = Task.objects.filter(pk=parent_id).values(
-                "workspace_id", "parent_id",
-            ).first()
-            if parent is None or parent["workspace_id"] != self.workspace_id:
-                raise ValidationError({"parent": "Parent must be in the same Workspace."})
-            depth += 1
-            if depth > self.MAX_HIERARCHY_DEPTH:
-                raise ValidationError({"parent": "Task hierarchy exceeds the maximum depth of 3."})
-            parent_id = parent["parent_id"]
-
-        # A move must also leave the deepest descendant within the depth cap.
-        # At most four batched descendant queries; never recursively serialize.
-        if not self._state.adding:
-            previous = Task.objects.filter(pk=self.pk).values(
-                "parent_id", "workspace_id",
-            ).first()
-            if previous and (
-                previous["parent_id"] != self.parent_id
-                or previous["workspace_id"] != self.workspace_id
-            ):
-                frontier = [self.pk]
-                descendants_seen = {self.pk}
-                for distance in range(1, self.MAX_HIERARCHY_DEPTH + 2):
-                    descendants = list(Task.objects.filter(
-                        parent_id__in=frontier,
-                    ).values_list("id", "workspace_id"))
-                    if not descendants:
-                        break
-                    if depth + distance > self.MAX_HIERARCHY_DEPTH:
-                        raise ValidationError({"parent": "The moved subtree exceeds the maximum depth of 3."})
-                    if any(ws_id != self.workspace_id or pk in descendants_seen
-                           for pk, ws_id in descendants):
-                        raise ValidationError({"parent": "Invalid Task subtree."})
-                    frontier = [pk for pk, _ in descendants]
-                    descendants_seen.update(frontier)
-
 
     def __str__(self):
         return self.title

@@ -32,7 +32,7 @@ from .validation import parse_task_plan, validate_generator_input
 
 _SCENARIOS = {
     "subtitle-check-v1": (FixtureScenario.VALID, "Ví dụ mô phỏng kiểm tra phụ đề."),
-    "task-tree-v1": (FixtureScenario.TASK_TREE, "Ví dụ mô phỏng công việc chính và công việc con."),
+    "task-tree-v1": (FixtureScenario.TASK_TREE, "Ví dụ mô phỏng các công việc độc lập."),
 }
 _HMAC_PURPOSE = "hustlytasker.ai.fixture-request.v1"
 _LIMITS = ValidationLimits()
@@ -59,7 +59,7 @@ def fixture_metadata():
         enabled = False
     labels = {
         "subtitle-check-v1": "Kiểm tra phụ đề — mẫu giả lập",
-        "task-tree-v1": "Công việc chính và công việc con — mẫu giả lập",
+        "task-tree-v1": "Các công việc độc lập — mẫu giả lập",
     }
     return {
         "contract_version": "ai.v1", "enabled": enabled,
@@ -424,20 +424,13 @@ def confirm_proposal(*, actor, profile_id, workspace_id, proposal_id, idempotenc
                 raise AIError(ErrorCode.VALIDATION_ERROR, fields=("payload",))
 
         created = {}
-        pending = list(plan.tasks)
-        while pending:
-            for node in list(pending):
-                if node.parent_ref is not None and node.parent_ref not in created:
-                    continue
-                task = create_task(
-                    actor=actor, profile_id=workspace.profile_id, workspace_id=workspace.pk,
-                    title=node.title, description=node.description, priority=node.priority,
-                    deadline=node.proposed_deadline,
-                    parent_id=created.get(node.parent_ref),
-                    estimated_hours=estimates.get(node.local_ref),
-                )
-                created[node.local_ref] = str(task.pk)
-                pending.remove(node)
+        for node in plan.tasks:
+            task = create_task(
+                actor=actor, profile_id=workspace.profile_id, workspace_id=workspace.pk,
+                title=node.title, description=node.description, priority=node.priority,
+                deadline=node.proposed_deadline, estimated_hours=estimates.get(node.local_ref),
+            )
+            created[node.local_ref] = str(task.pk)
         proposal.status = AiProposal.Status.CONFIRMED
         proposal.confirmed_at = now
         proposal.recovery_expires_at = now + timedelta(days=30)

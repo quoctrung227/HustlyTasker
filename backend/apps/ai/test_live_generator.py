@@ -156,7 +156,6 @@ class LiveGeneratorAPITests(LiveGeneratorData, APITestCase):
         self.assertEqual(Task.objects.count(), 1)
         self.assertEqual(task.title, edited["tasks"][0]["title"])
         self.assertEqual(task.status, Task.Status.PENDING)
-        self.assertIsNone(task.parent_id)
         self.assertIsNone(task.estimated_compensation_vnd)
         self.assertEqual(task.estimated_hours, Decimal("3.25"))
         self.assertEqual(self.client.get(self.task_url(task.pk)).data["estimated_hours"], "3.25")

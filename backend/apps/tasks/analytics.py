@@ -262,7 +262,6 @@ def analytics_summary(scope):
             "to": scope.to_date.isoformat(), "start_at": scope.start_at.isoformat(),
             "end_before": scope.end_before.isoformat(), "snapshot_at": scope.snapshot_at.isoformat(),
             "cohort_basis": "task_created_at", "approvals_basis": "review_created_at",
-            "include_subtasks": True,
             "operational_tasks_exclude_deleted": True,
             "historical_approvals_include_deleted": not editor,
             "deleted_task_details_omitted": True,

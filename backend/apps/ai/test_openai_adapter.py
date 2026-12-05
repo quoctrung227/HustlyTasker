@@ -570,10 +570,8 @@ class OpenAIResponsesAdapterTests(SimpleTestCase):
             with self.subTest(nodes=len(nodes)):
                 self.invalid_output(plan(nodes))
 
-    def test_valid_maximum_depth_and_twenty_nodes_are_accepted(self):
-        nodes = [node("item_1"), node("item_2", "item_1"), node("item_3", "item_2"),
-                 node("item_4", "item_3")]
-        nodes.extend(node(f"item_{index}") for index in range(5, 21))
+    def test_twenty_independent_tasks_are_accepted(self):
+        nodes = [node(f"item_{index}") for index in range(1, 21)]
         result, _ = self.execute(plan(nodes))
         self.assertEqual(len(json.loads(result.raw_json)["tasks"]), 20)
 

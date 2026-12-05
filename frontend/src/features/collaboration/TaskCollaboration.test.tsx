@@ -15,7 +15,7 @@ const taskId = '00000000-0000-4000-8000-000000000303'
 const userId = '00000000-0000-4000-8000-000000000304'
 const commentId = '00000000-0000-4000-8000-000000000305'
 const time = '2026-10-26T09:00:00Z'
-const task: Task = { id: taskId, workspace_id: workspaceId, parent_id: null, title: 'Công việc có phản hồi', description: null, priority: 'MEDIUM', status: 'WORKING', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: time, updated_at: time }
+const task: Task = { id: taskId, workspace_id: workspaceId, title: 'Công việc có phản hồi', description: null, priority: 'MEDIUM', status: 'WORKING', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: time, updated_at: time }
 const comment: TaskComment = { id: commentId, task_id: taskId, content: 'Nội dung bình luận hiện có', is_deleted: false, can_edit: false, can_delete: false, author_profile_membership_id: '00000000-0000-4000-8000-000000000306', created_at: time, updated_at: time, edited_at: null, deleted_at: null }
 const deliverable: Deliverable = { id: '00000000-0000-4000-8000-000000000307', task_id: taskId, revision: 1, file_url: 'https://example.test/deliverable', status: 'REJECTED', can_approve: false, can_request_changes: false, uploaded_by_profile_membership_id: comment.author_profile_membership_id, review: { id: '00000000-0000-4000-8000-000000000308', status: 'REQUEST_CHANGE', comment: 'Hãy sửa lại phần mở đầu.', reviewer_profile_membership_id: '00000000-0000-4000-8000-000000000309', created_at: time, updated_at: time }, created_at: time, updated_at: time }
 const page = <T,>(results: T[], count = results.length): Page<T> => ({ results, count, next: null, previous: null })

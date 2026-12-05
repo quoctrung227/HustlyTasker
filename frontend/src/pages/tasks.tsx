@@ -64,11 +64,13 @@ function TaskRows({ tasks, profileId, workspaceId, base, active, revision, onSta
     return <li key={task.id} className={preview ? 'task-row task-row--preview' : 'task-row'}>
       <div className="task-row__main">
         {task.can_view_details === false ? <span className="task-title">{task.title}</span> : <>
-          <span className="eyebrow">CÔNG VIỆC</span><Link to={detailUrl} className="task-title">{task.title}</Link>
+          <Link to={detailUrl} className="task-title">{task.title}</Link>
           {task.description && <p className="task-preview">{task.description}</p>}
-          <span className="task-updated">Cập nhật {dateLabel(task.updated_at)}</span>
         </>}
-        <span className="task-assignee">{assigneeLabel(task)}</span>
+        <div className="task-row__metadata">
+          {task.can_view_details !== false && <span className="task-updated">Cập nhật {dateLabel(task.updated_at)}</span>}
+          <span className="task-assignee">{assigneeLabel(task)}</span>
+        </div>
       </div>
       <TaskPills task={task} /><div className="task-row__deadline"><Deadline task={task} /></div>
       {preview ? <div className="task-row__start"><TaskStart key={revision} profileId={profileId} workspaceId={workspaceId}

@@ -167,8 +167,8 @@ class FixtureAdapter:
         if self.scenario is FixtureScenario.TASK_TREE and request.feature is Feature.TASK_PLAN:
             tree = json.loads(raw)
             tree["tasks"].append({
-                "local_ref": "item_2", "parent_ref": "item_1",
-                "title": "Kiểm tra tương phản — công việc con mô phỏng",
+                "local_ref": "item_2", "parent_ref": None,
+                "title": "Kiểm tra tương phản — công việc mô phỏng",
                 "description": "Kiểm tra trên nền sáng trong ví dụ mô phỏng.",
                 "priority": "MEDIUM", "proposed_deadline": None, "notes": "",
             })

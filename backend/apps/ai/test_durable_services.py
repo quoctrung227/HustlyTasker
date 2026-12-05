@@ -279,11 +279,11 @@ class DurableProposalServiceTests(DurableDataMixin, TestCase):
         with self.assertRaises(PermissionDenied):
             self.confirm(proposal)
 
-    def test_confirm_revalidates_and_creates_topologically_with_original_services(self):
+    def test_confirm_revalidates_and_creates_independent_tasks_with_original_services(self):
         proposal, _ = self.generate()
         payload = plan([
-            node("item_3", "item_2", "Synthetic grandchild"),
-            node("item_2", "item_1", "Synthetic child", priority="HIGH"),
+            node("item_3", None, "Synthetic grandchild"),
+            node("item_2", None, "Synthetic child", priority="HIGH"),
             node("item_1", title="Synthetic root", proposed_deadline="2026-11-01T14:00:00+07:00"),
         ])
         with patch.object(FixtureAdapter, "generate", side_effect=AssertionError("No fixture during confirmation")):
@@ -295,9 +295,6 @@ class DurableProposalServiceTests(DurableDataMixin, TestCase):
         root = Task.objects.get(pk=confirmed.created_tasks["item_1"])
         child = Task.objects.get(pk=confirmed.created_tasks["item_2"])
         grandchild = Task.objects.get(pk=confirmed.created_tasks["item_3"])
-        self.assertIsNone(root.parent_id)
-        self.assertEqual(child.parent_id, root.id)
-        self.assertEqual(grandchild.parent_id, child.id)
         self.assertEqual(root.deadline.isoformat(), "2026-11-01T07:00:00+00:00")
         self.assertEqual(root.deadline.tzinfo, datetime_timezone.utc)
         for task in (root, child, grandchild):
@@ -470,7 +467,7 @@ class DurableProposalServiceTests(DurableDataMixin, TestCase):
         proposal, _ = self.generate()
         with patch("apps.tasks.services._write_audit", side_effect=RuntimeError("Synthetic audit failure")):
             with self.assertRaises(RuntimeError):
-                self.confirm(proposal, payload=plan([node(), node("item_2", "item_1")]))
+                self.confirm(proposal, payload=plan([node(), node("item_2")]))
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, "AVAILABLE")
         self.assertIsNone(proposal.created_tasks)
@@ -480,7 +477,7 @@ class DurableProposalServiceTests(DurableDataMixin, TestCase):
 
     def test_confirmation_audit_failure_rolls_back_completed_batch_and_outcome(self):
         proposal, _ = self.generate()
-        payload = plan([node(), node("item_2", "item_1")])
+        payload = plan([node(), node("item_2")])
         audit_count = AuditLog.objects.count()
         with patch("apps.ai.durable_services.create_task", wraps=create_task) as create:
             with patch("apps.ai.durable_services._audit", side_effect=RuntimeError("Synthetic confirmation audit failure")):
@@ -530,7 +527,7 @@ class DurableProposalServiceTests(DurableDataMixin, TestCase):
 
         with patch("apps.ai.durable_services.create_task", side_effect=fail_second):
             with self.assertRaises(ValidationError):
-                self.confirm(proposal, payload=plan([node(), node("item_2", "item_1")]))
+                self.confirm(proposal, payload=plan([node(), node("item_2")]))
         self.assertEqual(len(calls), 2)
         self.assertEqual(Task.objects.count(), 0)
         self.assertEqual(AuditLog.objects.filter(action="task.created").count(), 0)

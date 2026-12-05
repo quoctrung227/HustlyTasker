@@ -65,7 +65,6 @@ def _profile_membership_id(*, profile_id, user_id):
 
 class TaskReadSerializer(serializers.ModelSerializer):
     workspace_id = serializers.UUIDField(read_only=True)
-    parent_id = serializers.UUIDField(read_only=True, allow_null=True)
     active_assignment = serializers.SerializerMethodField()
     can_start = serializers.SerializerMethodField()
     can_submit = serializers.SerializerMethodField()
@@ -80,7 +79,6 @@ class TaskReadSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "workspace_id",
-            "parent_id",
             "title",
             "description",
             "status",
@@ -404,8 +402,6 @@ class TaskDeadlineField(serializers.DateTimeField):
 class TaskListQuerySerializer(StrictInputSerializer):
     status = serializers.ChoiceField(choices=Task.Status.choices, required=False)
     priority = serializers.ChoiceField(choices=Task.Priority.choices, required=False)
-    parent_id = serializers.UUIDField(required=False)
-    root_only = serializers.BooleanField(required=False)
     deadline_before = TaskDeadlineField(required=False)
     deadline_after = TaskDeadlineField(required=False)
     ordering = serializers.ChoiceField(
@@ -414,10 +410,6 @@ class TaskListQuerySerializer(StrictInputSerializer):
         default="created_at",
     )
     def validate(self, data):
-        if data.get("root_only") and "parent_id" in data:
-            raise serializers.ValidationError({
-                "parent_id": "Use either parent_id or root_only=true.",
-            })
         if (
             "deadline_before" in data and "deadline_after" in data
             and data["deadline_after"] > data["deadline_before"]
@@ -429,7 +421,6 @@ class TaskListQuerySerializer(StrictInputSerializer):
 
 
 class TaskCreateSerializer(TaskBriefInputSerializer):
-    parent_id = serializers.UUIDField(required=False, allow_null=True)
     title = serializers.CharField(
         max_length=255,
         allow_blank=False,
@@ -449,7 +440,6 @@ class TaskCreateSerializer(TaskBriefInputSerializer):
 
 
 class TaskUpdateSerializer(TaskBriefInputSerializer):
-    parent_id = serializers.UUIDField(required=False, allow_null=True)
     title = serializers.CharField(
         required=False,
         max_length=255,

@@ -15,6 +15,10 @@
   --color-danger-surface: #fff1ef;
   --radius-control: 8px;
   --radius-card: 12px;
+  --spacing-app-header: 66px;
+  --spacing-app-control: 40px;
+  --spacing-app-panel: 1.125rem;
+  --spacing-app-gutter: 1.5rem;
 }
 
 :root { font-family: var(--font-sans); color: var(--color-text); background: var(--color-canvas); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; line-height: 1.6; }
@@ -261,10 +265,17 @@ select.input { appearance: auto; padding-right: 28px; }
 .workspace-task-link { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 24px; gap: 24px; margin-block: 24px; }
 .workspace-task-link h2 { margin-block: 8px; }
 .workspace-task-link p:last-child { color: var(--color-muted); font-size: 13px; }
-.task-filter-card { padding: 20px 24px; margin-top: 24px; }
-.task-filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; align-items: start; }
+.task-filter-card { padding: 20px 24px; margin-top: 16px; }
+.task-filters { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px 12px; align-items: start; }
 .task-filters label,.page-search { display: grid; gap: 8px; font-size: 12px; font-weight: 600; min-width: 0; }
-.task-filter-dates { display: grid; gap: 16px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.task-filter-dates { grid-column: span 2; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.task-filter-dates .task-date-field { margin: 0; }
+.task-filter-dates .field__label { font-size: 12px; font-weight: 600; }
+.task-filter-dates .task-date-calendar { margin-top: 2px; }
+.task-filter-dates summary { padding-block: 4px; min-height: 28px; font-size: 13px; }
+@media (max-width: 639px) {
+  .task-filter-dates { grid-column: auto; grid-template-columns: minmax(0,1fr); }
+}
 .task-filters .work-actions { grid-column: 1 / -1; justify-content: flex-end; margin: 0; }
 .task-filters > .alert { grid-column: 1 / -1; }
 .task-detail-grid { align-items: start; }
@@ -279,11 +290,11 @@ select.input { appearance: auto; padding-right: 28px; }
 .task-row { display: grid; grid-template-columns: minmax(0,1fr) 175px 165px 40px; gap: 20px; align-items: center; padding: 22px 24px; }
 .task-row + .task-row { border-top: 1px solid var(--color-border); }
 .task-row__main { min-width: 0; display: grid; gap: 8px; }
-.task-row .eyebrow { font-size: 9px; }
+.task-row__metadata { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .task-title { font-weight: 650; color: var(--color-ink); width: fit-content; }
 .task-title:hover { text-decoration: underline; text-underline-offset: 4px; }
 .task-assignee { font-size: 11px; color: var(--color-muted); overflow-wrap: anywhere; }
-.task-preview { font-size: 12px; color: var(--color-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-preview { min-width: 0; font-size: 12px; color: var(--color-muted); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .task-updated { font-size: 10px; color: var(--color-muted); }
 .member-list { margin: 0; padding: 8px 20px; list-style: none; }
 .member-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding-block: 16px; font-size: 12px; }
@@ -384,4 +395,67 @@ select.input { appearance: auto; padding-right: 28px; }
     /* biome-ignore lint/complexity/noImportantStyles: Keep keyboard navigation instant under reduced motion. */
     scroll-behavior: auto !important;
   }
+}
+
+/* Compact the main surfaces on wide screens; keep touch layouts at their existing density. */
+@media (min-width: 1024px) {
+  .task-row { min-height: 80px; padding: 9px 20px; column-gap: 16px; }
+  .task-row__main { grid-template-columns: minmax(0,1fr); gap: 2px; }
+  .content:has(> :is(.profiles-toolbar, .dashboard-overview, .analytics-page, .analytics-profile-filter, .notification-feed, .trash-toolbar)) {
+    max-width: 1680px;
+  }
+  .content:has(> :is(.profiles-toolbar, .analytics-page, .analytics-profile-filter, .notification-feed, .trash-toolbar)) .page-header { margin-bottom: 16px; }
+  .content:has(> :is(.profiles-toolbar, .analytics-page, .notification-feed, .trash-toolbar)) :is(.empty-state, .error-state) { padding-block: 24px; }
+  .content:has(> :is(.profiles-toolbar, .notification-feed, .trash-toolbar)) .pagination { margin-top: 12px; }
+
+  .profiles-toolbar { margin-bottom: 12px; }
+  .profiles-toolbar ~ .profile-grid .profile-card { padding-block: 16px; }
+  .profiles-toolbar ~ .profile-grid .profile-card__top { margin-bottom: 12px; }
+  .profiles-toolbar ~ .profile-grid .profile-card__bottom { margin-top: 14px; padding-top: 10px; }
+  .content > .dashboard-overview { row-gap: 12px; }
+  .dashboard-overview .dashboard-banner { display: grid; align-items: center; min-height: 224px; }
+
+  .content .analytics-page { gap: 16px; }
+  .content .analytics-profile-filter { margin-bottom: 12px; }
+  .analytics-page :is(.analytics-kpi, .analytics-filter-card) { padding-block: 16px; }
+  .analytics-page .analytics-chart-svg { max-height: 240px; margin-top: 12px; }
+
+  .content > .notification-feed .notification-list { gap: 10px; margin-block: 12px; }
+  .content > .notification-feed .notification-item { padding-block: 14px; }
+  .content > .trash-toolbar { gap: 12px; margin-block: 12px; }
+  .content > .trash-list { gap: 12px; }
+  .trash-list .trash-card { padding-block: 16px; }
+}
+
+/* Shared density belongs to signed-in content. The navigation has its own sizing. */
+html:has(.app-shell) { scroll-padding-top: calc(var(--spacing-app-header) + 8px); }
+.app-main > .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex: none;
+  height: var(--spacing-app-header);
+  padding-block: 8px;
+}
+.app-main > .content { padding: var(--spacing-app-gutter); font-size: 15px; }
+.app-main .content h1 { font-size: clamp(28px, 2vw, 30px); }
+.app-main .content :is(.section-heading, .dashboard-section-heading, .dashboard-banner) h2 { font-size: 21px; }
+.app-main .content :is(.card, .dashboard-panel) :is(h2, h3) { font-size: 17px; }
+.app-main .content :is(.eyebrow, .read-note, .field__hint, .workspace-row__period, .subtle-label) { font-size: 12px; }
+.app-main .content :is(.page-description, .profile-card > p, .workspace-row p) { font-size: 14px; }
+.app-main .content :is(.card, .dashboard-panel, .analytics-finance) { padding: var(--spacing-app-panel); }
+.app-main .content :is(.section-block, .collaboration-section) { margin-top: var(--spacing-app-panel); }
+.app-main .content > .page-header { margin-bottom: var(--spacing-app-panel); }
+.app-main .content :is(.workspace-detail-grid, .dashboard-overview, .analytics-page) { gap: 16px; }
+.app-main .content :is(.button, .input:not(textarea)) {
+  min-height: var(--spacing-app-control);
+  padding-block: 7px;
+  font-size: 14px;
+}
+@media (min-width: 900px) {
+  .app-main > .topbar { padding-inline: var(--spacing-app-gutter); }
+}
+@media (max-width: 639px) {
+  .app-main > .content { padding: 16px; }
+  .app-main .content .input:not(textarea) { font-size: 16px; padding-block: 6px; }
 }

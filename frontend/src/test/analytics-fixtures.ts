@@ -8,7 +8,7 @@ export const analyticsActorId = '00000000-0000-4000-8000-000000000399'
 export const analyticsTimestamp = '2026-11-10T00:00:00Z'
 export const analyticsFilters = { from: '2026-06-01', to: '2026-11-30' }
 export const analyticsSummary: AnalyticsSummary = {
-  scope: { mode: 'management', profile_id: analyticsProfileId, workspace_id: null, timezone: 'Asia/Ho_Chi_Minh', from: analyticsFilters.from, to: analyticsFilters.to, start_at: '2026-05-31T17:00:00Z', end_before: '2026-11-30T17:00:00Z', snapshot_at: analyticsTimestamp, cohort_basis: 'task_created_at', approvals_basis: 'review_created_at', include_subtasks: true },
+  scope: { mode: 'management', profile_id: analyticsProfileId, workspace_id: null, timezone: 'Asia/Ho_Chi_Minh', from: analyticsFilters.from, to: analyticsFilters.to, start_at: '2026-05-31T17:00:00Z', end_before: '2026-11-30T17:00:00Z', snapshot_at: analyticsTimestamp, cohort_basis: 'task_created_at', approvals_basis: 'review_created_at' },
   capabilities: { can_view_employee_breakdown: true, can_view_financial_totals: true },
   kpis: { total_tasks: 3, approved_tasks: 0, working_tasks: 1, review_tasks: 0, overdue_tasks: 1, unassigned_tasks: 1, unverified_completed_tasks: 1, unattributed_approved_tasks: 0 },
   finance: { estimated_total_vnd: '1999999999999999998', estimated_known_tasks: 2, estimated_unpriced_tasks: 1, approved_total_vnd: '500000', approved_priced_tasks: 1, approved_unpriced_tasks: 0, approved_unknown_tasks: 1 },

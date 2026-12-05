@@ -16,7 +16,7 @@ const plan = (): AiTaskPlan => ({
   contract_version: 'ai.task-plan.v1',
   tasks: [
     { local_ref: 'item_1', parent_ref: null, title: 'Synthetic root', description: 'Human review required.', priority: 'MEDIUM', proposed_deadline: null, notes: 'Not live AI.' },
-    { local_ref: 'item_2', parent_ref: 'item_1', title: 'Synthetic child', description: '', priority: 'LOW', proposed_deadline: '2027-01-01T12:00:00+07:00', notes: '' },
+    { local_ref: 'item_2', parent_ref: null, title: 'Synthetic second task', description: '', priority: 'LOW', proposed_deadline: '2027-01-01T12:00:00+07:00', notes: '' },
   ],
   assumptions: [], warnings: ['Synthetic fixture; not AI analysis.'],
 })
@@ -35,7 +35,7 @@ const availability = (): AiAvailability => ({
   contract_version: 'ai.v1', enabled: true, mode: 'fixture_demo', generated_by_ai: false,
   scenarios: [{ id: 'subtitle-check-v1', label: 'Phụ đề giả lập', brief: 'Ví dụ synthetic kiểm tra phụ đề.' },
     { id: 'task-tree-v1', label: 'Công việc con giả lập', brief: 'Ví dụ synthetic Task và Subtask.' }],
-  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 3, max_request_bytes: 32768 },
+  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 0, max_request_bytes: 32768 },
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 function node(value: AiTaskPlan, index = 0): AiTaskNode {
@@ -118,19 +118,12 @@ describe('bounded fixture contracts', () => {
     (value: AiTaskPlan) => { value.tasks = [] },
     (value: AiTaskPlan) => { value.tasks = Array.from({ length: 21 }, (_, index) => ({ ...node(value), local_ref: `item_${index + 1}` })) },
     (value: AiTaskPlan) => { node(value, 1).local_ref = 'item_1' },
-    (value: AiTaskPlan) => { node(value, 1).parent_ref = 'item_999' },
-    (value: AiTaskPlan) => { node(value).parent_ref = 'item_1' },
-    (value: AiTaskPlan) => { node(value).parent_ref = 'item_2' },
+    (value: AiTaskPlan) => { Object.assign(node(value, 1), { parent_ref: 'item_999' }) },
+    (value: AiTaskPlan) => { Object.assign(node(value), { parent_ref: 'item_1' }) },
+    (value: AiTaskPlan) => { Object.assign(node(value), { parent_ref: 'item_2' }) },
     (value: AiTaskPlan) => { node(value).local_ref = '__proto__' },
   ])('fails closed for untrusted fields, limits, enum or invalid hierarchy %s', (mutate) => {
     const value = plan(); mutate(value)
-    expect(() => validateAiPlan(value)).toThrow(ApiError)
-  })
-  it('allows max3 child edges but rejects a fourth', () => {
-    const value = plan()
-    for (const index of [3, 4]) value.tasks.push({ ...node(value), local_ref: `item_${index}`, parent_ref: `item_${index - 1}` })
-    expect(validateAiPlan(value)).toEqual(value)
-    value.tasks.push({ ...node(value), local_ref: 'item_5', parent_ref: 'item_4' })
     expect(() => validateAiPlan(value)).toThrow(ApiError)
   })
   it.each([

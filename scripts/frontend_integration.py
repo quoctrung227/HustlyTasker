@@ -189,7 +189,7 @@ def select_owned_database(config, maintenance):
     connections["default"].settings_dict["NAME"] = config["name"]
 
 
-def seed_fixtures(run_id):
+def seed_fixtures(run_id, *, assign_feedback_editor=False):
     """Only runs after the fresh cluster and exact test database pass gates."""
     from datetime import date, datetime, timedelta, timezone
     from django.contrib.auth import get_user_model
@@ -368,6 +368,9 @@ def seed_fixtures(run_id):
             organization, child = analyzer_scopes["analyzer_manager"]
             ProfileMembership.objects.create(profile=organization, user=actor, role="MEMBER")
             WorkspaceMember.objects.create(workspace=child, user=actor, role=role)
+            if assign_feedback_editor and label == "analyzer_editor":
+                # Readable WORKING Task, without the manager-only analysis capability.
+                TaskAssignment.objects.create(task_id=fixture_id(run_id, "analyzer_manager_task"), user=actor)
         profile = Profile.objects.create(
             id=fixture_id(run_id, "profile"), name="Studio Integration",
         )
@@ -461,16 +464,15 @@ def seed_fixtures(run_id):
                 priority=priorities[number % len(priorities)],
                 deadline=deadline + timedelta(hours=number) if number % 2 == 0 else None,
             )
-        parent = None
         for label, title in (
             ("task_root", "Hierarchy root Integration"),
             ("task_child", "Hierarchy child Integration"),
             ("task_grandchild", "Hierarchy grandchild Integration"),
             ("task_depth_three", "Hierarchy depth three Integration"),
         ):
-            parent = Task.objects.create(
+            Task.objects.create(
                 id=fixture_id(run_id, label), workspace=management_workspace, created_by=owner,
-                title=title, parent=parent,
+                title=title,
             )
         assigned = Task.objects.create(
             id=fixture_id(run_id, "task_assigned"), workspace=management_workspace, created_by=owner,
@@ -986,7 +988,7 @@ def run(mode, arguments=()):
                 live_runtime.GroqHttpsTransport.post = unexpected_ai_transport
                 os.environ["OPENAI_API_KEY"] = "synthetic-browser-test-key-not-a-credential"
             settings.AI_LIVE_ENABLED = True
-        seed_fixtures(os.environ["HT_TEST_RUN_ID"])
+        seed_fixtures(os.environ["HT_TEST_RUN_ID"], assign_feedback_editor=(mode == "serve-ai"))
         if mode == "serve-dashboard":
             seed_dashboard_fixtures(os.environ["HT_TEST_RUN_ID"])
         mailbox_cleanup = install_test_mailbox(

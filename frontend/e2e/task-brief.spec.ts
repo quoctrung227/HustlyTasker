@@ -31,7 +31,7 @@ const documents = [
   { field: 'script_url', label: 'Liên kết kịch bản', action: 'Mở kịch bản', url: 'https://example.test/script' },
 ] as const
 type BriefTask = {
-  id: string; parent_id: string | null; title: string; status: string; deadline: string | null
+  id: string; title: string; status: string; deadline: string | null
   raw_video_url: string | null; reference_video_url: string | null
   template_project_url: string | null; script_url: string | null
   estimated_compensation_vnd: string | null
@@ -148,7 +148,7 @@ test.describe('Vietnamese Task brief — real UI, isolated PostgreSQL and no ext
     taskId = body.id
     expect(body.estimated_compensation_vnd).toBe(amount)
     expect(new Date(body.deadline ?? '').toISOString()).toBe('2027-12-31T11:30:00.000Z')
-    expect(body.parent_id).toBeNull(); expect(body.status).toBe('PENDING')
+    expect(body).not.toHaveProperty('parent_id'); expect(body.status).toBe('PENDING')
     for (const document of documents) expect(body[document.field]).toBe(document.url)
     await expect(dialog).not.toBeVisible()
     await manager.goto(`${listPath}/${taskId}`)
@@ -286,11 +286,11 @@ test.describe('Vietnamese Task brief — real UI, isolated PostgreSQL and no ext
     for (const document of documents) expect(body[document.field]).toBeNull()
     expect(body.deadline).toBeNull(); expect(body.estimated_compensation_vnd).toBeNull()
     const child = await read(manager, fixtureId('task_child'))
-    expect(child.parent_id).toBe(fixtureId('task_root'))
+    expect(child).not.toHaveProperty('parent_id')
     await manager.goto(`${listPath}/${child.id}`)
     await expect(manager.getByRole('heading', { name: 'Hierarchy child Integration', exact: true })).toBeVisible()
     await expect(manager.getByRole('navigation', { name: 'Phân cấp công việc', exact: true })).toHaveCount(0)
     await expect(manager.getByRole('button', { name: 'Tạo công việc con', exact: true })).toHaveCount(0)
-    expect((await read(manager, child.id)).parent_id).toBe(fixtureId('task_root'))
+    expect((await read(manager, child.id))).not.toHaveProperty('parent_id')
   })
 })

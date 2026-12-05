@@ -11,7 +11,7 @@ const otherId = '00000000-0000-4000-8000-000000000103'
 const taskId = '00000000-0000-4000-8000-000000000104'
 const memberId = '00000000-0000-4000-8000-000000000105'
 const timestamp = '2026-10-26T00:00:00Z'
-const task: Task = { id: taskId, workspace_id: workspaceId, parent_id: null, title: 'Allowed fixture', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: timestamp, updated_at: timestamp,
+const task: Task = { id: taskId, workspace_id: workspaceId, title: 'Allowed fixture', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: timestamp, updated_at: timestamp,
   raw_video_url: null, reference_video_url: null, template_project_url: null, script_url: null, estimated_compensation_vnd: null }
 const workspace = { id: workspaceId, profile_id: profileId, name: 'Scoped fixture', description: null, period: '2026-10-01', status: 'ACTIVE', created_at: timestamp, updated_at: timestamp }
 const member: WorkspaceMember = { id: otherId, profile_membership_id: memberId, role: 'MEMBER', is_active: true, display_label: 'An Nguyễn', is_assignable: true, joined_at: timestamp, updated_at: timestamp }
@@ -40,7 +40,7 @@ describe('safe OPTIONS and localized field errors', () => {
     vi.stubGlobal('fetch', fetchMock)
     try {
       const error = await new ApiClient().request(taskPath, { method: 'POST', body: { title: '' } }).catch((value: unknown) => value)
-      expect(error).toMatchObject({ status: 400, fieldErrors: { title: expect.any(String), parent_id: expect.any(String), target_profile_membership_id: expect.any(String) } })
+      expect(error).toMatchObject({ status: 400, fieldErrors: { title: expect.any(String), target_profile_membership_id: expect.any(String) } })
       expect(JSON.stringify(error)).not.toContain('private server text')
       expect(JSON.stringify(error)).not.toContain('unexpected_secret')
     } finally { vi.unstubAllGlobals() }
@@ -77,15 +77,14 @@ describe('Task filters, scope and read contracts', () => {
     vi.mocked(apiClient.request).mockResolvedValue(brief)
     expect(await workApi.task(profileId, workspaceId, taskId)).toEqual(brief)
   })
-  it.each(['detail', 'list', 'subtasks', 'create', 'update', 'assign', 'start'] as const)('keeps server-redacted null compensation in the %s response without reconstructing a hidden amount', async (action) => {
+  it.each(['detail', 'list', 'create', 'update', 'assign', 'start'] as const)('keeps server-redacted null compensation in the %s response without reconstructing a hidden amount', async (action) => {
     const redacted = { ...task, script_url: 'https://example.test/script', estimated_compensation_vnd: null }
     vi.mocked(apiClient.request).mockResolvedValue(
-      action === 'list' ? page([redacted]) : action === 'subtasks' ? page([{ ...redacted, id: otherId, parent_id: taskId }]) : redacted,
+      action === 'list' ? page([redacted]) : redacted,
     )
     let result: unknown
     switch (action) {
       case 'list': result = (await workApi.tasks(profileId, workspaceId)).results[0]; break
-      case 'subtasks': result = (await workApi.subtasks(profileId, workspaceId, taskId)).results[0]; break
       case 'create': result = await workApi.createTask(profileId, workspaceId, { title: 'Allowed metadata' }); break
       case 'update': result = await workApi.updateTask(profileId, workspaceId, taskId, { description: 'Only metadata' }); break
       case 'assign': result = await workApi.assignTask(profileId, workspaceId, taskId, { target_profile_membership_id: memberId }); break
@@ -127,12 +126,11 @@ describe('Task filters, scope and read contracts', () => {
     await expect(workApi.task(profileId, workspaceId, taskId)).rejects.toMatchObject({ kind: 'invalid-response' })
   })
   it('uses only supported server filters and local page numbers', () => {
-    const result = new URLSearchParams(taskQuery({ status: 'WORKING', priority: 'URGENT', root_only: true, ordering: '-deadline', deadline_after: timestamp }, 2))
-    expect(Object.fromEntries(result)).toEqual({ page: '2', status: 'WORKING', priority: 'URGENT', ordering: '-deadline', deadline_after: timestamp, root_only: 'true' })
+    const result = new URLSearchParams(taskQuery({ status: 'WORKING', priority: 'URGENT', ordering: '-deadline', deadline_after: timestamp }, 2))
+    expect(Object.fromEntries(result)).toEqual({ page: '2', status: 'WORKING', priority: 'URGENT', ordering: '-deadline', deadline_after: timestamp })
     expect(result.has('search')).toBe(false)
   })
   it('rejects impossible combined parent/root filters and reversed/invalid dates', () => {
-    expect(() => taskQuery({ root_only: true, parent_id: taskId })).toThrow()
     expect(() => taskQuery({ deadline_after: 'not-a-date' })).toThrow()
     expect(() => taskQuery({ deadline_after: '2026-10-27T00:00:00Z', deadline_before: timestamp })).toThrow()
     expect(() => taskQuery({}, 0)).toThrow()
@@ -180,13 +178,6 @@ describe('Task filters, scope and read contracts', () => {
       expect(JSON.stringify(cache.getQueryData(key))).not.toContain('Tên cũ')
     } finally { cache.clear() }
   })
-  it('requests exactly one direct child level and rejects a mismatched parent', async () => {
-    vi.mocked(apiClient.request).mockResolvedValue(page([{ ...task, id: otherId, parent_id: taskId }]))
-    expect((await workApi.subtasks(profileId, workspaceId, taskId)).results).toHaveLength(1)
-    expect(apiClient.request).toHaveBeenCalledWith(`${taskPath}${taskId}/subtasks/?page=1`, { signal: undefined, protected: true })
-    vi.mocked(apiClient.request).mockResolvedValue(page([{ ...task, id: otherId, parent_id: memberId }]))
-    await expect(workApi.subtasks(profileId, workspaceId, taskId)).rejects.toMatchObject({ kind: 'invalid-response' })
-  })
   it('keeps every read/query key scoped to Profile and Workspace', () => {
     expect(workKeys.tasks(profileId, workspaceId)).not.toEqual(workKeys.tasks(otherId, workspaceId))
     expect(workKeys.tasks(profileId, workspaceId)).not.toEqual(workKeys.tasks(profileId, otherId))
@@ -222,7 +213,7 @@ describe('Task filters, scope and read contracts', () => {
 describe('existing mutation contracts', () => {
   it('creates a Task without mixing assignment or arbitrary status fields', async () => {
     vi.mocked(apiClient.request).mockResolvedValue(task)
-    const input = { title: 'Scoped task', priority: 'HIGH' as const, parent_id: null, deadline: timestamp }
+    const input = { title: 'Scoped task', priority: 'HIGH' as const, deadline: timestamp }
     await workApi.createTask(profileId, workspaceId, input)
     expect(apiClient.request).toHaveBeenCalledWith(taskPath, { method: 'POST', body: input, signal: undefined, protected: true })
     expect(Object.keys(input)).not.toContain('status')

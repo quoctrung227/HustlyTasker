@@ -3,7 +3,7 @@ from django.db.models import Case, Exists, F, IntegerField, OuterRef, Prefetch, 
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import generics, status
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError as InvalidQuery
 from rest_framework.response import Response
 
 from apps.reviews.models import Deliverable, Review
@@ -90,6 +90,8 @@ def _task_read_queryset(context, *, include_unstarted=False):
 def _filtered_tasks(view, queryset):
     # Validate domain filters without changing existing query/pagination/format
     # behavior (page=last, page_size fallback/cap, and DRF format negotiation).
+    if {"parent_id", "root_only"} & view.request.query_params.keys():
+        raise InvalidQuery("Task hierarchy filters are no longer supported.")
     query = {
         name: view.request.query_params[name]
         for name in TaskListQuerySerializer().fields
@@ -101,14 +103,6 @@ def _filtered_tasks(view, queryset):
     for name in ("status", "priority"):
         if name in filters:
             queryset = queryset.filter(**{name: filters[name]})
-    if "parent_id" in filters:
-        try:
-            parent = resolve_task_in_scope(view.workspace_access_context, filters["parent_id"])
-        except TenantAccessNotFound:
-            raise NotFound() from None
-        queryset = queryset.filter(parent_id=parent.id)
-    elif filters.get("root_only"):
-        queryset = queryset.filter(parent_id__isnull=True)
     if "deadline_before" in filters:
         queryset = queryset.filter(deadline__lte=filters["deadline_before"])
     if "deadline_after" in filters:
@@ -208,21 +202,6 @@ class TaskListView(TaskApiViewMixin, generics.ListAPIView):
         return Response(
             TaskReadSerializer(task, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED,
-        )
-
-
-@method_decorator(never_cache, name="dispatch")
-class TaskSubtaskListView(TaskApiViewMixin, generics.ListAPIView):
-    """Bounded, paginated direct children; never recursively expand a tree."""
-
-    serializer_class = TaskReadSerializer
-    permission_classes = (HasTaskReadAccess,)
-    http_method_names = ("get", "head", "options")
-
-    def get_queryset(self):
-        return _filtered_tasks(
-            self,
-            _task_read_queryset(self.workspace_access_context).filter(parent_id=self.task.id),
         )
 
 

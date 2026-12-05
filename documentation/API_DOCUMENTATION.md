@@ -1,5 +1,103 @@
 # HUSTLYTASKER API DOCUMENTATION
 
+## API đang hoạt động dùng cho SRS/HLD v5 — 04/12/2026
+
+Phần này thay thế các mô tả Subtask, parent_id và root_only trong các checkpoint lịch sử bên dưới.
+
+Kiểm kê từ Django URL resolver dưới `/api/` và `get_permissions()` cho từng HTTP method. Bảng liệt kê phương thức nghiệp vụ. HEAD/OPTIONS mặc định do DRF cung cấp theo view. OPTIONS trên collection `ai/task-proposals/` và `ai/video-analyses/` còn trả capability cho quản lý. Django admin nằm riêng dưới `/admin/`.
+
+| Method | Route | Permission DRF | View |
+|---|---|---|---|
+| GET | `/api/v1/dashboard/` | `HasActiveTenantIdentity` | `apps.tasks.dashboard.DashboardView` |
+| GET | `/api/v1/trash/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashListView` |
+| POST | `/api/v1/trash/task/<uuid:object_id>/delete/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/task/<uuid:object_id>/restore/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/task/<uuid:object_id>/purge/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/workspace/<uuid:object_id>/delete/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/workspace/<uuid:object_id>/restore/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/workspace/<uuid:object_id>/purge/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/profile/<uuid:object_id>/delete/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/profile/<uuid:object_id>/restore/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| POST | `/api/v1/trash/profile/<uuid:object_id>/purge/` | `HasActiveTenantIdentity` | `apps.trash.views.TrashActionView` |
+| GET | `/api/auth/csrf/` | `AllowAny` | `apps.accounts.views.CsrfTokenView` |
+| POST | `/api/auth/register/` | `AllowAny` | `apps.accounts.views.RegisterView` |
+| POST | `/api/auth/login/` | `AllowAny` | `apps.accounts.views.LoginView` |
+| POST | `/api/auth/logout/` | `IsAuthenticated` | `apps.accounts.views.LogoutView` |
+| GET | `/api/auth/me/` | `IsAuthenticated` | `apps.accounts.views.CurrentUserView` |
+| POST | `/api/auth/email-verification/request/` | `IsAuthenticated` | `apps.accounts.views.EmailVerificationRequestView` |
+| POST | `/api/auth/email-verification/confirm/` | `IsAuthenticated` | `apps.accounts.views.EmailVerificationConfirmView` |
+| POST | `/api/auth/password-reset/request/` | `AllowAny` | `apps.accounts.views.PasswordResetRequestView` |
+| POST | `/api/auth/password-reset/confirm/` | `AllowAny` | `apps.accounts.views.PasswordResetConfirmView` |
+| GET | `/api/health/` | `AllowAny` | `api.views.HealthCheckView` |
+| GET | `/api/v1/invitations/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationRecipientListView` |
+| GET | `/api/v1/invitations/<uuid:invitation_id>/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationRecipientDetailView` |
+| POST | `/api/v1/invitations/<uuid:invitation_id>/accept/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationAccountAcceptView` |
+| POST | `/api/v1/invitations/<uuid:invitation_id>/decline/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationAccountDeclineView` |
+| POST | `/api/v1/invitations/accept/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationAcceptView` |
+| POST | `/api/v1/invitations/decline/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileInvitationDeclineView` |
+| GET | `/api/v1/profiles/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileListView` |
+| POST | `/api/v1/profiles/` | `HasActiveTenantIdentity` | `apps.workspace.views.ProfileListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/` | `HasProfileAccess` | `apps.workspace.views.ProfileDetailView` |
+| GET | `/api/v1/profiles/<str:profile_id>/members/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileMemberListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/archive/` | `CanManageProfileLifecycle` | `apps.workspace.views.ProfileArchiveView` |
+| POST | `/api/v1/profiles/<str:profile_id>/restore/` | `CanManageProfileLifecycle` | `apps.workspace.views.ProfileRestoreView` |
+| GET | `/api/v1/profiles/<str:profile_id>/invitations/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/invitations/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/invitation-candidates/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationCandidateListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/invitations/<str:invitation_id>/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationDetailView` |
+| POST | `/api/v1/profiles/<str:profile_id>/invitations/<str:invitation_id>/revoke/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationRevokeView` |
+| POST | `/api/v1/profiles/<str:profile_id>/invitations/<str:invitation_id>/resend/` | `CanManageProfileInvitations` | `apps.workspace.views.ProfileInvitationResendView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspace-inheritance/` | `CanCreateWorkspace` | `apps.workspace.views.WorkspaceInheritancePreviewView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/` | `HasProfileAccess` | `apps.workspace.views.WorkspaceListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/` | `CanCreateWorkspace` | `apps.workspace.views.WorkspaceListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/` | `HasWorkspaceReadAccess` | `apps.workspace.views.WorkspaceDetailView` |
+| PATCH | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/` | `CanEditWorkspaceMetadata` | `apps.workspace.views.WorkspaceDetailView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/archive/` | `CanManageWorkspaceLifecycle` | `apps.workspace.views.WorkspaceArchiveView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/restore/` | `CanManageWorkspaceLifecycle` | `apps.workspace.views.WorkspaceRestoreView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/members/` | `CanManageWorkspaceMembers` | `apps.workspace.views.WorkspaceMemberListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/members/` | `CanManageWorkspaceMembers` | `apps.workspace.views.WorkspaceMemberListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/member-candidates/` | `CanManageWorkspaceMembers` | `apps.workspace.views.WorkspaceMemberCandidateListView` |
+| PATCH | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/members/<str:membership_id>/` | `CanManageWorkspaceMembers` | `apps.workspace.views.WorkspaceMemberDetailView` |
+| DELETE | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/members/<str:membership_id>/` | `CanManageWorkspaceMembers` | `apps.workspace.views.WorkspaceMemberDetailView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/comments/` | `HasCommentAccess` | `apps.tasks.comment_views.CommentListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/comments/` | `HasCommentAccess` | `apps.tasks.comment_views.CommentListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/comments/<str:comment_id>/` | `HasCommentAccess` | `apps.tasks.comment_views.CommentDetailView` |
+| PATCH | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/comments/<str:comment_id>/` | `HasCommentAccess` | `apps.tasks.comment_views.CommentDetailView` |
+| DELETE | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/comments/<str:comment_id>/` | `HasCommentAccess` | `apps.tasks.comment_views.CommentDetailView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/` | `HasWorkspaceReadAccess` | `apps.tasks.views.TaskListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/` | `CanManageWorkspaceTasks` | `apps.tasks.views.TaskListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/` | `HasTaskReadAccess` | `apps.tasks.views.TaskDetailView` |
+| PATCH | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/` | `CanManageWorkspaceTasks` | `apps.tasks.views.TaskDetailView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/assign/` | `CanManageWorkspaceTasks` | `apps.tasks.views.TaskAssignView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/unassign/` | `CanManageWorkspaceTasks` | `apps.tasks.views.TaskUnassignView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/start/` | `CanStartWorkspaceTask` | `apps.tasks.views.TaskStartView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/deliverables/` | `HasTaskReadAccess` | `apps.tasks.views.DeliverableListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/deliverables/` | `CanExecuteWorkspaceTasks` | `apps.tasks.views.DeliverableListView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/deliverables/<str:deliverable_id>/approve/` | `CanReviewWorkspaceDeliverables` | `apps.tasks.views.DeliverableApproveView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/deliverables/<str:deliverable_id>/request-changes/` | `CanReviewWorkspaceDeliverables` | `apps.tasks.views.DeliverableRequestChangesView` |
+| GET | `/api/v1/profiles/<str:profile_id>/analytics/` | `HasProfileAccess` | `apps.tasks.analytics_views.AnalyticsSummaryView` |
+| GET | `/api/v1/profiles/<str:profile_id>/analytics/employees/` | `HasProfileAccess` | `apps.tasks.analytics_views.AnalyticsEmployeeListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/analytics/employees/<str:membership_id>/` | `HasProfileAccess` | `apps.tasks.analytics_views.AnalyticsEmployeeDetailView` |
+| GET | `/api/v1/notifications/` | `HasActiveTenantIdentity` | `apps.notifications.views.NotificationListView` |
+| GET | `/api/v1/notifications/unread-count/` | `HasActiveTenantIdentity` | `apps.notifications.views.NotificationUnreadCountView` |
+| POST | `/api/v1/notifications/<str:notification_id>/read/` | `HasActiveTenantIdentity` | `apps.notifications.views.NotificationMarkReadView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/tasks/<str:task_id>/ai/feedback-analysis/` | `CanManageWorkspaceTasks` | `apps.ai.feedback_api.FeedbackAnalyzeView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/task-proposals/` | `CanManageWorkspaceTasks` | `apps.ai.api.ProposalGenerateView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/task-proposals/<str:proposal_id>/` | `CanManageWorkspaceTasks` | `apps.ai.api.ProposalDetailView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/task-proposals/<str:proposal_id>/confirm/` | `CanManageWorkspaceTasks` | `apps.ai.api.ProposalConfirmView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/task-proposals/<str:proposal_id>/reject/` | `CanManageWorkspaceTasks` | `apps.ai.api.ProposalRejectView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/video-analyses/` | `CanManageWorkspaceTasks` | `apps.ai.video_api.VideoAnalysisListView` |
+| GET | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/video-analyses/<uuid:analysis_id>/` | `CanManageWorkspaceTasks` | `apps.ai.video_api.VideoAnalysisDetailView` |
+| POST | `/api/v1/profiles/<str:profile_id>/workspaces/<str:workspace_id>/ai/video-analyses/<uuid:analysis_id>/propose/` | `CanManageWorkspaceTasks` | `apps.ai.video_api.VideoAnalysisProposeView` |
+
+**Phạm vi thực tế.** Các permission là cửa kiểm tra đầu tiên. Dashboard giới hạn theo quyền đọc hiện hành, notification theo người nhận. Invitation theo tài khoản hoặc quyền quản trị của Profile tương ứng. Analytics áp dụng scope ở service, Editor chỉ thấy thống kê cá nhân. Chi tiết Task của Editor yêu cầu assignment hợp lệ và đã bắt đầu. Comment ghi qua quyền thảo luận, sửa nội dung chỉ bởi tác giả. Trash kiểm tra lại quyền tại service: Owner quản lý Profile, Owner/Admin quản lý Workspace, quản lý Workspace có thể quản lý Task trong phạm vi. Purge thủ công yêu cầu Profile Owner và các điều kiện bảo toàn. Các thao tác AI yêu cầu quản lý Task trong Workspace. Xem `RBAC_DESIGN.md` và service của từng view để xác định điều kiện trạng thái bổ sung.
+
+**Task độc lập.** API từ chối parent_id khi tạo/sửa và từ chối hai query parent_id, root_only (400). Đường dẫn con subtasks/ không được đăng ký (404). Không có endpoint cho Project. template_project_url là liên kết tài liệu trên chính Task.
+
+**Trạng thái.** Tạo thủ công hoặc confirm proposal tạo PENDING. Giao người phụ trách → ASSIGNED. Editor đang giữ assignment bắt đầu → WORKING. Giao lại từ WORKING → ASSIGNED, gỡ assignment từ ASSIGNED/WORKING → PENDING. Nộp Deliverable từ WORKING → REVIEW. Duyệt → COMPLETED, yêu cầu sửa → WORKING. Không có thao tác gỡ/giao lại thông thường từ REVIEW/COMPLETED. CANCELLED là giá trị model cho phép, không có endpoint cancel trong URLconf này. Xóa mềm lưu metadata riêng.
+
+**Feedback → TaskComment.** Phân tích bằng POST feedback-analysis/ chỉ trả kết quả. Quản lý chỉnh sửa rồi đưa vào ô soạn thảo. Chỉ khi nhấn Gửi bình luận, TaskCollaboration gọi collaborationApi.createComment với content; POST comments/ xác định Task và người gửi từ scope/session rồi gọi create_comment. Dữ liệu lưu ở tasks_taskcomment; thao tác phân tích và chuyển vào ô soạn không sửa Task, Deliverable hay Review.
+
 ## Dashboard overview — 2026-12-03
 
 `GET /api/v1/dashboard/` requires an active authenticated account and returns a

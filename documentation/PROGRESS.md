@@ -1,5 +1,68 @@
 # PROJECT PROGRESS
 
+## HT-UI-FINAL-ADJUSTMENT — 05/12/2026
+
+Sửa `frontend/src/styles.css`, `frontend/src/pages/tasks.tsx` và `frontend/e2e/dashboard.spec.ts`. Vitest Tổng quan/Công việc 55/55, Chromium 3/3, typecheck, lint và build đạt. Chromium kiểm tra banner căn giữa, dòng Task 80–100 px trên dữ liệu mẫu và luồng Editor bắt đầu công việc. Đã cập nhật kiểm thử 1920×960 cho chiều cao banner mới; ở 1920×1080 toàn trang vẫn nằm trong viewport. Đã dọn tài nguyên cô lập. Build có cảnh báo bundle trên 500 kB.
+
+## HT-TASKS-FILTER-LAYOUT — 05/12/2026
+
+Cập nhật `frontend/src/styles.css` và kiểm thử bố cục trong `frontend/e2e/task-ux.spec.ts`. Vitest Task và ô ngày đạt 60/60, Chromium đạt 2/2 trên môi trường cô lập. Typecheck, lint, build và kiểm tra khoảng trắng Git đạt. Build còn cảnh báo bundle trên 500 kB.
+
+## HT-UI-CONSISTENCY — 05/12/2026
+
+File triển khai frontend/src/styles.css và kiểm thử frontend/e2e/dashboard.spec.ts. Vitest liên quan đạt 58/58. Playwright đạt 3/3, gồm hai vai trò Dashboard và kiểm tra giao diện sau đăng nhập trên bảy trang. Typecheck, Biome và build thành công. Vite cảnh báo kích thước bundle trên 500 kB. Quy ước tái sử dụng ghi trong FRONTEND_GUIDE.md.
+
+## HT-ANALYTICS-COMPACT — 05/12/2026
+
+Hoàn thành thay đổi trình bày trong frontend/src/pages/analytics.tsx và analytics.css cùng kiểm thử frontend/e2e/reassign-analytics.spec.ts. Vitest Analytics 36/36, Playwright quản lý 1/1 với PostgreSQL cô lập, typecheck, lint và build đều exit 0. Vite cảnh báo bundle trên 500 kB. Tài nguyên kiểm thử đã dọn.
+
+## HT-LAYOUT-COMPACT — 05/12/2026
+
+Từ 1024 px, vùng nội dung Tổ chức, Tổng quan, Thống kê, Thông báo và Thùng rác dùng padding dọc 20 px và chiều rộng tối đa 1680 px. Giảm khoảng cách ở các thẻ tổ chức, banner, biểu đồ, danh sách, trạng thái trống và phân trang theo từng trang. Thay đổi nằm ở frontend/src/styles.css và class nhận diện danh sách trong frontend/src/pages/tenants.tsx. Sidebar và breakpoint mobile giữ nguyên.
+
+Vitest mục tiêu 59/59; typecheck, Biome, production build và git diff --check đạt. Playwright Dashboard Manager/Editor 2/2 trên môi trường cô lập qua cổng 5187 vì 5173 đang được sử dụng; đã cleanup. Ở 1920×1080 nội dung Dashboard Manager rộng 1593 px và hai panel kết thúc ở khoảng y=748 px. Mobile 390 px không tràn ngang. Bốn trang còn lại chưa được đo trực tiếp bằng Playwright.
+
+## HT-SUBTASK-CLEANUP — Development migration complete — 05/12/2026
+
+Ngày 05/12/2026 đã áp dụng duy nhất tasks.0008_remove_task_hierarchy trên PostgreSQL development hustlytasker_db (OID 16384). Migration history 48 → 49, plan rỗng. Trước rollout có 0 Task con tính cả Trash. Sau rollout tasks_task không còn parent_id hoặc FK, CHECK, index liên quan. Cả hai lần kiểm đếm đều có 35 bảng, 3 Task (2 hoạt động, 1 trong Trash).
+
+Fingerprint SHA-256 trước/sau giống nhau: 11a4392757a53e7434d02cb27d5f66885bc265d58cd032a0f15314e87164826d. Đối chiếu toàn bộ hàng trên 34 bảng ngoài django_migrations, chỉ loại cột parent_id đã kiểm tra toàn NULL. Lịch sử migration được so riêng, tăng đúng một bản ghi. Django check và smoke chỉ đọc qua Django test client đạt: health 200, Task list ẩn danh 403, route subtasks không tồn tại, ORM đọc đủ 3 Task cùng Workspace/Profile. Không còn blocker rollout.
+
+Các checkpoint dưới đây ghi nhận trạng thái tại thời điểm trước rollout.
+
+## HT-SUBTASK-CLEANUP — 04/12/2026
+
+Đã bỏ Task.parent, API subtasks/, tạo/gắn/tách Task con, parent_id trong response, bộ lọc root_only/parent_id, include_subtasks trong Analytics, duyệt cây trong Trash và liên kết cha trong AI fixture/React. Các ràng buộc về Profile/Workspace, xóa mềm, Editor Start Work và xác nhận trước khi tạo Task vẫn áp dụng. Không có model, bảng hay route Project. Các URL brief (gồm template_project_url), tiền công và estimated_hours vẫn thuộc từng Task.
+
+**Các nhóm file đã sửa** gồm backend/apps/tasks/{models,serializers,services,urls,views,analytics}.py và migration 0008, apps/common/deletion.py, apps/trash/services.py, apps/ai/{contracts,providers,validation,durable_services,openai_adapter}.py. Phía React gồm services/api/{ai,analytics,client,trash,work-management}.ts, TaskForms.tsx, pages/{analytics,task-generator}.tsx. Fixture, unit test và Playwright tương ứng được đồng bộ, cùng scripts/frontend_integration.py và ba runner kiểm tra Task đã xác nhận (ai_video_acceptance_runner.py, ai_video_multiframe_live.py, ai_video_multiframe_rehearsal.py).
+
+Development trước/sau kiểm tra chỉ đọc đều 48 migration, 3 Task, 0 Task con, 0 AIProposal. Chưa áp dụng 0008. PostgreSQL cô lập đã áp dụng toàn chuỗi và kiểm tra migration từ chối khi còn liên kết, giữ nguyên Task, assignment, deliverable và review khi schema hợp lệ. Giữ migration 0003, các test migration lịch sử và hồ sơ Evaluation 100/100. Phiên này phát sinh 0 request provider.
+
+**Kiểm thử**. Backend lần đầu 582/586, bốn fixture cũ sai giả định. Sau khi cập nhật fixture, 12/12 ca Dashboard, migration và rollback AI đạt, exit 0. Contract và adapter bằng fake transport 100/100, exit 0. Django system check và migration drift đạt trên PostgreSQL cô lập. Vitest 442/442, sau cùng 100/100 ở client AI và Analytics (có trùng phạm vi). Typecheck, Biome và Vite build đạt, exit 0. Playwright AI Generator đạt 4/4. Playwright Work Management 7/7, Feedback Analyzer 6/6 và AI MVP Groq fake 4/4, exit 0. Ca gửi bình luận xác minh POST đúng một lần, đọc lại và reload; fixture assignment kiểm tra quyền Editor được giới hạn riêng cho suite Feedback để giữ đúng tập người nhận notification. Task/Trash cuối 74/74 và parser AI cuối 45/45, exit 0. Các số liệu ở đây theo từng lần chạy, có trùng phạm vi. git diff --check đạt. Các runner đã dọn database, container và network test, kể cả tài nguyên hai lượt bị ngắt trước đó.
+
+<details>
+<summary>File theo thư mục trong diff và migration mới</summary>
+
+- `backend/apps/ai/` — `contracts.py`, `durable_services.py`, `openai_adapter.py`, `providers.py`, `test_api.py`, `test_contracts.py`, `test_durable_services.py`, `test_frontend_contract.py`, `test_groq_integration.py`, `test_live_generator.py`, `test_openai_adapter.py`, `test_video_partial_replay.py`, `validation.py`
+- `backend/apps/common/` — `deletion.py`
+- `backend/apps/tasks/` — `analytics.py`, `models.py`, `serializers.py`, `services.py`, `test_api.py`, `test_brief_migrations.py`, `test_comments.py`, `test_compensation_rbac.py`, `test_dashboard.py`, `test_hierarchy.py`, `test_identity_api.py`, `test_planning_api.py`, `test_task_brief.py`, `test_trash_access.py`, `urls.py`, `views.py`
+- `backend/apps/trash/` — `services.py`, `tests.py`
+- `documentation/` — `AI_MVP.md`, `API_DOCUMENTATION.md`, `CHANGELOG.md`, `DATABASE_SCHEMA.md`, `FRONTEND_GUIDE.md`, `HANDOVER.md`, `PROGRESS.md`, `PROJECT_ROADMAP.md`, `REQUIREMENT_STATUS.md`, `TASK_REASSIGN_ANALYTICS_V1.md`, `TRASH_V1_DESIGN.md`
+- `frontend/e2e/` — `ai-generator.spec.ts`, `ai-mvp.spec.ts`, `mvp-acceptance.spec.ts`, `task-brief.spec.ts`, `video-analysis.spec.ts`, `work-management.spec.ts`
+- `frontend/src/app/` — `session-stability.test.tsx`
+- `frontend/src/features/ai/` — `FeedbackAnalyzer.test.tsx`
+- `frontend/src/features/collaboration/` — `TaskCollaboration.test.tsx`
+- `frontend/src/features/tasks/` — `TaskAssignment.test.tsx`, `TaskForms.test.tsx`, `TaskForms.tsx`
+- `frontend/src/pages/` — `analytics.tsx`, `task-generator.test.tsx`, `task-generator.tsx`, `tasks.test.tsx`
+- `frontend/src/services/api/` — `ai.test.ts`, `ai.ts`, `analytics.ts`, `client.ts`, `trash.ts`, `work-management.test.ts`, `work-management.ts`
+- `frontend/src/test/` — `analytics-fixtures.ts`, `trash-fixtures.ts`
+- `scripts/` — `ai_video_acceptance_runner.py`, `ai_video_multiframe_live.py`, `ai_video_multiframe_rehearsal.py`, `frontend_integration.py`
+- `backend/apps/tasks/migrations/` — `0008_remove_task_hierarchy.py`
+
+</details>
+
+**Tiếp tục an toàn**. Dùng source registry và các bảng v5 trong tài liệu API/schema; rollout vật lý chỉ sau phê duyệt riêng và kiểm kê lại khóa cha. Không đổi dữ liệu để vượt qua chốt migration.
+
 ## Final practical completion — 2026-12-04
 
 Closed the AI MVP scope with a tested manual recovery path. Historical 100/100 Evaluation and the real synthesis failure are preserved. Targeted Vitest 101/101, browser 3/3, lint and build passed. No new live dispatches. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)

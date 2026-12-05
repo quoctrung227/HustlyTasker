@@ -24,7 +24,7 @@ const apiTasks = `/api/v1/profiles/${profileId}/workspaces/${workspaceId}/tasks/
 const taskBase = `/profiles/${profileId}/workspaces/${workspaceId}/tasks`
 const taskTitle = 'MVP acceptance task Integration'
 type Role = 'manager' | 'editor' | 'viewer'
-type Task = { id: string; parent_id: string | null; status: string; priority: string; deadline: string | null; can_start: boolean; can_submit: boolean; active_assignment: { profile_membership_id: string } | null }
+type Task = { id: string; status: string; priority: string; deadline: string | null; can_start: boolean; can_submit: boolean; active_assignment: { profile_membership_id: string } | null }
 type Deliverable = { id: string; revision: number; can_approve: boolean; can_request_changes: boolean }
 type Notification = { id: string; task_id: string; event_type: string; is_read: boolean }
 
@@ -111,7 +111,7 @@ test('MVP acceptance: one UI-created Task passes assignment, execution, revision
   const task = await created.json() as Task
   expect(task.status).toBe('PENDING')
   expect(task.priority).toBe('HIGH')
-  expect(task.parent_id).toBeNull()
+  expect(task).not.toHaveProperty('parent_id')
   await expect(dialog).not.toBeVisible()
   await page.getByRole('link', { name: taskTitle, exact: true }).click()
   await expect(page).toHaveURL(`${taskBase}/${task.id}`)
@@ -120,7 +120,7 @@ test('MVP acceptance: one UI-created Task passes assignment, execution, revision
   // readable; this is preservation readback, not a newly created UI Subtask.
   await expect(page.getByRole('button', { name: 'Tạo công việc con', exact: true })).toHaveCount(0)
   const child = await getTask(page, fixtureId('task_child'))
-  expect(child.parent_id).toBe(fixtureId('task_root'))
+  expect(child).not.toHaveProperty('parent_id')
   await page.goto(`${taskBase}/${child.id}`)
   await expect(page.getByRole('navigation', { name: 'Phân cấp công việc', exact: true })).toHaveCount(0)
   await page.goto(`${taskBase}/${task.id}`)

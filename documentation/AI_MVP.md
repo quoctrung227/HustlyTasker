@@ -1,5 +1,9 @@
 # HT-AI-MVP
 
+## Phạm vi Task cho SRS/HLD v5 — 04/12/2026
+
+Generator văn bản, video, tạo thủ công và fixture chỉ tạo Task độc lập. Trong hợp đồng ai.task-plan.v1, parent_ref chỉ nhận null. Giữ mã fixture task-tree-v1 để các định danh lịch sử vẫn đọc được. Xác nhận qua create_task trong transaction hiện hành. Feedback Analyzer chỉ chuẩn bị nội dung, quản lý bấm gửi mới ghi TaskComment. Không thay đổi prompt, provider, model hay Evaluation 100/100 Owner-reviewed.
+
 ## Final practical completion — 2026-12-04
 
 **Hoàn tất phạm vi MVP theo quyết định Owner.** Quản lý có thể bỏ nhận xét sai của một khung tĩnh, sửa bản nháp AI hợp lệ và xác nhận Task, hoặc chọn **Tạo công việc thủ công** ngay trong màn hình Video. Form thủ công mang theo brief và các quan sát trực tiếp đang chọn kèm frame ID khi phân tích còn hiệu lực. Với kết quả một phần, việc dùng bằng chứng cần chấp thuận partial. Khi thiếu bằng chứng, mô tả ghi rõ điều đó và cho phép nhập brief. Người dùng kiểm tra lại tiêu đề và mô tả rồi bấm **Tạo công việc** để lưu vào đúng Workspace.

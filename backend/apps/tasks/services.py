@@ -176,7 +176,6 @@ def create_task(
     description=None,
     priority=Task.Priority.MEDIUM,
     deadline=None,
-    parent_id=None,
     raw_video_url=None,
     reference_video_url=None,
     template_project_url=None,
@@ -191,13 +190,8 @@ def create_task(
     )
     _require_manager(context)
 
-    parent = None
-    if parent_id is not None:
-        parent = _lock_task(workspace=workspace, task_id=parent_id)
-
     task = Task(
         workspace=workspace,
-        parent=parent,
         title=(title or "").strip(),
         description=description,
         status=Task.Status.PENDING,
@@ -223,7 +217,6 @@ def create_task(
         metadata={
             "status": task.status,
             "priority": task.priority,
-            "parent_id": str(task.parent_id) if task.parent_id else None,
         },
     )
     return task
@@ -240,7 +233,6 @@ def update_task(
     description=_UNSET,
     priority=_UNSET,
     deadline=_UNSET,
-    parent_id=_UNSET,
     raw_video_url=_UNSET,
     reference_video_url=_UNSET,
     template_project_url=_UNSET,
@@ -256,16 +248,6 @@ def update_task(
     task = _lock_task(workspace=workspace, task_id=task_id)
 
     changed_fields = []
-    previous_parent_id = task.parent_id
-    if parent_id is not _UNSET:
-        # Resolve before validation through the locked Workspace scope, so
-        # foreign, malformed and nonexistent parents share the same 404.
-        parent = None if parent_id is None else _lock_task(
-            workspace=workspace, task_id=parent_id,
-        )
-        if task.parent_id != (parent.id if parent else None):
-            task.parent = parent
-            changed_fields.append("parent")
     if title is not _UNSET:
         normalized_title = (title or "").strip()
         if task.title != normalized_title:
@@ -310,10 +292,6 @@ def update_task(
         workspace_id=workspace.id,
         metadata={
             "changed_fields": changed_fields,
-            **({
-                "parent_id_before": str(previous_parent_id) if previous_parent_id else None,
-                "parent_id_after": str(task.parent_id) if task.parent_id else None,
-            } if "parent" in changed_fields else {}),
         },
     )
     return task

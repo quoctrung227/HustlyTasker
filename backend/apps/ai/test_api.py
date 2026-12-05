@@ -336,16 +336,13 @@ class DurableProposalApiTests(APITestCase):
         second = self.generate(key=key, scenario_id="task-tree-v1")
         self.assertEqual(second.status_code, 409)
 
-    def test_confirm_creates_root_and_subtask_with_server_owned_status(self):
+    def test_confirm_creates_independent_tasks_with_server_owned_status(self):
         proposal = self.generate().data
         payload = deepcopy(proposal["payload"])
-        payload["tasks"].append(node("item_2", "item_1"))
+        payload["tasks"].append(node("item_2"))
         result = self.confirm(proposal, payload=payload)
         self.assertEqual(result.status_code, 201)
         self.assertEqual(Task.objects.count(), 2)
-        roots = Task.objects.filter(parent_id=None)
-        self.assertEqual(roots.count(), 1)
-        self.assertEqual(Task.objects.exclude(parent_id=None).get().parent_id, roots.get().pk)
         self.assertEqual(set(Task.objects.values_list("status", flat=True)), {Task.Status.PENDING})
         self.assertEqual(set(Task.objects.values_list("created_by_id", flat=True)), {self.owner.pk})
         self.assertEqual(TaskAssignment.objects.count(), 0)

@@ -125,7 +125,6 @@ function safeFieldErrors(payload: unknown): Record<string, string> {
     template_project_url: 'Liên kết tệp dự án mẫu phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
     script_url: 'Liên kết kịch bản phải là URL http:// hoặc https:// hợp lệ, tối đa 2.048 ký tự.',
     estimated_compensation_vnd: 'Tiền công dự kiến phải là số nguyên VNĐ không âm, tối đa 999.999.999.999.999.999.',
-    parent_id: 'Quan hệ cha/con phải cùng không gian, không có vòng lặp và tối đa 3 cấp con.',
     target_profile_membership_id: 'Thành viên này chưa đủ điều kiện cho thao tác. Hãy tải lại danh sách và chọn thành viên hợp lệ.',
     reason: 'Lý do phải tối đa 4.000 ký tự Unicode hợp lệ, không chứa ký tự NUL.',
     expected_assignment_id: 'Phân công đã thay đổi. Hãy tải lại công việc trước khi tiếp tục.',
@@ -146,8 +145,6 @@ function safeFieldErrors(payload: unknown): Record<string, string> {
   for (const [field, message] of Object.entries(managementFields)) {
     if (field in payload) fields[field] = message
   }
-  // Django model validation uses `parent`; the API input control is parent_id.
-  if ('parent' in payload) fields.parent_id = managementFields.parent_id ?? ''
   return fields
 }
 

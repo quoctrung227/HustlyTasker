@@ -6,7 +6,7 @@ import { ApiError } from '../../services/api/client'
 import type { Task, WorkspaceMember } from '../../services/api/work-management'
 import { formatLocalDeadline, parseLocalDeadline, TaskAssign, TaskCreate, TaskEdit, TaskStart } from './TaskForms'
 
-const task: Task = { id: 'task-a', workspace_id: 'workspace-a', parent_id: null, title: 'Công việc hiện tại', description: null,
+const task: Task = { id: 'task-a', workspace_id: 'workspace-a', title: 'Công việc hiện tại', description: null,
   status: 'PENDING', priority: 'MEDIUM', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' }
 const member = (id: string, role: WorkspaceMember['role'] = 'MEMBER', is_active = true): WorkspaceMember => ({ id: `row-${id}`, profile_membership_id: id, role, is_active, display_label: `Tên ${id}`, is_assignable: role === 'MEMBER' && is_active, joined_at: task.created_at, updated_at: task.updated_at })
 const showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')

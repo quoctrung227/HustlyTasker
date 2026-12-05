@@ -1,8 +1,18 @@
 # HustlyTasker frontend guide
 
+## HT-UI-CONSISTENCY — 05/12/2026
+
+Trong AppLayout, topbar nằm trong luồng bố cục, sticky ở mép trên, cao 66 px. Khoảng chừa khi cuộn là 74 px cho liên kết neo và phần tử nhận focus. Vùng nội dung có padding 24 px trên desktop, 16 px trên điện thoại. Tiêu đề trang 28–30 px, tiêu đề section 20–22 px, tiêu đề card 16–18 px. Nội dung dùng 14–15 px, chú thích 12–13 px. Component dùng chung có padding card 18 px, khoảng cách khối 16–18 px và chiều cao tối thiểu 40 px cho điều khiển một dòng. Ô nhập trên điện thoại dùng chữ 16 px để dễ đọc. Textarea và khối có nội dung dài được phép tăng chiều cao.
+
 ## HT-DASHBOARD — Compact workspace overview
 
-The Dashboard shows the greeting and Vietnam date, compact brand banner,
+At widths of 1024 px and above, the Dashboard brand banner is at least 224 px
+tall with its message vertically centered. Smaller screens use content height.
+On the Tasks page, desktop rows start at 80 px and can grow for long titles
+or assignee names. The description preview uses a single line with an ellipsis.
+The Editor preview exposes only its existing permitted fields and start action.
+
+The Dashboard shows the greeting and Vietnam date, brand banner,
 organization shortcuts, four indicators and the attention/activity panels in
 that order. The indicator links filter the three-row attention preview and focus
 its heading. Each Task link opens its authorized Workspace list with the
@@ -384,8 +394,7 @@ existing Task list's UTC deadline filters; analytics labels Asia/Ho_Chi_Minh.
 
 Layout retains the existing teal/neutral tokens: filters, six KPI, financial
 surface, status donut/monthly approval line and searchable/sortable paginated
-employee table/detail. Stored subtasks are included in backend counts even though
-ordinary Task UI hides them. KPI/status distribution use Tasks created in the
+employee table/detail. Each Task is counted independently in its Workspace. KPI/status distribution use Tasks created in the
 period; approval trend/value use approvals occurring in the period, including
 older Tasks. Overdue and unassigned are overlapping indicators, not donut slices.
 Empty/future periods show real zero counts rather than sample data.

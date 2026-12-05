@@ -30,7 +30,7 @@ export function ProfilesPage() {
   const query = useQuery({ queryKey: queryKeys.profiles(page), queryFn: ({ signal }) => tenantApi.profiles(page, signal) })
   return <><PageHeader eyebrow="NHÓM CỦA BẠN" title="Tổ chức" description="Những người cùng mục tiêu. Những không gian cùng làm việc." action={query.isSuccess && query.data.count > 0 ? <Link className="button button--primary" to="/profiles/new">Tạo tổ chức</Link> : undefined} />
     <p><Link className="text-link" to="/invitations">Lời mời tổ chức của tôi</Link></p>
-    <div className="list-toolbar"><p>{query.data ? <><strong>{query.data.count}</strong> tổ chức bạn có thể truy cập</> : 'Danh sách tổ chức'}</p><span className="subtle-label"><ShieldLabel />Chỉ dữ liệu được cấp quyền</span></div>
+    <div className="list-toolbar profiles-toolbar"><p>{query.data ? <><strong>{query.data.count}</strong> tổ chức bạn có thể truy cập</> : 'Danh sách tổ chức'}</p><span className="subtle-label"><ShieldLabel />Chỉ dữ liệu được cấp quyền</span></div>
     {query.isPending ? <PageSkeleton label="Đang tải tổ chức…" /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : query.data.count === 0 ? <ProfileOnboarding /> : query.data.results.length === 0 ? <EmptyState title="Trang này không có tổ chức" description="Quay lại trang trước để xem các tổ chức bạn có quyền truy cập." action={<Link className="button button--secondary" to="/profiles">Về trang đầu</Link>} /> : <><div className="profile-grid">{query.data.results.map((profile) => <ProfileCard key={profile.id} profile={profile} />)}</div><Pagination page={page} count={query.data.count} onPageChange={setPage} /></>}
   </>
 }

@@ -10,7 +10,6 @@ from .views import (
     TaskListView,
     TaskStartView,
     TaskUnassignView,
-    TaskSubtaskListView,
 )
 
 
@@ -50,11 +49,6 @@ urlpatterns = [
         f"{_workspace_prefix}<str:task_id>/unassign/",
         TaskUnassignView.as_view(),
         name="task-unassign",
-    ),
-    path(
-        f"{_workspace_prefix}<str:task_id>/subtasks/",
-        TaskSubtaskListView.as_view(),
-        name="task-subtask-list",
     ),
     path(
         f"{_workspace_prefix}<str:task_id>/start/",

@@ -31,7 +31,7 @@ const stamp = '2026-11-02T06:00:00Z'
 const user: User = { id: userId, email: 'synthetic-analyzer@example.test', username: 'synthetic-analyzer', first_name: '', last_name: '', created_at: stamp, email_verified: false }
 const available: AiAvailability = { contract_version: 'ai.v1', enabled: true, mode: 'fixture_demo', generated_by_ai: false,
   scenarios: [{ id: 'subtitle-check-v1', label: 'Mẫu phụ đề', brief: 'Mẫu giả lập.' }, { id: 'task-tree-v1', label: 'Mẫu cây', brief: 'Mẫu giả lập.' }],
-  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 3, max_request_bytes: 32768 } }
+  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 0, max_request_bytes: 32768 } }
 const review: Review = { id: reviewId, comment: 'Phản hồi đánh giá synthetic.', status: 'REQUEST_CHANGE', reviewer_profile_membership_id: null, created_at: stamp, updated_at: stamp }
 const deliverable: Deliverable = { id: otherId, task_id: taskId, revision: 1, file_url: 'https://example.test/synthetic', status: 'REJECTED', uploaded_by_profile_membership_id: null, can_approve: false, can_request_changes: false,
   review, created_at: stamp, updated_at: stamp }
@@ -62,7 +62,7 @@ function Harness({ allowed = true, withComposer = false }: { allowed?: boolean; 
   const auth = useAuth()
   const [scope, setScope] = useState({ profileId, workspaceId, taskId })
   const composer = useRef<CommentComposerHandle>(null)
-  const task: Task = { id: scope.taskId, workspace_id: scope.workspaceId, parent_id: null, title: 'Công việc thử nghiệm', description: null,
+  const task: Task = { id: scope.taskId, workspace_id: scope.workspaceId, title: 'Công việc thử nghiệm', description: null,
     priority: 'MEDIUM', status: 'WORKING', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: stamp, updated_at: stamp }
   if (auth.status !== 'authenticated' || !auth.user) return <p>Phiên chưa đăng nhập</p>
   return <><button type="button" onClick={() => setScope((current) => ({ ...current, taskId: otherId }))}>Đổi công việc thử nghiệm</button>

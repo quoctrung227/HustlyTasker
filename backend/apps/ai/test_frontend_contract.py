@@ -200,7 +200,7 @@ class FixtureFrontendContractTests(APITestCase):
         self.assertEqual((ai["contract_version"], ai["enabled"], ai["mode"], ai["generated_by_ai"]),
                          ("ai.v1", True, "fixture_demo", False))
         self.assertEqual(ai["limits"], {"max_brief_chars": 6000, "max_tasks": 20,
-                                        "max_depth": 3, "max_request_bytes": 32768})
+                                        "max_depth": 0, "max_request_bytes": 32768})
         self.assertEqual({item["id"] for item in ai["scenarios"]}, {"subtitle-check-v1", "task-tree-v1"})
         for scenario in ai["scenarios"]:
             self.assertEqual(set(scenario), {"id", "label", "brief"})

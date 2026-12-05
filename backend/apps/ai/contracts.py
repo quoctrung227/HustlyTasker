@@ -11,7 +11,7 @@ from uuid import UUID
 
 
 PRIORITIES = ("LOW", "MEDIUM", "HIGH", "URGENT")
-MAX_HIERARCHY_DEPTH = 3
+MAX_HIERARCHY_DEPTH = 0
 TASK_PLAN_VERSION = "ai.task-plan.v1"
 FEEDBACK_VERSION = "ai.feedback.v1"
 ISSUE_CATEGORIES = ("CLARITY", "TECHNICAL", "CONTENT", "PROCESS", "OTHER")
@@ -89,7 +89,7 @@ class FeedbackInput:
 @dataclass(frozen=True, slots=True)
 class TaskNode:
     local_ref: str
-    parent_ref: str | None
+    parent_ref: None
     title: str = field(repr=False)
     description: str = field(repr=False)
     priority: str

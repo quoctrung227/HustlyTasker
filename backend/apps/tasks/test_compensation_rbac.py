@@ -63,7 +63,7 @@ class TaskCompensationRbacTests(APITestCase):
             estimated_compensation_vnd=AMOUNT, script_url="https://example.test/script",
         )
         cls.child = Task.objects.create(
-            workspace=cls.workspace, created_by=cls.owner, parent=cls.task, title="Independent child pay",
+            workspace=cls.workspace, created_by=cls.owner, title="Independent child pay",
             estimated_compensation_vnd="123456",
         )
         cls.sibling_task = Task.objects.create(workspace=cls.sibling, created_by=cls.owner, title="Sibling pay", estimated_compensation_vnd=AMOUNT)
@@ -143,11 +143,8 @@ class TaskCompensationRbacTests(APITestCase):
     def test_assignment_is_specific_to_each_task_not_parent_or_sibling(self):
         self.login(self.assignee)
         self.assertEqual(self.client.get(self.url(self.child)).status_code, 404)
-        children = self.client.get(self.url(self.task, route="task-subtask-list"))
-        self.assertEqual(children.status_code, 200)
-        self.assertEqual(children.data["results"], [])
         self.login(self.manager)
-        self.assertEqual(self.client.get(self.url(self.task, route="task-subtask-list")).data["results"][0]["estimated_compensation_vnd"], "123456")
+        self.assertEqual(self.client.get(self.url(self.child)).data["estimated_compensation_vnd"], "123456")
 
     def test_historical_assignment_does_not_grant_visibility_or_multiply_pay(self):
         TaskAssignment.objects.filter(pk=self.assignment.pk).update(is_active=False)

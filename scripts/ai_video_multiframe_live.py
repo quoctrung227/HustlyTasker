@@ -430,7 +430,7 @@ def confirm(client, scope, proposal, guard, evidence):
     task = Task.objects.get()
     detail = reverse("tasks:task-detail", kwargs={**scope, "task_id": task.pk})
     reread = expect(client.get(detail), 200, "TASK_READBACK")
-    require(task.parent_id is None and task.estimated_hours == Decimal("3.25") and task.status == Task.Status.PENDING
+    require(task.estimated_hours == Decimal("3.25") and task.status == Task.Status.PENDING
             and task.deadline == datetime.fromisoformat(DEADLINE) and not TaskAssignment.objects.exists()
             and not any(model._meta.model_name == "project" and model._default_manager.exists()
                         for model in apps.get_models())

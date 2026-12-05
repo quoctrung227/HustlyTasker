@@ -110,15 +110,13 @@ class DashboardApiTests(APITestCase):
 
     def test_rollback_of_access_after_reassignment_and_effective_soft_deletion(self):
         transferred = self.make_task(self.editor, "Transferred", assigned=self.actor)
-        assigned = self.make_task(self.editor, "Working child", status="WORKING", assigned=self.actor)
-        root = self.make_task(self.editor, "Deleted parent", status="PENDING")
-        Task.objects.filter(pk=assigned.pk).update(parent_id=root.pk)
+        assigned = self.make_task(self.editor, "Working task", status="WORKING", assigned=self.actor)
         self.assertEqual(self.summary()["counts"]["working"], 1)
         TaskAssignment.objects.filter(task=transferred, is_active=True).update(is_active=False)
         TaskAssignment.objects.create(task=transferred, user=self.peer)
-        Task.objects.filter(pk=root.pk).update(deleted_at=NOW, deleted_by=self.owner, purge_after=NOW + timedelta(days=30))
+        Task.objects.filter(pk=assigned.pk).update(deleted_at=NOW, deleted_by=self.owner, purge_after=NOW + timedelta(days=30))
         self.assertEqual(self.summary()["counts"], {"to_start": 0, "working": 0, "due_soon": 0})
-        Task.objects.filter(pk=root.pk).update(deleted_at=None, deleted_by=None, purge_after=None)
+        Task.objects.filter(pk=assigned.pk).update(deleted_at=None, deleted_by=None, purge_after=None)
         self.assertEqual(self.summary()["counts"]["working"], 1)
         WorkspaceMember.objects.filter(workspace=self.editor, user=self.actor).update(is_active=False)
         self.assertEqual(self.summary()["counts"]["working"], 0)

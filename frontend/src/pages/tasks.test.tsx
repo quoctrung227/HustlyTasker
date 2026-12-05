@@ -45,7 +45,7 @@ const otherWorkspaceId = '00000000-0000-4000-8000-000000000212'
 const created = '2026-10-26T00:00:00Z'
 const profile: Profile = { id: profileId, name: 'Nhóm có quyền đọc', status: 'ACTIVE', created_at: created, updated_at: created }
 const workspace: Workspace = { id: workspaceId, profile_id: profileId, name: 'Không gian tháng mười', description: 'Mô tả được cấp quyền', period: '2026-10-01', status: 'ACTIVE', created_at: created, updated_at: created }
-const task: Task = { id: taskId, workspace_id: workspaceId, parent_id: null, title: 'Thiết kế lịch nhóm', description: 'Nội dung trong phạm vi', status: 'PENDING', priority: 'HIGH', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: created, updated_at: created }
+const task: Task = { id: taskId, workspace_id: workspaceId, title: 'Thiết kế lịch nhóm', description: 'Nội dung trong phạm vi', status: 'PENDING', priority: 'HIGH', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: created, updated_at: created }
 const assignedPreview: TaskPreview = { id: taskId, workspace_id: workspaceId, title: task.title, status: 'ASSIGNED', priority: 'HIGH', deadline: null, active_assignment: { display_name: 'Editor thử nghiệm' }, can_view_details: false, can_start: true }
 const deniedCapabilities: WorkCapabilities = { createWorkspace: false, manageWorkspace: false, manageTasks: false, manageLifecycle: false }
 const managerCapabilities: WorkCapabilities = { createWorkspace: true, manageWorkspace: true, manageTasks: true, manageLifecycle: true }
@@ -80,7 +80,6 @@ beforeEach(() => {
   vi.spyOn(workApi, 'capabilities').mockResolvedValue(deniedCapabilities)
   vi.spyOn(workApi, 'tasks').mockResolvedValue(page([task]))
   vi.spyOn(workApi, 'task').mockResolvedValue(task)
-  vi.spyOn(workApi, 'subtasks').mockResolvedValue(page([]))
   vi.spyOn(workApi, 'members').mockResolvedValue(page([]))
   vi.spyOn(workApi, 'startTask').mockResolvedValue({ ...task, status: 'WORKING', can_start: false })
 })
@@ -317,43 +316,12 @@ describe('Task access and tenant cache boundaries', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Nội dung không khả dụng.')
     expect(screen.queryByText(task.title)).not.toBeInTheDocument()
     expect(screen.queryByText(task.description || '')).not.toBeInTheDocument()
-    expect(workApi.subtasks).not.toHaveBeenCalled()
-  })
-})
-
-describe('existing hierarchy data without ordinary hierarchy controls', () => {
-  it('keeps an existing child detail readable without fetching ancestors or rendering child controls', async () => {
-    vi.mocked(workApi.capabilities).mockResolvedValue(managerCapabilities)
-    const parents = [0, 1, 2].map((n) => `00000000-0000-4000-8000-00000000030${n}`)
-    vi.mocked(workApi.task).mockImplementation(async (_pid, _wid, id) => {
-      if (id === taskId) return { ...task, parent_id: parents[0] ?? null }
-      const index = parents.indexOf(id)
-      return { ...task, id, title: `Cấp tổ tiên ${index}`, parent_id: parents[index + 1] ?? null }
-    })
-    renderPage(`${base}/${taskId}`)
-    expect(await screen.findByRole('heading', { name: task.title })).toBeVisible()
-    expect(screen.queryByRole('navigation', { name: 'Phân cấp công việc' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Công việc con' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tạo công việc con' })).not.toBeInTheDocument()
-    expect(workApi.task).toHaveBeenCalledOnce()
-    expect(workApi.subtasks).not.toHaveBeenCalled()
-  })
-
-  it('does not interpret or rewrite a historical parent relation in the ordinary detail UI', async () => {
-    vi.mocked(workApi.capabilities).mockResolvedValue(managerCapabilities)
-    vi.mocked(workApi.task).mockResolvedValue({ ...task, parent_id: taskId })
-    renderPage(`${base}/${taskId}`)
-    expect(await screen.findByRole('heading', { name: task.title })).toBeVisible()
-    expect(screen.queryByText('Chưa thể xác minh đầy đủ phân cấp.')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tạo công việc con' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Invalid hierarchy')).not.toBeInTheDocument()
-    expect(workApi.task).toHaveBeenCalledOnce()
   })
 })
 
 describe('ordinary Task list preserves historical records', () => {
   it('lists roots and children without hierarchy controls or root-only filtering', async () => {
-    const child = { ...task, id: otherProfileId, parent_id: taskId, title: 'Công việc cũ vẫn hiển thị' }
+    const child = { ...task, id: otherProfileId, title: 'Công việc cũ vẫn hiển thị' }
     vi.mocked(workApi.tasks).mockResolvedValue(page([task, child]))
     renderPage(`${base}?root_only=true&parent_id=${taskId}`)
     expect(await screen.findByRole('link', { name: child.title })).toBeVisible()

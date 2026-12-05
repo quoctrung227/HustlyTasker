@@ -6,7 +6,7 @@ import type { Task, WorkspaceMember } from '../../services/api/work-management'
 import { TaskAssign } from './TaskAssignment'
 
 const timestamp = '2026-11-10T04:05:06.123456Z'
-const task: Task = { id: 'task', workspace_id: 'workspace', parent_id: null, title: 'Task đang làm', description: null, status: 'WORKING', priority: 'MEDIUM', deadline: null, can_start: false, can_submit: false, can_assign: true, can_unassign: true,
+const task: Task = { id: 'task', workspace_id: 'workspace', title: 'Task đang làm', description: null, status: 'WORKING', priority: 'MEDIUM', deadline: null, can_start: false, can_submit: false, can_assign: true, can_unassign: true,
   active_assignment: { id: 'assignment-a', profile_membership_id: 'member-a', display_name: 'Nguyễn Editor A', assigned_at: timestamp }, created_at: timestamp, updated_at: timestamp }
 const member = (id: string): WorkspaceMember => ({ id, profile_membership_id: id, role: 'MEMBER', is_active: true, is_assignable: true, display_label: id === 'member-a' ? 'Nguyễn Editor A' : 'Editor B', joined_at: timestamp, updated_at: timestamp })
 const originalShow = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal'), originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')

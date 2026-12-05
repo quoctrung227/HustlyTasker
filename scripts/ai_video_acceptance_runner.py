@@ -470,7 +470,7 @@ def confirm_draft(actor, scope, payload, proposal, guard, evidence):
     task_detail = reverse("tasks:task-detail", kwargs={**scope, "task_id": row.pk})
     reread = expect(actor.get(task_detail), 200, "SAVED_TASK_DETAIL")
     require(row.estimated_hours == Decimal("3.25") and reread["estimated_hours"] == "3.25"
-            and row.deadline == datetime.fromisoformat(DEADLINE) and row.parent_id is None
+            and row.deadline == datetime.fromisoformat(DEADLINE)
             and row.status == Task.Status.PENDING and not TaskAssignment.objects.exists(),
             "CONFIRMED_TASK_DATA")
     expect(actor.post(confirm, confirmations, format="json", HTTP_IDEMPOTENCY_KEY=key), 200, "CONFIRM_REPLAY")

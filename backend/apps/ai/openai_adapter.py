@@ -124,7 +124,7 @@ def _task_schema(limits):
     ref = {"type": "string", "pattern": "^item_[1-9][0-9]{0,2}$"}
     node = _object({
         "local_ref": ref,
-        "parent_ref": {"anyOf": [ref.copy(), {"type": "null"}]},
+        "parent_ref": {"type": "null"},
         "title": _string(255, required=True), "description": _string(2000),
         "priority": {"type": "string", "enum": list(PRIORITIES)},
         "proposed_deadline": {"anyOf": [

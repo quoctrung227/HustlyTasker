@@ -7,7 +7,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, connection, models, transaction
-from django.db.models import F, Q, Value
+from django.db.models import Q, Value
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -45,7 +45,7 @@ def resolve_entry(kind, object_id):
         raise TenantAccessNotFound()
     query = model.objects.select_related("deleted_by")
     if model is Task:
-        query = query.select_related("workspace__profile", "parent", "parent__parent", "parent__parent__parent")
+        query = query.select_related("workspace__profile")
     elif model is Workspace:
         query = query.select_related("profile")
     try:
@@ -65,18 +65,7 @@ def _parent_deleted(obj):
         return True
     if isinstance(obj, Workspace):
         return False
-    if workspace.deleted_at is not None:
-        return True
-    parent = obj.parent
-    seen = {obj.pk}
-    for _ in range(Task.MAX_HIERARCHY_DEPTH):
-        if parent is None:
-            return False
-        if parent.pk in seen or parent.workspace_id != obj.workspace_id or parent.deleted_at is not None:
-            return True
-        seen.add(parent.pk)
-        parent = parent.parent
-    return parent is not None
+    return workspace.deleted_at is not None
 
 
 def _parent_archived(obj):
@@ -98,24 +87,10 @@ def _restore_blocker(obj, now):
     return None
 
 
-def _subtree(task):
-    seen = {task.pk}
-    frontier = {task.pk}
-    for _ in range(Task.MAX_HIERARCHY_DEPTH + 1):
-        rows = list(Task.objects.filter(parent_id__in=frontier).values_list("id", "workspace_id"))
-        if not rows:
-            return seen
-        if any(pk in seen or ws != task.workspace_id for pk, ws in rows):
-            raise TrashConflict("UNKNOWN_REFERENCE", "Cây công việc có liên kết không hợp lệ; cần kiểm tra riêng.")
-        frontier = {pk for pk, _ in rows}
-        seen.update(frontier)
-    raise TrashConflict("UNKNOWN_REFERENCE", "Cây công việc vượt giới hạn phân cấp; cần kiểm tra riêng.")
-
-
 def _scope(obj):
     profile_ids = {obj.pk} if isinstance(obj, Profile) else set()
     workspace_ids = set(Workspace.objects.filter(profile_id=obj.pk).values_list("pk", flat=True)) if profile_ids else ({obj.pk} if isinstance(obj, Workspace) else set())
-    task_ids = _subtree(obj) if isinstance(obj, Task) else set(Task.objects.filter(workspace_id__in=workspace_ids).values_list("pk", flat=True))
+    task_ids = {obj.pk} if isinstance(obj, Task) else set(Task.objects.filter(workspace_id__in=workspace_ids).values_list("pk", flat=True))
     delivered = set(Deliverable.objects.filter(task_id__in=task_ids).values_list("pk", flat=True))
     invitations = set(ProfileInvitation.objects.filter(profile_id__in=profile_ids).values_list("pk", flat=True))
     notification_q = Q(task_id__in=task_ids) | Q(workspace_id__in=workspace_ids) | Q(profile_id__in=profile_ids)
@@ -268,10 +243,7 @@ def purge_blockers(obj, *, scope=None, now=None, automatic=False, check_referenc
         evaluate_disabled or "PURGE_DISABLED" not in blocked_codes
     )
     if check_references and can_check:
-        cross_workspace_parent = Task.objects.filter(
-            pk__in=plans[Task], parent__isnull=False,
-        ).exclude(workspace_id=F("parent__workspace_id")).exists()
-        if cross_workspace_parent or _foreign_reference(scope):
+        if _foreign_reference(scope):
             blockers.append(_block("UNKNOWN_REFERENCE", "Còn tham chiếu ngoài phạm vi xóa hoặc ràng buộc chưa xử lý an toàn."))
     return blockers
 
@@ -309,7 +281,6 @@ def item_data(obj, actor):
         "title": obj.title if isinstance(obj, Task) else obj.name,
         "profile_id": str(profile_id),
         "workspace_id": str(workspace_id) if workspace_id else None,
-        "parent_id": str(obj.parent_id) if isinstance(obj, Task) and obj.parent_id else None,
         "deleted_by": {"display_name": name}, "deleted_at": obj.deleted_at,
         "purge_after": obj.purge_after, "days_remaining": max(0, ceil((obj.purge_after-now).total_seconds()/86400)) if obj.purge_after else 0,
         "parent_deleted": _parent_deleted(obj), "affected_counts": counts,

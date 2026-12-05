@@ -195,7 +195,7 @@ class VideoPartialReplayTests(VideoData, APITestCase):
         })
         detail = self.client.get(detail_url)
         self.assertEqual((detail.status_code, detail.data["estimated_hours"]), (200, "3.25"))
-        self.assertEqual((task.estimated_hours, task.status, task.parent_id), (Decimal("3.25"), "PENDING", None))
+        self.assertEqual((task.estimated_hours, task.status), (Decimal("3.25"), "PENDING"))
         self.assertFalse(TaskAssignment.objects.exists())
         for model in apps.get_models():
             if model._meta.model_name in ("project", "subtask"):
@@ -420,7 +420,6 @@ class VideoPartialReplayTests(VideoData, APITestCase):
         task = Task.objects.get()
         self.assertEqual(task.estimated_hours, Decimal("3.25"))
         self.assertEqual(self.client.get(self.task_url(task.pk)).data["estimated_hours"], "3.25")
-        self.assertIsNone(task.parent_id)
         self.assertFalse(TaskAssignment.objects.exists())
         self.assertEqual(self.send.call_count, 4)
 

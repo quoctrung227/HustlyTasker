@@ -1,5 +1,9 @@
 # HT-TRASH-V1 — deletion, retention and purge design
 
+## Phạm vi Task sau HT-SUBTASK-CLEANUP — 04/12/2026
+
+Một Task chỉ thuộc Workspace. Restore và purge giải quyết các phụ thuộc của chính Task theo bảng bên dưới. parent_deleted trong API mô tả trạng thái Workspace/Profile chứa đối tượng. Chính sách giữ 30 ngày, quyền Owner, blocker lịch sử tài chính, AuditLog và tệp gốc tiếp tục áp dụng.
+
 ## Current retention policy — Owner-approved 2026-12-03
 
 The 30-day window starts at explicit soft deletion. A manager with restore
@@ -128,8 +132,7 @@ may later be NULL through SET_NULL. A partial deadline index supports due scans.
 No existing applied migration is edited. Existing `status`/archive policy remains.
 
 Only the explicitly deleted aggregate is stamped/listed in Trash. Descendant
-availability is computed from Profile → Workspace → Task ancestor deletion,
-including the existing bounded Task hierarchy. Children deleted independently
+availability follows Profile → Workspace → Task. Task deletion affects only that Task and its scoped dependencies. Children deleted independently
 retain their own timestamps. Restore clears only the target's deletion metadata;
 it never rewrites child flags, business status, assignments or membership activity.
 Restore requires current management authority, a live parent and `now < purge_after`.
@@ -159,7 +162,7 @@ optional authorized `profile_id`, positive page and fixed20-row pagination.
 Only explicit deletion entries are returned. Item contract:
 
 ```text
-id, object_type, title, profile_id, workspace_id|null, parent_id|null,
+id, object_type, title, profile_id, workspace_id|null,
 deleted_by:{display_name}, deleted_at, purge_after, days_remaining,
 parent_deleted, affected_counts, can_restore, can_purge,
 restore_blocker:string|null, purge_blockers:[{code,message}]
@@ -181,7 +184,7 @@ Before every mutation recheck current role/lifecycle/deletion state under locks.
 |---|---|---|
 | Profile | Hide whole descendant scope; retain archive status | Delete only after all scoped dependencies resolved; never global User |
 | Workspace → Profile PROTECT; owner User PROTECT | Hide descendant Tasks, retain members/period | Explicit bounded cleanup; unresolved AI/financial references block |
-| Task → Workspace CASCADE; parent Task PROTECT; creator User PROTECT | Retain state and all child rows | Delete complete planned subtree in one bounded bulk statement; unplanned referencing children/cross-scope dependencies block; surviving parents are not deleted; database FK checks enforce closure |
+| Task → Workspace CASCADE; creator User PROTECT | Keep status, assignments and workflow history | Scope is the selected Task or Tasks of the selected Workspace/Profile. Unplanned foreign references and protected history block purge. |
 | TaskAssignment → Task CASCADE; User PROTECT | Keep active/revoked history unchanged | Remove only for purged Task IDs; do not delete User |
 | Deliverable → Task CASCADE; uploader User PROTECT | Preserve revisions/content/author | Delete only if no Review or other protected history remains in scope |
 | Review → Deliverable CASCADE; reviewer User PROTECT | Preserve feedback and compensation snapshot | Any Review state blocks V1 purge, including pending/revision feedback; COMPLETED Task history is also protected; no ledger introduced |

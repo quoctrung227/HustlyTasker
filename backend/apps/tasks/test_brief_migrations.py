@@ -28,6 +28,9 @@ class TaskBriefMigrationTests(TransactionTestCase):
 
     def restore_latest(self):
         executor = MigrationExecutor(connection)
+        # Release links created by this historical fixture before restoring the flat schema.
+        if getattr(self, "linked_fixture_id", None) is not None:
+            self.linked_task.objects.filter(pk=self.linked_fixture_id).update(parent_id=None)
         executor.migrate(executor.loader.graph.leaf_nodes())
 
     def forward(self):
@@ -53,6 +56,7 @@ class TaskBriefMigrationTests(TransactionTestCase):
         deadline = datetime(2026, 11, 20, 18, 30, 17, tzinfo=timezone.utc)
         parent = Task.objects.create(workspace=workspace, created_by=owner, title="Legacy root", description="Keep original description", deadline=deadline, priority="HIGH")
         child = Task.objects.create(workspace=workspace, created_by=owner, title="Legacy approved child", parent=parent, status="COMPLETED")
+        self.linked_task, self.linked_fixture_id = Task, child.pk
         assignment = Assignment.objects.create(task=child, user=editor, is_active=True)
         deliverable = Deliverable.objects.create(task=child, uploaded_by=editor, revision=1, status="APPROVED", file_url="https://example.test/legacy-deliverable")
         review = Review.objects.create(deliverable=deliverable, reviewer=owner, status="APPROVED", comment="Legacy feedback")
@@ -97,6 +101,37 @@ class TaskBriefMigrationTests(TransactionTestCase):
             Task.objects.filter(pk=root.id).update(estimated_compensation_vnd=-1)
         with self.assertRaises((DataError, IntegrityError)), transaction.atomic():
             Task.objects.filter(pk=root.id).update(estimated_compensation_vnd=Decimal("1000000000000000000"))
+
+    def test_flat_schema_rejects_linked_data_then_preserves_the_flat_fixture(self):
+        parent, child, assignment, deliverable, review = self.legacy_fixture()
+        before = [("tasks", "0007_task_estimated_hours")]
+        after = [("tasks", "0008_remove_task_hierarchy")]
+        executor = MigrationExecutor(connection)
+        executor.migrate(before)
+        with self.assertRaisesMessage(RuntimeError, "Task parent links exist"):
+            MigrationExecutor(connection).migrate(after)
+        tasks = executor.loader.project_state(before).apps.get_model("tasks", "Task")
+        self.assertEqual(tasks.objects.get(pk=child.pk).parent_id, parent.pk)
+        from django.db.migrations.recorder import MigrationRecorder
+        self.assertNotIn(after[0], MigrationRecorder(connection).applied_migrations())
+
+        # Prepare a flat fixture explicitly in the disposable test database.
+        tasks.objects.filter(pk=child.pk).update(parent_id=None)
+        self.linked_fixture_id = None
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        state = executor.loader.project_state(executor.loader.graph.leaf_nodes()).apps
+        flat_tasks = state.get_model("tasks", "Task")
+        self.assertEqual(set(flat_tasks.objects.values_list("pk", flat=True)), {parent.pk, child.pk})
+        self.assertEqual(flat_tasks.objects.get(pk=child.pk).status, "COMPLETED")
+        with connection.cursor() as cursor:
+            columns = connection.introspection.get_table_description(cursor, flat_tasks._meta.db_table)
+            constraints = connection.introspection.get_constraints(cursor, flat_tasks._meta.db_table)
+        self.assertNotIn("parent_id", {column.name for column in columns})
+        self.assertFalse(any("parent_id" in constraint["columns"] for constraint in constraints.values()))
+        self.assertTrue(state.get_model("tasks", "TaskAssignment").objects.filter(pk=assignment.pk, task_id=child.pk).exists())
+        self.assertTrue(state.get_model("reviews", "Deliverable").objects.filter(pk=deliverable.pk, task_id=child.pk).exists())
+        self.assertTrue(state.get_model("reviews", "Review").objects.filter(pk=review.pk, deliverable_id=deliverable.pk).exists())
 
     def test_isolated_reverse_preserves_original_rows_and_only_removes_candidate_metadata(self):
         parent, child, assignment, deliverable, review = self.legacy_fixture()

@@ -110,7 +110,7 @@ class TaskBriefApiTests(APITestCase):
             workspace=cls.workspace, created_by=cls.owner, title="Existing task", description="Existing description",
         )
         cls.child = Task.objects.create(
-            workspace=cls.workspace, created_by=cls.owner, title="Existing child", parent=cls.task,
+            workspace=cls.workspace, created_by=cls.owner, title="Existing child",
         )
 
     def setUp(self):
@@ -321,16 +321,14 @@ class TaskBriefApiTests(APITestCase):
 
     def test_brief_update_preserves_existing_subtask_relationships_and_assignment_history(self):
         assignment = TaskAssignment.objects.create(task=self.child, user=self.editor, is_active=True)
-        before = (self.child.id, self.child.parent_id, self.child.status, self.child.priority)
+        before = (self.child.id, self.child.status, self.child.priority)
         self.assertEqual(self.patch_task(**URLS, estimated_compensation_vnd=500000).status_code, 200)
         self.child.refresh_from_db()
-        self.assertEqual((self.child.id, self.child.parent_id, self.child.status, self.child.priority), before)
+        self.assertEqual((self.child.id, self.child.status, self.child.priority), before)
         self.assertTrue(TaskAssignment.objects.filter(pk=assignment.id, task=self.child, is_active=True).exists())
         old_child_detail = self.client.get(self.url(self.child))
         self.assertEqual(old_child_detail.status_code, 200)
         self.assertIsNone(old_child_detail.data["estimated_compensation_vnd"])
-        child_route = reverse("tasks:task-subtask-list", kwargs={"profile_id": self.profile.id, "workspace_id": self.workspace.id, "task_id": self.task.id})
-        self.assertEqual(str(self.client.get(child_route).data["results"][0]["id"]), str(self.child.id))
 
     def test_pay_is_one_task_amount_not_multiplied_by_assignment_history(self):
         TaskAssignment.objects.create(task=self.task, user=self.owner, is_active=False)

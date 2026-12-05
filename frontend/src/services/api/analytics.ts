@@ -9,7 +9,7 @@ export type EmployeeOrdering = 'active_tasks' | '-active_tasks' | 'approved_task
 export interface AnalyticsScope {
   mode: 'management' | 'self' | 'editor'; profile_id: string; workspace_id: string | null
   timezone: 'Asia/Ho_Chi_Minh'; from: string; to: string; start_at: string; end_before: string; snapshot_at: string
-  cohort_basis: 'task_created_at'; approvals_basis: 'review_created_at'; include_subtasks: true
+  cohort_basis: 'task_created_at'; approvals_basis: 'review_created_at'
 }
 export interface AnalyticsFinance {
   estimated_total_vnd: string | null; estimated_known_tasks: number; estimated_unpriced_tasks: number
@@ -102,7 +102,7 @@ function summary(value: unknown, profileId: string, filters: AnalyticsFilters): 
   const s = value.scope, k = value.kpis, c = value.capabilities
   if (!['management', 'self', 'editor'].includes(String(s.mode)) || s.profile_id !== entity(profileId) || s.workspace_id !== (filters.workspace_id ? entity(filters.workspace_id) : null) ||
     s.timezone !== 'Asia/Ho_Chi_Minh' || s.from !== filters.from || s.to !== filters.to || !timestamp(s.start_at) || !timestamp(s.end_before) || !timestamp(s.snapshot_at) ||
-    s.cohort_basis !== 'task_created_at' || s.approvals_basis !== 'review_created_at' || s.include_subtasks !== true ||
+    s.cohort_basis !== 'task_created_at' || s.approvals_basis !== 'review_created_at' ||
     typeof c.can_view_employee_breakdown !== 'boolean' || typeof c.can_view_financial_totals !== 'boolean' || (c.can_view_financial_totals ? value.finance === null : value.finance !== null) ||
     !['total_tasks', 'approved_tasks', 'working_tasks', 'review_tasks', 'overdue_tasks', 'unassigned_tasks', 'unverified_completed_tasks', 'unattributed_approved_tasks'].every((key) => count(k[key])) || !finance(value.finance) ||
     !Array.isArray(value.distribution) || !value.distribution.every((row) => record(row) && status(row.status) && count(row.count)) ||

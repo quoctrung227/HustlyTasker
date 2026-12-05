@@ -60,7 +60,7 @@ class TaskContractTests(SimpleTestCase):
 
     def test_contract_constants_match_existing_task_source(self):
         self.assertEqual(tuple(Task.Priority.values), PRIORITIES)
-        self.assertEqual(Task.MAX_HIERARCHY_DEPTH, MAX_HIERARCHY_DEPTH)
+        self.assertEqual(0, MAX_HIERARCHY_DEPTH)
         self.assertEqual(Task._meta.get_field("title").max_length, 255)
 
     def test_valid_plan_returns_immutable_typed_contract(self):
@@ -101,11 +101,11 @@ class TaskContractTests(SimpleTestCase):
                 payload["tasks"][0]["proposed_deadline"] = value
                 self.invalid(payload)
 
-    def test_root_and_maximum_three_child_edges(self):
+    def test_previously_valid_three_level_tree_is_rejected(self):
         payload = plan()
         payload["tasks"] = [node("item_1"), node("item_2", "item_1"),
                             node("item_3", "item_2"), node("item_4", "item_3")]
-        self.assertEqual(len(self.parse(payload).tasks), 4)
+        self.invalid(payload)
 
     def test_depth_four_is_rejected(self):
         payload = plan()
@@ -131,10 +131,10 @@ class TaskContractTests(SimpleTestCase):
         payload["tasks"].append(node())
         self.invalid(payload)
 
-    def test_parent_order_does_not_have_to_be_topological(self):
+    def test_parent_reference_is_rejected_in_any_order(self):
         payload = plan()
         payload["tasks"] = [node("item_2", "item_1"), node("item_1")]
-        self.assertEqual(len(self.parse(payload).tasks), 2)
+        self.invalid(payload)
 
     def test_unexpected_status_owner_membership_and_duration_rejected(self):
         for field in ("status", "owner", "assignee", "profile_id", "workspace_id",

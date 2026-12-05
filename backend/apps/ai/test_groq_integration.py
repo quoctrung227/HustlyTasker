@@ -103,7 +103,6 @@ class GroqIntegrationTests(GroqData, APITestCase):
         saved = Task.objects.get()
         self.assertEqual((saved.title, saved.estimated_hours), ("Giờ đã duyệt", Decimal("2.35")))
         self.assertEqual(self.client.get(self.task_url(saved.pk)).data["estimated_hours"], "2.35")
-        self.assertIsNone(saved.parent_id)
         self.assertFalse(TaskAssignment.objects.exists())
         self.assertTrue(AuditLog.objects.filter(action="ai.proposal.confirmed").exists())
 

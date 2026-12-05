@@ -1,17 +1,14 @@
 from datetime import date, datetime, timedelta, timezone
-from uuid import uuid4
 
 from django.contrib.auth import get_user_model
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from rest_framework.test import APIClient, APITestCase
+from rest_framework.test import APITestCase
 
 from apps.audit.models import AuditLog
 from apps.workspace.models import Profile, ProfileMembership, Workspace, WorkspaceMember
 from apps.workspace.services import create_profile_with_owner
 
-from .models import Task, TaskAssignment
+from .models import Task
 
 
 class TaskPlanningApiTests(APITestCase):
@@ -39,10 +36,10 @@ class TaskPlanningApiTests(APITestCase):
         )
         cls.root = Task.objects.create(workspace=cls.workspace, created_by=cls.owner, title="Root")
         cls.child = Task.objects.create(
-            workspace=cls.workspace, created_by=cls.owner, title="Child", parent=cls.root,
+            workspace=cls.workspace, created_by=cls.owner, title="Child",
         )
         cls.grandchild = Task.objects.create(
-            workspace=cls.workspace, created_by=cls.owner, title="Grandchild", parent=cls.child,
+            workspace=cls.workspace, created_by=cls.owner, title="Grandchild",
         )
         cls.sibling_task = Task.objects.create(workspace=cls.sibling, created_by=cls.owner, title="Sibling")
         cls.other_task = Task.objects.create(
@@ -64,132 +61,12 @@ class TaskPlanningApiTests(APITestCase):
     def create(self, **payload):
         return self.client.post(self.url(), {"title": "New Task", **payload}, format="json")
 
-    def test_create_subtask_reuses_task_api_and_preserves_old_fields(self):
-        response = self.create(parent_id=str(self.root.id))
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(str(response.data["parent_id"]), str(self.root.id))
-        self.assertTrue({
-            "id", "workspace_id", "title", "description", "status", "priority",
-            "deadline", "active_assignment", "created_at", "updated_at",
-        }.issubset(response.data))
-        self.assertEqual(response.data["priority"], "MEDIUM")
-        self.assertIsNone(response.data["deadline"])
-        detail = self.client.get(self.url("task-detail", response.data["id"]))
-        self.assertEqual(detail.status_code, 200)
-        self.assertEqual(detail.data, response.data)
-
-    def test_default_list_is_flat_and_root_and_parent_filters_are_explicit(self):
-        flat = self.client.get(self.url())
-        self.assertEqual(flat.data["count"], 3)
-        roots = self.client.get(self.url(), {"root_only": "true"})
-        self.assertEqual([str(row["id"]) for row in roots.data["results"]], [str(self.root.id)])
-        children = self.client.get(self.url(), {"parent_id": str(self.root.id)})
-        self.assertEqual([str(row["id"]) for row in children.data["results"]], [str(self.child.id)])
-        self.assertIsNone(roots.data["results"][0]["parent_id"])
-
-    def test_subtask_route_returns_paginated_direct_children_only(self):
-        Task.objects.create(workspace=self.workspace, created_by=self.owner, title="Second", parent=self.root)
-        response = self.client.get(self.url("task-subtask-list", self.root), {"page_size": 1})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.data), {"count", "next", "previous", "results"})
-        self.assertEqual(response.data["count"], 2)
-        self.assertEqual(len(response.data["results"]), 1)
-        self.assertIsNotNone(response.data["next"])
-        self.assertNotIn(str(self.grandchild.id), [str(row["id"]) for row in response.data["results"]])
-        self.assertEqual(self.client.post(self.url("task-subtask-list", self.root), {}, format="json").status_code, 405)
-        self.assertEqual(self.client.head(self.url("task-subtask-list", self.root)).status_code, 200)
-
-    def test_manager_can_reparent_and_detach_without_changing_workflow(self):
-        self.client.force_login(self.manager)
-        detached = self.patch_task(payload={"parent_id": None, "priority": "HIGH"})
-        self.assertEqual(detached.status_code, 200)
-        self.assertIsNone(detached.data["parent_id"])
-        attached = self.patch_task(payload={"parent_id": str(self.root.id)})
-        self.assertEqual(attached.status_code, 200)
-        self.assertEqual(attached.data["status"], "PENDING")
-        self.assertEqual(attached.data["priority"], "HIGH")
-        self.root.refresh_from_db()
-        self.assertEqual(self.root.status, "PENDING")
-
-    def test_self_parent_and_cycle_are_rejected_without_mutating_graph(self):
-        for task, parent in ((self.root, self.root), (self.root, self.grandchild), (self.child, self.grandchild)):
-            with self.subTest(task=task.id, parent=parent.id):
-                before = AuditLog.objects.count()
-                response = self.patch_task(task, {"parent_id": str(parent.id)})
-                self.assertEqual(response.status_code, 400)
-                self.assertEqual(AuditLog.objects.count(), before)
-        self.root.refresh_from_db()
-        self.child.refresh_from_db()
-        self.assertIsNone(self.root.parent_id)
-        self.assertEqual(self.child.parent_id, self.root.id)
-
-    def test_maximum_depth_is_enforced_for_creation(self):
-        deepest = self.create(parent_id=str(self.grandchild.id))
-        self.assertEqual(deepest.status_code, 201)
-        too_deep = self.create(parent_id=str(deepest.data["id"]))
-        self.assertEqual(too_deep.status_code, 400)
-
-    def test_cross_workspace_cross_profile_and_unknown_parent_are_nondisclosing(self):
-        responses = []
-        for task_id in (self.sibling_task.id, self.other_task.id, uuid4()):
-            responses.extend((self.create(parent_id=str(task_id)), self.patch_task(payload={"parent_id": str(task_id)})))
-            filtered = self.client.get(self.url(), {"parent_id": str(task_id)})
-            responses.append(filtered)
-        for response in responses:
-            self.assertEqual(response.status_code, 404)
-            self.assertEqual(response.data, {"detail": "Not found."})
-
-    def test_nested_subtasks_route_checks_parent_and_tenant_scope(self):
-        for url in (
-            self.url("task-subtask-list", self.other_task),
-            self.url("task-subtask-list", self.root, workspace_id=self.sibling.id),
-            self.url("task-subtask-list", uuid4()),
-            self.url("task-subtask-list", "not-a-uuid"),
-        ):
-            self.assertEqual(self.client.get(url).status_code, 404)
-        self.client.force_login(self.other)
-        self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 404)
-
-    def test_editor_and_viewer_read_hierarchy_but_cannot_change_planning(self):
-        TaskAssignment.objects.create(task=self.root, user=self.editor, is_active=True)
-        TaskAssignment.objects.create(task=self.child, user=self.editor, is_active=True)
-        Task.objects.filter(pk__in=(self.root.pk, self.child.pk)).update(status=Task.Status.WORKING)
-        for user in (self.editor, self.viewer):
-            self.client.force_login(user)
-            self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 200)
-            self.assertEqual(self.create(parent_id=str(self.root.id)).status_code, 403)
-            self.assertEqual(self.patch_task(payload={"priority": "URGENT", "parent_id": None}).status_code, 403)
-
-    def test_staff_without_membership_and_anonymous_receive_no_access(self):
-        self.client.force_login(self.staff)
-        self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 404)
-        self.assertEqual(self.create(parent_id=str(self.root.id)).status_code, 404)
-        self.client.logout()
-        self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 403)
-
-    def test_inactive_workspace_or_profile_membership_blocks_hierarchy(self):
-        self.client.force_login(self.editor)
-        WorkspaceMember.objects.filter(workspace=self.workspace, user=self.editor).update(is_active=False)
-        self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 404)
-        WorkspaceMember.objects.filter(workspace=self.workspace, user=self.editor).update(is_active=True)
-        ProfileMembership.objects.filter(profile=self.profile, user=self.editor).update(is_active=False)
-        self.assertEqual(self.client.get(self.url("task-subtask-list", self.root)).status_code, 404)
-
-    def test_archive_blocks_planning_mutations(self):
-        Workspace.objects.filter(pk=self.workspace.pk).update(status=Workspace.Status.ARCHIVED)
-        self.assertEqual(self.patch_task(payload={"parent_id": None}).status_code, 403)
-        Workspace.objects.filter(pk=self.workspace.pk).update(status=Workspace.Status.ACTIVE)
-        Profile.objects.filter(pk=self.profile.pk).update(status=Profile.Status.ARCHIVED)
-        self.assertEqual(self.create(parent_id=str(self.root.id)).status_code, 403)
-
-    def test_hierarchy_mutations_require_csrf_with_session_authentication(self):
-        client = APIClient(enforce_csrf_checks=True)
-        client.force_login(self.owner)
-        self.assertEqual(client.post(self.url(), {"title": "Child", "parent_id": str(self.root.id)}, format="json").status_code, 403)
-        self.assertEqual(client.patch(self.url("task-detail", self.child), {"parent_id": None}, format="json").status_code, 403)
-        token = client.get(reverse("accounts:csrf")).data["csrf_token"]
-        allowed = client.patch(self.url("task-detail", self.child), {"parent_id": None}, format="json", HTTP_X_CSRFTOKEN=token)
-        self.assertEqual(allowed.status_code, 200)
+    def test_removed_hierarchy_is_unavailable(self):
+        self.assertEqual(self.create(parent_id=str(self.root.pk)).status_code, 400)
+        self.assertEqual(self.patch_task(payload={"parent_id": None}).status_code, 400)
+        detail = self.url("task-detail", self.root)
+        self.assertNotIn("parent_id", self.client.get(detail).data)
+        self.assertEqual(self.client.get(detail + "subtasks/").status_code, 404)
 
     def test_deadline_timezone_null_and_parent_deadline_are_independent(self):
         response = self.patch_task(payload={"deadline": "2026-10-29T17:00:00+07:00"})
@@ -256,22 +133,6 @@ class TaskPlanningApiTests(APITestCase):
                 response = self.client.get(self.url(), {"page_size": page_size})
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.data["count"], 3)
-
-    def test_hierarchy_assignment_serialization_does_not_add_queries_per_child(self):
-        TaskAssignment.objects.create(task=self.child, user=self.editor, is_active=True)
-        url = self.url("task-subtask-list", self.root)
-        with CaptureQueriesContext(connection) as first:
-            small = self.client.get(url)
-        self.assertEqual(small.status_code, 200)
-        for number in range(12):
-            child = Task.objects.create(workspace=self.workspace, created_by=self.owner, title=f"Additional child {number}", parent=self.root)
-            TaskAssignment.objects.create(task=child, user=self.editor, is_active=True)
-        with CaptureQueriesContext(connection) as second:
-            large = self.client.get(url)
-        self.assertEqual(large.status_code, 200)
-        self.assertEqual(large.data["count"], 13)
-        self.assertLessEqual(len(second), len(first) + 1)
-        self.assertTrue(all(row["active_assignment"]["profile_membership_id"] for row in large.data["results"]))
 
     def test_priority_change_is_audited_without_implicit_status_change(self):
         response = self.patch_task(payload={"priority": "HIGH"})

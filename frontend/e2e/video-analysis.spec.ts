@@ -117,7 +117,7 @@ test('uploads with consent, selects grounded draft inputs and confirms one edite
   expect(await countTasks(page.request)).toBe(before + 1)
   const task = await page.request.get(`${scope().apiTasks}${saved.created_tasks.item_1}/`)
   expect(task.status()).toBe(200)
-  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', parent_id: null, active_assignment: null, status: 'PENDING' })
+  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', active_assignment: null, status: 'PENDING' })
 })
 
 test('continues past the recorded empty first frame and requires partial acceptance before an edited task', async ({ page }) => {
@@ -222,7 +222,7 @@ test('continues past the recorded empty first frame and requires partial accepta
   expect(await countTasks(page.request, actor)).toBe(before + 1)
   const task = await page.request.get(`${apiTasks}${saved.created_tasks.item_1}/`)
   expect(task.status()).toBe(200)
-  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', parent_id: null, active_assignment: null, status: 'PENDING',
+  expect(await task.json()).toMatchObject({ estimated_hours: '3.25', active_assignment: null, status: 'PENDING',
     description: expect.stringMatching(/Tiêu chí hoàn thành[\s\S]*Hình vuông viền ngọc lam/) })
 })
 

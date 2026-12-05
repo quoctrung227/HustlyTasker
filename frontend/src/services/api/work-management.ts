@@ -24,7 +24,6 @@ export interface Task extends TaskBrief {
   can_view_details?: true
   id: string
   workspace_id: string
-  parent_id: string | null
   title: string
   description: string | null
   /** CANCELLED is an existing legacy server value, not a new UI transition. */
@@ -70,8 +69,6 @@ export interface WorkspaceMember {
 export interface TaskFilters {
   readonly status?: TaskStatus
   readonly priority?: TaskPriority
-  readonly root_only?: boolean
-  readonly parent_id?: string
   readonly deadline_before?: string
   readonly deadline_after?: string
   readonly ordering?: TaskOrdering
@@ -81,7 +78,6 @@ export interface TaskCreateInput extends TaskBrief {
   readonly description?: string | null
   readonly priority?: TaskPriority
   readonly deadline?: string | null
-  readonly parent_id?: string | null
 }
 export type TaskUpdateInput = Partial<TaskCreateInput>
 export interface AssignmentExpectation {
@@ -127,7 +123,7 @@ function pageNumber(page: number): number {
   return page
 }
 function isTask(value: unknown): value is Task {
-  return record(value) && isTaskBrief(value) && uuid(value.id) && uuid(value.workspace_id) && nullableUuid(value.parent_id) &&
+  return record(value) && isTaskBrief(value) && uuid(value.id) && uuid(value.workspace_id) &&
     (value.can_view_details === undefined || value.can_view_details === true) &&
     text(value.title) && nullableText(value.description) && contains(taskStatuses, value.status) &&
     (value.estimated_hours == null || isEstimatedHours(value.estimated_hours)) &&
@@ -185,7 +181,6 @@ function assignmentBody(input: Partial<AssignmentExpectation> & { readonly reaso
 }
 
 export function taskQuery(filters: TaskFilters = {}, page = 1): string {
-  if (filters.root_only && filters.parent_id) throw new TypeError('Use parent_id or root_only, not both.')
   if (filters.status !== undefined && !contains(taskStatuses, filters.status)) throw new TypeError('Invalid Task status filter.')
   if (filters.priority !== undefined && !contains(taskPriorities, filters.priority)) throw new TypeError('Invalid Task priority filter.')
   if (filters.ordering !== undefined && !contains(taskOrderings, filters.ordering)) throw new TypeError('Invalid Task ordering.')
@@ -198,8 +193,6 @@ export function taskQuery(filters: TaskFilters = {}, page = 1): string {
     const value = filters[name]
     if (value !== undefined) query.set(name, value)
   }
-  if (filters.root_only !== undefined) query.set('root_only', String(filters.root_only))
-  if (filters.parent_id) query.set('parent_id', entityId(filters.parent_id))
   return query.toString()
 }
 
@@ -229,7 +222,6 @@ export const workKeys = {
   scope: scopeKey,
   tasks: (profileId: string, workspaceId: string, filters: TaskFilters = {}, page = 1) => [...scopeKey(profileId, workspaceId), 'tasks', filters, page] as const,
   task: (profileId: string, workspaceId: string, taskId: string) => [...scopeKey(profileId, workspaceId), 'task', taskId.toLowerCase()] as const,
-  subtasks: (profileId: string, workspaceId: string, taskId: string, filters: TaskFilters = {}, page = 1) => [...scopeKey(profileId, workspaceId), 'subtasks', taskId.toLowerCase(), filters, page] as const,
   members: (profileId: string, workspaceId: string, page = 1) => [...scopeKey(profileId, workspaceId), 'members', page] as const,
   capabilities: (profileId: string, workspaceId?: string) => workspaceId ? [...scopeKey(profileId, workspaceId), 'capabilities'] as const : [...profileKey(profileId), 'capabilities'] as const,
 }
@@ -242,11 +234,6 @@ export const workApi = {
   },
   async task(profileId: string, workspaceId: string, taskId: string, signal?: AbortSignal): Promise<Task> {
     return taskResult(await apiClient.request<unknown>(taskPath(profileId, workspaceId, taskId), { signal, protected: true }), workspaceId, taskId)
-  },
-  async subtasks(profileId: string, workspaceId: string, taskId: string, filters: TaskFilters = {}, page = 1, signal?: AbortSignal): Promise<Page<Task>> {
-    const data = asPage(await apiClient.request<unknown>(`${taskPath(profileId, workspaceId, taskId)}subtasks/?${taskQuery(filters, page)}`, { signal, protected: true }), isTask)
-    if (data.results.some((task) => !sameId(task.workspace_id, workspaceId) || task.parent_id === null || !sameId(task.parent_id, taskId))) throw invalidResponse()
-    return { ...data, results: data.results.map((task) => ({ ...task, ...normalizeTaskBrief(task) })) }
   },
   async members(profileId: string, workspaceId: string, page = 1, signal?: AbortSignal): Promise<Page<WorkspaceMember>> {
     return asPage(await apiClient.request<unknown>(`${workspacePath(profileId, workspaceId)}members/?page=${pageNumber(page)}`, { signal, protected: true }), isMember)

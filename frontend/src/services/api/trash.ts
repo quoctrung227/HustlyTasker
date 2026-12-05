@@ -9,7 +9,6 @@ export interface TrashItem {
   title: string
   profile_id: string
   workspace_id: string | null
-  parent_id: string | null
   deleted_by: { display_name: string | null }
   deleted_at: string
   purge_after: string
@@ -38,7 +37,7 @@ const sameId = (left: string, right: string) => left.toLowerCase() === right.toL
 
 export function parseTrashItem(value: unknown): TrashItem {
   if (!record(value) || !uuid(value.id) || !validType(value.object_type) || !text(value.title) || !uuid(value.profile_id) ||
-      !nullableId(value.workspace_id) || !nullableId(value.parent_id) || !record(value.deleted_by) || !nullableText(value.deleted_by.display_name) ||
+      !nullableId(value.workspace_id) || !record(value.deleted_by) || !nullableText(value.deleted_by.display_name) ||
       !instant(value.deleted_at) || !instant(value.purge_after) || Date.parse(value.purge_after) < Date.parse(value.deleted_at) ||
       !count(value.days_remaining) || typeof value.parent_deleted !== 'boolean' || !record(value.affected_counts) ||
       !Object.values(value.affected_counts).every(count) || typeof value.can_restore !== 'boolean' || typeof value.can_purge !== 'boolean' ||

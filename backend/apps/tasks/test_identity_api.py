@@ -75,7 +75,7 @@ class TaskIdentityApiTests(APITestCase):
         )
         cls.assignment = TaskAssignment.objects.create(task=cls.task, user=cls.users["editor"])
         cls.child = Task.objects.create(
-            workspace=cls.workspace, parent=cls.task, created_by=cls.users["owner"],
+            workspace=cls.workspace, created_by=cls.users["owner"],
             title="Assigned child identity Task", status=Task.Status.ASSIGNED,
         )
         TaskAssignment.objects.create(task=cls.child, user=cls.users["editor"])
@@ -161,7 +161,7 @@ class TaskIdentityApiTests(APITestCase):
         self.login()
         listing = self.client.get(self.task_url("task-list"))
         detail = self.client.get(self.task_url())
-        children = self.client.get(self.task_url("task-subtask-list"))
+        children = self.client.get(self.task_url() + "subtasks/")
         self.assertEqual([listing.status_code, detail.status_code, children.status_code], [200, 404, 404])
         self.assertEqual(len(listing.data["results"]), 2)
         self.assertTrue(all(row["can_start"] is True for row in listing.data["results"]))

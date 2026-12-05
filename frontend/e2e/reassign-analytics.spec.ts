@@ -148,6 +148,15 @@ test.describe('Reassignment and analytics — real UI with isolated PostgreSQL',
     expect(labels.findIndex((value) => value.includes('Thống kê'))).toBe(labels.findIndex((value) => value.includes('Tổ chức')) + 1)
     expect(labels.findIndex((value) => value.includes('Thông báo'))).toBe(labels.findIndex((value) => value.includes('Thống kê')) + 1)
     await expect(manager.getByRole('region', { name: 'Sáu chỉ số công việc' }).locator('.analytics-kpi')).toHaveCount(6)
+    await manager.setViewportSize({ width: 1920, height: 1080 })
+    const positions = await manager.locator('.analytics-kpi').evaluateAll(cards => cards.map(card => {
+      const { top, bottom } = card.getBoundingClientRect()
+      return { top, bottom }
+    }))
+    expect(new Set(positions.map(card => card.top)).size).toBe(1)
+    expect(Math.min(...positions.map(card => card.top))).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...positions.map(card => card.bottom))).toBeLessThanOrEqual(1080)
+    await expect(manager.locator('.analytics-filter-card').getByLabel('Chọn tổ chức')).toBeVisible()
     await expect(manager.getByText(formattedBigTotal, { exact: true })).toBeVisible()
     await expect(manager.getByRole('region', { name: 'Tài chính công việc' }).getByText('700.000 ₫', { exact: true })).toBeVisible()
     await expect(manager.getByText(/1 lượt nghiệm thu cũ chưa xác định được thù lao lịch sử/)).toBeVisible()

@@ -27,7 +27,7 @@ from .access import tasks_visible_to
 from .analytics import analytics_summary, resolve_analytics_scope
 from .analytics_serializers import AnalyticsQuerySerializer
 from .models import Task, TaskAssignment
-from .services import assign_task, create_task, update_task
+from .services import assign_task, update_task
 
 
 class TrashAccessFixture:
@@ -75,30 +75,7 @@ class TrashAccessTests(TrashAccessFixture, APITestCase):
                 self.assertFalse(tasks_visible_to(self.context()).filter(pk=task.pk).exists())
                 self.assertEqual(Task.objects.get(pk=task.pk).status, status)
 
-    def test_parent_deletion_hides_descendants_and_restore_keeps_separate_child_deleted(self):
-        child = Task.objects.create(workspace=self.workspace, created_by=self.owner, parent=self.task, title='Separate child')
-        sibling = Task.objects.create(workspace=self.workspace, created_by=self.owner, parent=self.task, title='Inherited child')
-        self.mark(child)
-        self.mark(self.task)
-        self.assertFalse(tasks_visible_to(self.context()).filter(pk__in=[self.task.pk, child.pk, sibling.pk]).exists())
-        self.assertIsNone(Task.objects.get(pk=sibling.pk).deleted_at)
-        self.mark(self.task, False)
-        self.assertEqual(set(tasks_visible_to(self.context()).values_list('pk', flat=True)), {self.task.pk, sibling.pk})
 
-    def test_deleted_parent_rejects_create_reparent_and_stale_mutation(self):
-        child = Task.objects.create(workspace=self.workspace, created_by=self.owner, parent=self.task, title='Inherited child')
-        self.mark(self.task)
-        for values in ({'task_id': self.task.pk}, {'task_id': child.pk}):
-            with self.assertRaises(TenantAccessNotFound):
-                update_task(actor=self.owner, profile_id=self.profile.pk, workspace_id=self.workspace.pk,
-                    title='Cannot update', **values)
-        with self.assertRaises(TenantAccessNotFound):
-            create_task(actor=self.owner, profile_id=self.profile.pk, workspace_id=self.workspace.pk,
-                title='Cannot attach', parent_id=self.task.pk)
-        other = Task.objects.create(workspace=self.workspace, created_by=self.owner, title='Other')
-        with self.assertRaises(TenantAccessNotFound):
-            update_task(actor=self.owner, profile_id=self.profile.pk, workspace_id=self.workspace.pk,
-                task_id=other.pk, parent_id=self.task.pk)
 
     def test_workspace_delete_hides_all_children_and_denies_metadata_mutation(self):
         stale = self.context()

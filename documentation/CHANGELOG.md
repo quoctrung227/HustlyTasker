@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## HT-UI-CONSISTENCY — 05/12/2026
+
+Đồng bộ kích thước nội dung, thẻ và điều khiển trên các trang sau đăng nhập. Thanh trên giữ breadcrumb và các thao tác tài khoản trong tầm nhìn khi cuộn.
+
+## HT-SUBTASK-CLEANUP — Development migration complete — 05/12/2026
+
+Development đã áp dụng tasks.0008; 49 migrations, plan rỗng. Xem HANDOVER.md để đối chiếu backup và dữ liệu.
+
+Các checkpoint dưới đây ghi nhận trạng thái tại thời điểm trước rollout.
+
+## 04/12/2026 — HT-SUBTASK-CLEANUP
+
+Đã rút API phân cấp và FK tự tham chiếu khỏi model Task. Migration tasks.0008 đang chờ rollout development. Bản đồ API, schema và quan hệ v5 được cập nhật trong API_DOCUMENTATION.md và DATABASE_SCHEMA.md.
+
 ## Final practical completion — 2026-12-04
 
 Reuse the ordinary Task dialog in the Video workflow so managers can edit and save a manual description from the brief and selected frame evidence when generation fails. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)

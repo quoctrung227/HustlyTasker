@@ -83,7 +83,8 @@ async function verifyLayoutAndCapture(page: Page, role: 'manager' | 'editor') {
     if (viewport.width === 1920) {
       expect(dimensions.dashboardWidth).toBeGreaterThanOrEqual(1500)
       expect(dimensions.panelBottom).toBeLessThanOrEqual(dimensions.height)
-      expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.height + 1)
+      if (viewport.height === 1080) expect(dimensions.documentHeight).toBeLessThanOrEqual(dimensions.height + 1)
+      else await expect(page.locator('.app-footer')).toBeInViewport()
     }
     if (viewport.height === 1080 || viewport.width === 390) {
       const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
@@ -93,6 +94,52 @@ async function verifyLayoutAndCapture(page: Page, role: 'manager' | 'editor') {
     console.log(`HT_DASHBOARD_LAYOUT ${role} ${JSON.stringify(dimensions)}`)
   }
 }
+
+test('signed-in pages share header geometry and preserve navigation when scrolling', async ({ page }) => {
+  test.setTimeout(120_000)
+  await login(page, 'manager')
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport)
+    for (const path of ['/dashboard', '/profiles', '/analytics', '/notifications', '/trash', '/account', taskList]) {
+      await page.goto(path)
+      const heading = page.locator('main h1').first()
+      await expect(heading).toBeVisible()
+      await expect(page.locator('main .page-skeleton')).toHaveCount(0)
+      if (path === '/dashboard' && viewport.width >= 1024) {
+        const banner = await page.locator('.dashboard-banner').boundingBox()
+        const message = await page.locator('#dashboard-brand-message').boundingBox()
+        if (!banner || !message) throw new Error('Dashboard banner missing')
+        expect(banner.height).toBeGreaterThanOrEqual(220)
+        expect(banner.height).toBeLessThanOrEqual(250)
+        expect(Math.abs(message.y + message.height / 2 - banner.y - banner.height / 2)).toBeLessThan(1)
+      }
+      if (path === taskList) {
+        const rows = page.locator('.task-row')
+        await expect(rows.first()).toBeVisible()
+        if (viewport.width >= 1024) {
+          const heights = await rows.evaluateAll(items => items.map(item => item.getBoundingClientRect().height))
+          expect(Math.min(...heights)).toBeGreaterThanOrEqual(80)
+          expect(Math.max(...heights)).toBeLessThanOrEqual(100)
+        }
+        await expect(rows.locator('.task-preview').first()).toHaveCSS('text-overflow', 'ellipsis')
+      }
+      await expect(page.locator('.topbar')).toHaveCSS('height', '66px')
+      await expect(heading).toHaveCSS('font-size', viewport.width === 375 ? '28px' : '30px')
+      await expect(page.locator('.sidebar')).toHaveCSS(viewport.width === 375 ? 'display' : 'width', viewport.width === 375 ? 'none' : '240px')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: join(assets, `shell-${viewport.width}-${path.split('/').pop()}.png`) })
+    }
+    await page.goto('/analytics')
+    await expect(page.locator('.analytics-kpis')).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+    expect((await page.locator('.topbar').boundingBox())?.y).toBe(0)
+    await page.getByRole('button', { name: 'Mở thông báo' }).click()
+    await expect(page.getByRole('dialog', { name: 'Thông báo của bạn' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+})
 
 test('manager overview respects each Workspace role and links to ranked organizations', async ({ page }) => {
   test.setTimeout(100_000)

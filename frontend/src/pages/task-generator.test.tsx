@@ -30,7 +30,7 @@ const profile: Profile = { id: profileId, name: 'Nhóm mô phỏng', status: 'AC
 const workspace: Workspace = { id: workspaceId, profile_id: profileId, name: 'Tháng mô phỏng', description: '', period: '2026-11-01', status: 'ACTIVE', created_at: timestamp, updated_at: timestamp }
 const plan: AiTaskPlan = { contract_version: 'ai.task-plan.v1', tasks: [
   { local_ref: 'item_1', parent_ref: null, title: 'Công việc mẫu', description: 'Mô tả mẫu', priority: 'MEDIUM', proposed_deadline: null, notes: 'Ghi chú không lưu vào Task' },
-  { local_ref: 'item_2', parent_ref: 'item_1', title: 'Công việc con mẫu', description: '', priority: 'LOW', proposed_deadline: null, notes: '' },
+  { local_ref: 'item_2', parent_ref: null, title: 'Công việc thứ hai', description: '', priority: 'LOW', proposed_deadline: null, notes: '' },
 ], assumptions: ['Dữ liệu giả lập'], warnings: ['Không có AI thật xử lý mô tả.'] }
 const available: AiProposal = { contract_version: 'ai.v1', proposal_id: proposalId, revision: 1, scenario_id: 'task-tree-v1', status: 'AVAILABLE', mode: 'fixture_demo', generated_by_ai: false, persisted: true,
   created_at: timestamp, expires_at: new Date(Date.now() + 1800000).toISOString(), payload_expires_at: new Date(Date.now() + 604800000).toISOString(), confirmed_at: null, recovery_expires_at: null,
@@ -38,7 +38,7 @@ const available: AiProposal = { contract_version: 'ai.v1', proposal_id: proposal
 const confirmed: AiProposal = { ...available, status: 'CONFIRMED', payload: null, confirmed_at: timestamp, recovery_expires_at: new Date(Date.now() + 2592000000).toISOString(), created_tasks: { item_1: taskId, item_2: otherProfileId } }
 const availability: AiAvailability = { contract_version: 'ai.v1', enabled: true, mode: 'fixture_demo', generated_by_ai: false,
   scenarios: [{ id: 'task-tree-v1', label: 'Mẫu cây công việc', brief: 'Mẫu giả lập cây công việc.' }, { id: 'subtitle-check-v1', label: 'Mẫu phụ đề', brief: 'Mẫu phụ đề.' }],
-  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 3, max_request_bytes: 32768 } }
+  limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 0, max_request_bytes: 32768 } }
 const liveAvailability: AiAvailability = { ...availability, mode: 'openai_live', generated_by_ai: true, reason: null,
   scenarios: [], limits: { ...availability.limits, max_depth: 0 } }
 const liveProposal: AiProposal = { ...available, mode: 'openai_live', scenario_id: 'openai-live-v1', generated_by_ai: true,
@@ -134,7 +134,7 @@ describe('live Smart Task Generator UI', () => {
     vi.mocked(aiApi.proposal).mockResolvedValue(liveProposal)
     vi.mocked(aiApi.confirm).mockResolvedValue({ ...liveProposal, status: 'CONFIRMED', payload: null,
       confirmed_at: confirmed.confirmed_at, recovery_expires_at: confirmed.recovery_expires_at, created_tasks: { item_1: taskId } })
-    const loadTask = vi.spyOn(workApi, 'task').mockResolvedValue({ id: taskId, workspace_id: workspaceId, parent_id: null,
+    const loadTask = vi.spyOn(workApi, 'task').mockResolvedValue({ id: taskId, workspace_id: workspaceId,
       title: 'Công việc đã sửa', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, estimated_hours: '3.50',
       active_assignment: null, can_start: false, can_submit: false, created_at: timestamp, updated_at: timestamp })
     renderRoute()
@@ -164,7 +164,7 @@ describe('live Smart Task Generator UI', () => {
     const dialog = await openConfirmation(actions)
     expect(dialog.getByText('Công việc đã sửa')).toBeVisible()
     expect(dialog.getByText('Ước tính: 3,25 giờ')).toBeVisible()
-    expect(dialog.queryByText('Công việc con mẫu')).not.toBeInTheDocument()
+    expect(dialog.queryByText('Công việc thứ hai')).not.toBeInTheDocument()
     expect(aiApi.confirm).not.toHaveBeenCalled()
     await actions.click(dialog.getByRole('button', { name: 'Xác nhận tạo công việc' }))
     expect(await screen.findByRole('heading', { name: 'Đã tạo công việc' })).toBeVisible()
@@ -181,7 +181,7 @@ describe('live Smart Task Generator UI', () => {
     vi.mocked(aiApi.proposal).mockResolvedValue(liveProposal)
     vi.mocked(aiApi.confirm).mockResolvedValue({ ...liveProposal, status: 'CONFIRMED', payload: null,
       confirmed_at: confirmed.confirmed_at, recovery_expires_at: confirmed.recovery_expires_at, created_tasks: { item_1: taskId } })
-    vi.spyOn(workApi, 'task').mockResolvedValue({ id: taskId, workspace_id: workspaceId, parent_id: null,
+    vi.spyOn(workApi, 'task').mockResolvedValue({ id: taskId, workspace_id: workspaceId,
       title: 'Công việc mẫu', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, estimated_hours: null,
       active_assignment: null, can_start: false, can_submit: false, created_at: timestamp, updated_at: timestamp })
     renderRoute(`${route}?proposal=${proposalId}`)
@@ -559,7 +559,7 @@ describe('fixture Smart Task Generator UI', () => {
     expect(screen.getByText(/Kết quả là mẫu cố định/)).toBeVisible()
     await actions.click(screen.getByRole('button', { name: 'Đề xuất công việc' }))
     expect(await screen.findByLabelText('Tên công việc 1')).toHaveValue('Công việc mẫu')
-    expect(screen.getByLabelText('Tên công việc 2')).toHaveValue('Công việc con mẫu')
+    expect(screen.getByLabelText('Tên công việc 2')).toHaveValue('Công việc thứ hai')
     expect(aiApi.generate).toHaveBeenCalledExactlyOnceWith(profileId, workspaceId, { scenario_id: 'task-tree-v1', brief: 'Yêu cầu mô phỏng' }, expect.any(String), expect.any(AbortSignal))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`?proposal=${proposalId}`))
     expect(aiApi.confirm).not.toHaveBeenCalled()

@@ -166,7 +166,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     }
   })
 
-  test('UTC date filters stay in one stacked group and a short description keeps desktop geometry without excess scrolling', async () => {
+  test('UTC date filters share the desktop filter row and wrap on smaller screens', async () => {
     test.setTimeout(120_000)
     await manager.goto(taskPath)
     await expect(manager.getByRole('link', { name: title, exact: true })).toBeVisible()
@@ -175,9 +175,20 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     for (const size of [{ width: 1440, height: 1000 }, { width: 768, height: 1024 }, { width: 375, height: 812 }, { width: 812, height: 375 }]) {
       await manager.setViewportSize(size)
       const fromBox = await box(after), toBox = await box(before)
-      expect(Math.abs(fromBox.x - toBox.x)).toBeLessThan(2)
       expect(Math.abs(fromBox.width - toBox.width)).toBeLessThan(2)
-      expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height)
+      if (size.width < 640) {
+        expect(Math.abs(fromBox.x - toBox.x)).toBeLessThan(2)
+        expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height)
+      } else {
+        expect(toBox.x).toBeGreaterThan(fromBox.x + fromBox.width)
+        expect(Math.abs(toBox.y - fromBox.y)).toBeLessThan(2)
+      }
+      if (size.width >= 1200) {
+        for (const name of ['Trạng thái', 'Độ ưu tiên', 'Sắp xếp']) {
+          const select = await box(manager.getByRole('combobox', { name, exact: true }))
+          expect(Math.abs(select.y - fromBox.y)).toBeLessThan(2)
+        }
+      }
       expect((await box(manager.getByRole('button', { name: 'Áp dụng bộ lọc', exact: true }))).y).toBeGreaterThanOrEqual((await box(group)).y + (await box(group)).height)
       expect(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       expect((await new AxeBuilder({ page: manager }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])

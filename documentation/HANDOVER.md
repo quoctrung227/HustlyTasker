@@ -1,5 +1,41 @@
 # HUSTLYTASKER HANDOVER
 
+## HT-UI-FINAL-ADJUSTMENT — 05/12/2026
+
+Banner Tổng quan cao 224 px từ chiều rộng 1024 px và căn giữa thông điệp theo chiều dọc. Trên trang Công việc, dòng desktop cao khoảng 80–100 px, mô tả một dòng có dấu ba chấm, ngày cập nhật và người phụ trách cùng nhóm. Tên dài có thể xuống dòng. Editor chưa bắt đầu vẫn chỉ nhận phần xem trước. Ở 1920×960, có thể cần cuộn nhẹ để thấy hết footer.
+
+## HT-TASKS-FILTER-LAYOUT — 05/12/2026
+
+Trang Công việc hiển thị năm bộ lọc cùng hàng từ 1200 px. Hai ô ngày nằm cạnh nhau trên tablet, xếp dọc trên điện thoại và giữ lịch riêng. Hai nút ở hàng dưới, ô tìm trong trang vẫn độc lập. CSS nằm trong `frontend/src/styles.css`. Đã nghiệm thu Chromium ở 1440, 812, 768 và 375 px.
+
+## HT-UI-CONSISTENCY — 05/12/2026
+
+Đã chuẩn hóa vùng nội dung sau đăng nhập trong frontend/src/styles.css. Header sticky cao 66 px, cùng cột với nội dung và có khoảng chừa khi cuộn đến phần tử. Sidebar dùng nguyên quy tắc hiện có. Playwright đã kiểm tra cuộn và mở hộp thông báo ở 1920×1080 và 375×812. Mốc tiếp theo là Owner xem trực tiếp giao diện.
+
+## HT-ANALYTICS-COMPACT — 05/12/2026
+
+Đã gộp bộ lọc tổ chức, workspace và thời gian vào một panel. Chromium xác minh sáu thẻ chỉ số cùng hàng và nằm trọn trong viewport 1920×1080. Kiểm tra tràn ngang và axe đạt ở 375, 768, 812 và 1440 px. Có thể nghiệm thu trực tiếp tại /analytics.
+
+## HT-LAYOUT-COMPACT — 05/12/2026
+
+Từ 1024 px, vùng nội dung Tổ chức, Tổng quan, Thống kê, Thông báo và Thùng rác dùng padding dọc 20 px và chiều rộng tối đa 1680 px. Giảm khoảng cách ở các thẻ tổ chức, banner, biểu đồ, danh sách, trạng thái trống và phân trang theo từng trang. Thay đổi nằm ở frontend/src/styles.css và class nhận diện danh sách trong frontend/src/pages/tenants.tsx. Sidebar và breakpoint mobile giữ nguyên.
+
+Vitest mục tiêu 59/59; typecheck, Biome, production build và git diff --check đạt. Playwright Dashboard Manager/Editor 2/2 trên môi trường cô lập qua cổng 5187 vì 5173 đang được sử dụng; đã cleanup. Ở 1920×1080 nội dung Dashboard Manager rộng 1593 px và hai panel kết thúc ở khoảng y=748 px. Mobile 390 px không tràn ngang. Bốn trang còn lại chưa được đo trực tiếp bằng Playwright.
+
+## HT-SUBTASK-CLEANUP — Development migration complete — 05/12/2026
+
+Ngày 05/12/2026 đã áp dụng duy nhất tasks.0008_remove_task_hierarchy trên PostgreSQL development hustlytasker_db (OID 16384). Migration history 48 → 49, plan rỗng. Trước rollout có 0 Task con tính cả Trash. Sau rollout tasks_task không còn parent_id hoặc FK, CHECK, index liên quan. Cả hai lần kiểm đếm đều có 35 bảng, 3 Task (2 hoạt động, 1 trong Trash).
+
+Fingerprint SHA-256 trước/sau giống nhau: 11a4392757a53e7434d02cb27d5f66885bc265d58cd032a0f15314e87164826d. Đối chiếu toàn bộ hàng trên 34 bảng ngoài django_migrations, chỉ loại cột parent_id đã kiểm tra toàn NULL. Lịch sử migration được so riêng, tăng đúng một bản ghi. Django check và smoke chỉ đọc qua Django test client đạt: health 200, Task list ẩn danh 403, route subtasks không tồn tại, ORM đọc đủ 3 Task cùng Workspace/Profile. Không còn blocker rollout.
+
+Backup custom: C:\Users\admin\AppData\Local\HustlyTasker\Backups\hustlytasker_db_before_tasks0008_20261205_085431_5db77ff2.dump (185235 byte). SHA-256: 7854f1a4873d1d71c3f2007aee663a80943e3767b8e9234db0e34b4e2cfedf6c. pg_dump và pg_restore đọc/giải mã toàn archive sang /dev/null đều exit 0. Phiên này không restore vào database.
+
+Các checkpoint dưới đây ghi nhận trạng thái tại thời điểm trước rollout.
+
+## HT-SUBTASK-CLEANUP — 04/12/2026
+
+Chốt 05/12/2026: implementation và nghiệm thu cô lập đạt. Playwright 21/21 trên bốn suite, các kiểm tra backend/frontend mục tiêu và git diff --check đạt. Không còn blocker ở source. Đã bỏ quan hệ cha–con trong source. Migration tasks.0008_remove_task_hierarchy đang chờ Owner duyệt riêng cho development. SRS/HLD v5 dùng phần kiểm kê ngày 04/12 trong API_DOCUMENTATION.md và DATABASE_SCHEMA.md. Kết quả và phạm vi file ở PROGRESS.md. Các mục trước đó có nhắc tới Subtask là lịch sử.
+
 ## Final practical completion — 2026-12-04
 
 **MVP practical completion.** Manual Task creation now works from Video review and failure states using the existing scoped Task dialog. Only brief and eligible selected evidence transfer. Targeted Vitest 101/101 and isolated Playwright 3/3 passed, including an ordinary Task POST after no evidence. Build/typecheck and lint exited 0. Development serves the current frontend, authorized Video readiness passed. Zero new provider calls. Historical synthesis live FAIL remains recorded. Owner can use the manual path immediately. [MVP handover](AI_MVP.md#final-practical-completion--2026-12-04)

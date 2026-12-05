@@ -97,7 +97,7 @@ test(`${providerName} wire flow with fake transport saves the edited estimate fo
   const detail = await page.request.get(`${scope().apiTasks}${taskId}/`)
   expect(detail.status()).toBe(200)
   const saved = await detail.json() as { deadline: string }
-  expect(saved).toMatchObject({ description, priority: 'HIGH', status: 'PENDING', parent_id: null, active_assignment: null, estimated_hours: '3.25' })
+  expect(saved).toMatchObject({ description, priority: 'HIGH', status: 'PENDING', active_assignment: null, estimated_hours: '3.25' })
   expect(Date.parse(saved.deadline)).toBe(expectedDeadline)
   const list = await page.request.get(scope().apiTasks)
   expect(list.status()).toBe(200)

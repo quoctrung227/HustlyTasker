@@ -23,7 +23,7 @@ const user: User = { id: '00000000-0000-4000-8000-000000000803', email: 'stabili
 const otherUser: User = { ...user, id: '00000000-0000-4000-8000-000000000813', email: 'other-stability@example.test', username: 'other-stability', first_name: 'Thành viên tiếp theo' }
 const profile: Profile = { id: profileId, name: 'Tổ chức thử nghiệm ổn định', status: 'ACTIVE', created_at: created, updated_at: created }
 const workspace: Workspace = { id: workspaceId, profile_id: profileId, name: 'Không gian thử nghiệm ổn định', description: null, period: '2026-10-01', status: 'ACTIVE', created_at: created, updated_at: created }
-const task: Task = { id: '00000000-0000-4000-8000-000000000804', workspace_id: workspaceId, parent_id: null, title: 'Công việc đã có', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: created, updated_at: created }
+const task: Task = { id: '00000000-0000-4000-8000-000000000804', workspace_id: workspaceId, title: 'Công việc đã có', description: null, status: 'PENDING', priority: 'MEDIUM', deadline: null, active_assignment: null, can_start: false, can_submit: false, created_at: created, updated_at: created }
 const capabilities: WorkCapabilities = { createWorkspace: true, manageWorkspace: true, manageTasks: true, manageLifecycle: true }
 const base = `/profiles/${profileId}/workspaces/${workspaceId}/tasks`
 const otherBase = `/profiles/${otherProfileId}/workspaces/${otherWorkspaceId}/tasks`
@@ -105,7 +105,7 @@ beforeEach(() => {
   vi.spyOn(workApi, 'createTask').mockResolvedValue(task)
   vi.spyOn(notificationApi, 'unreadCount').mockResolvedValue(0)
   vi.spyOn(aiApi, 'availability').mockResolvedValue({ contract_version: 'ai.v1', enabled: false, mode: 'fixture_demo', generated_by_ai: false,
-    scenarios: [], limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 3, max_request_bytes: 32768 } })
+    scenarios: [], limits: { max_brief_chars: 6000, max_tasks: 20, max_depth: 0, max_request_bytes: 32768 } })
 })
 
 afterEach(() => {

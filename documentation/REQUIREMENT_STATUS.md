@@ -1,5 +1,15 @@
 # HUSTLYTASKER REQUIREMENT STATUS
 
+## HT-SUBTASK-CLEANUP — Development migration complete — 05/12/2026
+
+Development đã áp dụng tasks.0008; 49 migrations, plan rỗng. Xem HANDOVER.md để đối chiếu backup và dữ liệu.
+
+Các checkpoint dưới đây ghi nhận trạng thái tại thời điểm trước rollout.
+
+## Phạm vi đồ án v5 — HT-SUBTASK-CLEANUP, 04/12/2026
+
+Project và Subtask được loại khỏi phạm vi theo quyết định ngày 25/11/2026. Task độc lập thuộc Workspace. Source đã bỏ hỗ trợ phân cấp; development còn cột cũ đến khi Owner duyệt tasks.0008. Xem PROGRESS.md và phần kiểm kê v5 của API_DOCUMENTATION.md, DATABASE_SCHEMA.md. Các mốc triển khai hierarchy trước đây được giữ làm lịch sử.
+
 ## HT-AI-MVP Vision blocker resolution — 2026-12-02
 
 One-frame Vision reached 4/4 observed categories after the prompt

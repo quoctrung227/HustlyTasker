@@ -191,7 +191,7 @@ def parse_task_plan(raw, limits: ValidationLimits):
             code=code, path="response")
     _enum(data["contract_version"], (TASK_PLAN_VERSION,), field="contract_version", code=code)
     nodes = []
-    refs = {}
+    refs = set()
     for item in _array(data["tasks"], field="tasks", minimum=1, maximum=limits.max_tasks, code=code):
         _object(item, fields=("local_ref", "parent_ref", "title", "description", "priority",
                               "proposed_deadline", "notes"), code=code, path="tasks")
@@ -199,7 +199,7 @@ def parse_task_plan(raw, limits: ValidationLimits):
         parent = item["parent_ref"]
         if type(ref) is not str or not _LOCAL_REF.fullmatch(ref) or ref in refs:
             _fail(code, "local_ref")
-        if parent is not None and (type(parent) is not str or not _LOCAL_REF.fullmatch(parent)):
+        if parent is not None:
             _fail(code, "parent_ref")
         node = TaskNode(
             ref, parent,
@@ -210,19 +210,7 @@ def parse_task_plan(raw, limits: ValidationLimits):
             _text(item["notes"], field="notes", maximum=500, code=code),
         )
         nodes.append(node)
-        refs[ref] = node
-    for node in nodes:
-        visited = set()
-        current = node
-        depth = 0
-        while current.parent_ref is not None:
-            if current.local_ref in visited or current.parent_ref not in refs:
-                _fail(code, "parent_ref")
-            visited.add(current.local_ref)
-            current = refs[current.parent_ref]
-            depth += 1
-            if depth > limits.max_depth:
-                _fail(code, "parent_ref")
+        refs.add(ref)
     return TaskPlan(TASK_PLAN_VERSION, tuple(nodes),
                     _strings(data["assumptions"], field="assumptions", code=code),
                     _strings(data["warnings"], field="warnings", code=code))
