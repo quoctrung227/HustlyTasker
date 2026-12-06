@@ -1,5 +1,9 @@
 # HUSTLYTASKER HANDOVER
 
+## HT-WORKSPACE-SORT — 06/12/2026
+
+Chi tiết tổ chức và **Xem tất cả** dùng chung API danh sách Workspace. API xếp kỳ mới nhất lên đầu trước khi phân trang, đưa dữ liệu cũ chưa có kỳ xuống cuối. Workspace mới có kỳ mới nhất đứng đầu trang 1 khi truy vấn được làm mới. Kiểm thử mục tiêu trên PostgreSQL cô lập đạt 2/2. Xem `PROGRESS.md` để biết phạm vi kiểm tra.
+
 ## HT-UI-FINAL-ADJUSTMENT — 05/12/2026
 
 Banner Tổng quan cao 224 px từ chiều rộng 1024 px và căn giữa thông điệp theo chiều dọc. Trên trang Công việc, dòng desktop cao khoảng 80–100 px, mô tả một dòng có dấu ba chấm, ngày cập nhật và người phụ trách cùng nhóm. Tên dài có thể xuống dòng. Editor chưa bắt đầu vẫn chỉ nhận phần xem trước. Ở 1920×960, có thể cần cuộn nhẹ để thấy hết footer.

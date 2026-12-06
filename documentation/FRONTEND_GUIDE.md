@@ -1,5 +1,9 @@
 # HustlyTasker frontend guide
 
+## HT-WORKSPACE-SORT — 06/12/2026
+
+Chi tiết tổ chức hiển thị tối đa ba Workspace đầu của trang 1. Trang **Xem tất cả** dùng cùng API với phân trang. API sắp xếp theo kỳ tháng/năm giảm dần trước khi phân trang và đưa Workspace cũ chưa có kỳ xuống cuối. Sau khi tạo Workspace, cơ chế làm mới truy vấn hiện có lấy lại danh sách theo thứ tự này.
+
 ## HT-UI-CONSISTENCY — 05/12/2026
 
 Trong AppLayout, topbar nằm trong luồng bố cục, sticky ở mép trên, cao 66 px. Khoảng chừa khi cuộn là 74 px cho liên kết neo và phần tử nhận focus. Vùng nội dung có padding 24 px trên desktop, 16 px trên điện thoại. Tiêu đề trang 28–30 px, tiêu đề section 20–22 px, tiêu đề card 16–18 px. Nội dung dùng 14–15 px, chú thích 12–13 px. Component dùng chung có padding card 18 px, khoảng cách khối 16–18 px và chiều cao tối thiểu 40 px cho điều khiển một dòng. Ô nhập trên điện thoại dùng chữ 16 px để dễ đọc. Textarea và khối có nội dung dài được phép tăng chiều cao.

@@ -704,17 +704,49 @@ class ProfileWorkspaceReadApiTests(APITestCase):
         self.assertIsNone(second_page.data["next"])
         self.assertIsNotNone(second_page.data["previous"])
 
-        paged_ids = self.response_ids(first_page) | self.response_ids(
-            second_page
-        )
-        self.assertSetEqual(
-            paged_ids,
-            {
-                str(self.admin_workspace.id),
-                str(self.editor_workspace.id),
+        self.assertEqual(
+            [row["id"] for row in first_page.data["results"]],
+            [
                 str(self.viewer_workspace.id),
-            },
+                str(self.editor_workspace.id),
+            ],
         )
+        self.assertEqual(
+            [row["id"] for row in second_page.data["results"]],
+            [str(self.admin_workspace.id)],
+        )
+
+    def test_workspace_list_sorts_months_before_pagination_and_refreshes_after_create(self):
+        self.client.force_login(self.owner)
+        list_url = self.workspace_list_url(self.profile.id)
+        Workspace.objects.create(
+            name="January", profile=self.profile, owner=self.owner,
+            period=date(2027, 1, 1),
+        )
+        Workspace.objects.create(
+            name="December", profile=self.profile, owner=self.owner,
+            period=date(2026, 12, 1),
+        )
+        Workspace.objects.bulk_create([
+            Workspace(name="Legacy", profile=self.profile, owner=self.owner),
+        ])
+
+        def periods(page):
+            response = self.client.get(list_url, {"page": page, "page_size": 2})
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            return [row["period"] for row in response.data["results"]]
+
+        self.assertEqual(periods(1), ["2027-01-01", "2026-12-01"])
+        self.assertEqual(periods(2), ["2026-05-01", "2026-04-01"])
+        self.assertEqual(periods(4), ["2026-01-01", None])
+
+        created = self.client.post(
+            list_url, {"name": "February", "period": "2027-02-01"}, format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(periods(1), ["2027-02-01", "2027-01-01"])
+        self.assertEqual(periods(2), ["2026-12-01", "2026-05-01"])
+        self.assertEqual(periods(5), [None])
 
     def test_unsupported_unsafe_methods_do_not_write(self):
         self.client.force_login(self.owner)

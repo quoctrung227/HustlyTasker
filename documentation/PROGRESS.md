@@ -1,5 +1,9 @@
 # PROJECT PROGRESS
 
+## HT-WORKSPACE-SORT — 06/12/2026
+
+Cập nhật thứ tự tại `WorkspaceListView` trong `backend/apps/workspace/views.py` và hai ca kiểm thử trong `backend/apps/workspace/test_api.py`. Chạy `scripts/test-backend.ps1` với hai ca sắp xếp/phân trang, đạt 2/2, exit 0. Kiểm tra tháng 12 sang tháng 1, thứ tự qua các trang, Workspace mới nhất sau khi tạo, dữ liệu chưa có kỳ và phạm vi thấy Workspace của thành viên. Django check và kiểm tra lệch migration đạt trên môi trường thử. Cập nhật hợp đồng API và hướng dẫn frontend.
+
 ## HT-UI-FINAL-ADJUSTMENT — 05/12/2026
 
 Sửa `frontend/src/styles.css`, `frontend/src/pages/tasks.tsx` và `frontend/e2e/dashboard.spec.ts`. Vitest Tổng quan/Công việc 55/55, Chromium 3/3, typecheck, lint và build đạt. Chromium kiểm tra banner căn giữa, dòng Task 80–100 px trên dữ liệu mẫu và luồng Editor bắt đầu công việc. Đã cập nhật kiểm thử 1920×960 cho chiều cao banner mới; ở 1920×1080 toàn trang vẫn nằm trong viewport. Đã dọn tài nguyên cô lập. Build có cảnh báo bundle trên 500 kB.

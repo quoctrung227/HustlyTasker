@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.db.models import F
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import (
@@ -458,6 +459,7 @@ class WorkspaceListView(TenantApiViewMixin, generics.ListAPIView):
         return workspaces_visible_to(
             self.profile_access_context
         ).order_by(
+            F("period").desc(nulls_last=True),
             "created_at",
             "id",
         )

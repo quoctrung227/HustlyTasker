@@ -2382,8 +2382,10 @@ List endpoints use the standard DRF page-number envelope:
 ```
 
 The default `page_size` is 20 and the client may request at most 100 with the
-`page_size` query parameter. Profile/Workspace results have fixed stable
-ordering by `created_at`, then `id`; member results use `joined_at`, then `id`.
+`page_size` query parameter. Profile results are ordered by `created_at`, then
+`id`. Workspace results are ordered by monthly `period` descending before
+pagination. Legacy rows with `period: null` come last, and ties use
+`created_at`, then `id`. Member results use `joined_at`, then `id`.
 This slice exposes no client-controlled search, filter, or ordering.
 
 Workspace visibility is fail-closed:
