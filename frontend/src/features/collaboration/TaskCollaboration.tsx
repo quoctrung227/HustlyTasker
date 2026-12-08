@@ -1,6 +1,7 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import type { FormEvent, ReactNode, Ref } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChatsCircleIcon, FileVideoIcon } from '@phosphor-icons/react'
 import { dateTimeLabel } from '../../components/page'
 import { Alert, Button, Card, Dialog, EmptyState, ErrorState, PageSkeleton, Pagination } from '../../components/ui'
 import { isApiError } from '../../services/api/client'
@@ -22,7 +23,7 @@ export type CommentComposerHandle = { appendDraft: (text: string) => CommentDraf
 
 function DeliverableCard({ item, children }: { item: Deliverable; children?: ReactNode }) {
   const href = safeDeliverableUrl(item.file_url)
-  return <Card className="collaboration-item"><article aria-label={item.revision === null ? 'Sản phẩm bàn giao cũ' : `Phiên bản ${item.revision}`}>
+  return <Card className="collaboration-item" data-deliverable-status={item.status}><article aria-label={item.revision === null ? 'Sản phẩm bàn giao cũ' : `Phiên bản ${item.revision}`}>
     <div className="section-heading"><h3>{item.revision === null ? 'Bản ghi cũ · chưa có phiên bản' : `Phiên bản ${item.revision}`}</h3><span className="collaboration-status">{deliverableLabels[item.status]}</span></div>
     <p className="collaboration-meta">{memberLabel(item.uploaded_by_profile_membership_id)} · <time dateTime={item.created_at}>{dateTimeLabel(item.created_at)}</time></p>
     {href ? <a className="text-link comment-content" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Mở sản phẩm<span className="sr-only"> (mở trong thẻ mới)</span></a>
@@ -217,18 +218,24 @@ function ScopedTaskCollaboration({ profileId, workspaceId, task, currentUserId, 
 
   return <>
     {notice && <Alert kind="success">{notice}</Alert>}{denial && <Alert kind="error">{denial}</Alert>}
-    <section id="deliverables" className="collaboration-section" aria-labelledby="deliverables-title"><div className="section-heading"><div><p className="eyebrow">SẢN PHẨM VÀ PHẢN HỒI</p><h2 id="deliverables-title">Sản phẩm và đánh giá</h2></div></div>
+    <section id="deliverables" className="collaboration-section task-section task-section--deliverables" aria-labelledby="deliverables-title"><div className="section-heading task-section-heading">
+      <span className="task-section-icon"><FileVideoIcon aria-hidden="true" /></span>
+      <div><p className="eyebrow">SẢN PHẨM VÀ PHẢN HỒI</p><h2 id="deliverables-title">Sản phẩm và đánh giá</h2></div>
+    </div>
       <p className="read-note">Lịch sử nộp và đánh giá của riêng công việc này. Quy trình duyệt được quản lý trên máy chủ.</p>
       <SubmitDeliverable profileId={profileId} workspaceId={workspaceId} taskId={task.id} active={active} canSubmit={task.can_submit && task !== blockedSubmitTask} onSaved={saveDeliverable} onFailure={failed} />
       {deliverables.isPending ? <PageSkeleton label="Đang tải sản phẩm bàn giao…" /> : deliverables.isError ? <ErrorState error={deliverables.error} onRetry={() => void deliverables.refetch()} />
         : <>{deliverables.data.results.length ? <ol className="collaboration-list">{deliverables.data.results.map((item) => <li key={item.id}><DeliverableCard item={item}><ReviewDeliverable item={item} profileId={profileId} workspaceId={workspaceId} taskId={task.id} active={active} onSaved={saveDeliverable} onFailure={failed} /></DeliverableCard></li>)}</ol>
           : <EmptyState title="Chưa có sản phẩm bàn giao" description="Các phiên bản và nhận xét đánh giá sẽ xuất hiện tại đây khi được nộp." />}<Pagination page={deliverablePage} count={deliverables.data.count} onPageChange={setDeliverablePage} /></>}
     </section>
-    <section id="comments" className="collaboration-section" aria-labelledby="comments-title"><div className="section-heading"><div><p className="eyebrow">CÙNG LÀM RÕ CÔNG VIỆC</p><h2 id="comments-title">Thảo luận</h2></div></div>
+    <section id="comments" className="collaboration-section task-section task-section--discussion" aria-labelledby="comments-title"><div className="section-heading task-section-heading">
+      <span className="task-section-icon"><ChatsCircleIcon aria-hidden="true" /></span>
+      <div><p className="eyebrow">CÙNG LÀM RÕ CÔNG VIỆC</p><h2 id="comments-title">Thảo luận</h2></div>
+    </div>
       {!active && <p className="read-note">Không gian hoặc tổ chức đã lưu trữ. Thảo luận được giữ ở chế độ chỉ đọc.</p>}
       {comments.isPending ? <PageSkeleton label="Đang tải bình luận…" /> : comments.isError ? <ErrorState error={comments.error} onRetry={() => void comments.refetch()} /> : <>
         {comments.data.results.length ? <ol className="collaboration-list">{comments.data.results.map((comment) => <li key={comment.id} id={`comment-${comment.id}`}><Card className="collaboration-item"><article aria-label={`Bình luận ${comment.id.slice(0, 8)}`}>
-          <p className="collaboration-meta">{memberLabel(comment.author_profile_membership_id)} · <time dateTime={comment.created_at}>{dateTimeLabel(comment.created_at)}</time>{comment.edited_at && <> · Đã chỉnh sửa <time dateTime={comment.edited_at}>{dateTimeLabel(comment.edited_at)}</time></>}</p>
+          <p className="collaboration-meta"><strong>{memberLabel(comment.author_profile_membership_id)}</strong><time dateTime={comment.created_at}>{dateTimeLabel(comment.created_at)}</time>{comment.edited_at && <span>Đã chỉnh sửa <time dateTime={comment.edited_at}>{dateTimeLabel(comment.edited_at)}</time></span>}</p>
           {comment.is_deleted ? <p className="read-note">Bình luận đã được xóa.</p> : <><p className="comment-content">{comment.content}</p><div className="work-actions">
             {active && comment.can_edit && <Button variant="ghost" onClick={() => setAction({ type: 'edit', comment })}>Chỉnh sửa bình luận</Button>}
             {active && comment.can_delete && <Button variant="ghost" onClick={() => setAction({ type: 'delete', comment })}>Xóa bình luận</Button>}

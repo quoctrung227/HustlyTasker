@@ -17,11 +17,11 @@ export function StatusChart({ rows, total }: { rows: AnalyticsSummary['distribut
     return `${colors[row.status]} ${start}% ${position}%`
   })
   const current = rows.find((row) => row.status === selected && row.count > 0)
-  return <Card className="analytics-chart"><h2 id={titleId}>Phân bổ trạng thái công việc</h2><p className="field__hint">Công việc tạo trong kỳ, theo trạng thái hiện tại. Cảnh báo quá hạn có thể áp dụng cho nhiều trạng thái.</p>
+  return <Card className="analytics-chart"><h2 id={titleId}>Phân bổ trạng thái công việc</h2>
     {total === 0 ? <p className="analytics-chart-empty">Chưa có công việc tạo trong khoảng thời gian này.</p> : <>
       <div className="analytics-donut-layout"><div className="analytics-donut" aria-hidden="true" style={{ background: `conic-gradient(${stops.join(',')})` }}><span><strong>{number(total)}</strong>Công việc</span></div>
         <ul className="analytics-legend" aria-label="Số lượng và tỷ lệ từng trạng thái">{rows.filter((row) => row.count > 0).map((row) => <li key={row.status}><button type="button" className="analytics-legend-button" aria-pressed={selected === row.status} onClick={() => setSelected(row.status)} onFocus={() => setSelected(row.status)} onMouseEnter={() => setSelected(row.status)}><span className="analytics-swatch" aria-hidden="true" style={{ background: colors[row.status] }} /><span>{taskStatusLabels[row.status]}</span><strong>{number(row.count)} <small>({(row.count / total * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%)</small></strong></button></li>)}</ul>
-      </div><p className="analytics-chart-insight" role="status">{current ? `${taskStatusLabels[current.status]}: ${number(current.count)} công việc.` : `${number(total)} công việc được tạo trong khoảng ngày đã chọn. Chọn chú giải để xem số liệu.`}</p>
+      </div><p className="analytics-chart-insight" role="status">{current ? `${taskStatusLabels[current.status]}: ${number(current.count)} công việc.` : null}</p>
     </>}
   </Card>
 }
@@ -33,7 +33,7 @@ export function ApprovalChart({ rows }: { rows: AnalyticsSummary['approval_trend
   const point = (index: number, value: number) => ({ x: rows.length < 2 ? width / 2 : left + index * (width - left - right) / (rows.length - 1), y: height - bottom - value / maximum * (height - top - bottom) })
   const points = rows.map((row, index) => { const p = point(index, row.count); return `${p.x},${p.y}` }).join(' ')
   const current = rows.find((row) => row.month === selected)
-  return <Card className="analytics-chart"><h2 id={titleId}>Công việc được nghiệm thu theo tháng</h2><p className="field__hint">Tính theo thời điểm đánh giá được phê duyệt, kể cả công việc tạo trước kỳ. Giờ Việt Nam (UTC+7).</p>
+  return <Card className="analytics-chart"><h2 id={titleId}>Công việc được nghiệm thu theo tháng</h2>
     {!rows.length ? <p className="analytics-chart-empty">Chưa có dữ liệu thời gian phù hợp để hiển thị.</p> : <>
       <svg className="analytics-chart-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         {[0, 0.5, 1].map((fraction) => { const y = height - bottom - fraction * (height - top - bottom); return <g key={fraction}><line x1={left} x2={width - right} y1={y} y2={y} className="analytics-chart-grid" /><text x={left - 10} y={y + 4} textAnchor="end">{number(Math.round(maximum * fraction))}</text></g> })}
@@ -41,8 +41,7 @@ export function ApprovalChart({ rows }: { rows: AnalyticsSummary['approval_trend
         {rows.map((row, index) => { const p = point(index, row.count); return <g key={row.month}><circle cx={p.x} cy={p.y} r={selected === row.month ? 6 : 4} className="analytics-trend-dot" />{(rows.length <= 6 || index === 0 || index === rows.length - 1 || index % 3 === 0) && <text x={p.x} y={height - 12} textAnchor="middle">{monthLabel(row.month)}</text>}</g> })}
       </svg>
       <section className="analytics-trend-values" aria-label="Số công việc nghiệm thu từng tháng">{rows.map((row) => <button type="button" key={row.month} className="analytics-month-value" aria-pressed={selected === row.month} onFocus={() => setSelected(row.month)} onMouseEnter={() => setSelected(row.month)} onClick={() => setSelected(row.month)}><span>{monthLabel(row.month)}</span><strong>{number(row.count)} công việc</strong></button>)}</section>
-      <p className="analytics-chart-insight" role="status">{current ? `${monthLabel(current.month)}: ${number(current.count)} công việc được nghiệm thu.` : 'Chọn một tháng để xem số nghiệm thu chính xác.'}</p>
-      {rows.length === 1 && <p className="field__hint">Chọn khoảng thời gian nhiều tháng để xem xu hướng; không suy diễn xu hướng từ một điểm.</p>}
+      <p className="analytics-chart-insight" role="status">{current ? `${monthLabel(current.month)}: ${number(current.count)} công việc được nghiệm thu.` : null}</p>
     </>}
   </Card>
 }

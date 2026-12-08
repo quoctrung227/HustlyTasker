@@ -15,18 +15,18 @@ export function useUnreadCount(userId: string) {
 }
 
 // These event descriptions are application copy. Invitation details remain server data.
-const eventLabels: Record<AppNotification['event_type'], { title: string; message: string }> = {
-  TASK_ASSIGNED: { title: 'Bạn được giao công việc', message: 'Bạn vừa được phân công phụ trách một công việc.' },
-  TASK_UNASSIGNED: { title: 'Đã gỡ phân công', message: 'Bạn không còn phụ trách một công việc.' },
-  REVIEW_SUBMITTED: { title: 'Có sản phẩm chờ đánh giá', message: 'Một sản phẩm bàn giao đã sẵn sàng để đánh giá nội bộ.' },
-  REVIEW_APPROVED: { title: 'Sản phẩm đã được duyệt', message: 'Một sản phẩm bàn giao đã được phê duyệt.' },
-  REVIEW_CHANGES_REQUESTED: { title: 'Có yêu cầu chỉnh sửa', message: 'Một sản phẩm bàn giao cần được chỉnh sửa.' },
-  TASK_COMMENTED: { title: 'Có bình luận mới', message: 'Có bình luận mới trong một công việc bạn tham gia.' },
-  PROFILE_INVITED: { title: 'Lời mời tham gia tổ chức', message: 'Bạn được mời tham gia một tổ chức.' },
+const eventTitles: Record<AppNotification['event_type'], string> = {
+  TASK_ASSIGNED: 'Bạn được giao công việc',
+  TASK_UNASSIGNED: 'Đã gỡ phân công',
+  REVIEW_SUBMITTED: 'Có sản phẩm chờ đánh giá',
+  REVIEW_APPROVED: 'Sản phẩm đã được duyệt',
+  REVIEW_CHANGES_REQUESTED: 'Có yêu cầu chỉnh sửa',
+  TASK_COMMENTED: 'Có bình luận mới',
+  PROFILE_INVITED: 'Lời mời tham gia tổ chức',
 }
 
 export function notificationEventTitle(event: AppNotification['event_type']) {
-  return eventLabels[event].title
+  return eventTitles[event]
 }
 
 export function NotificationFeed(props: { userId: string; preview?: boolean; onNavigate?: () => void }) {
@@ -75,13 +75,13 @@ function ScopedNotificationFeed({ userId, preview = false, onNavigate }: { userI
     {!preview && <div className="list-toolbar"><label className="page-search">Trạng thái thông báo<select className="input" aria-label="Trạng thái thông báo" value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); setFailure(null); setNotice('') }}><option value="all">Tất cả</option><option value="unread">Chưa đọc</option><option value="read">Đã đọc</option></select></label><Button variant="secondary" icon={<ArrowClockwiseIcon aria-hidden="true" />} disabled={query.isFetching} onClick={() => void cache.invalidateQueries({ queryKey: notificationKeys.user(userId) })}>Làm mới thông báo</Button></div>}
     {Boolean(failure) && <Alert kind="error">{isApiError(failure) ? failure.message : 'Chưa thể đánh dấu đã đọc. Vui lòng thử lại.'}</Alert>}
     {notice && <Alert kind="success">{notice}</Alert>}
-    {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : query.isPending || query.isFetching ? <PageSkeleton label="Đang tải thông báo…" /> : !rows?.length ? <EmptyState title="Chưa có thông báo" description="Các cập nhật bạn được phép xem sẽ xuất hiện tại đây." /> : <>
+    {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : query.isPending || query.isFetching ? <PageSkeleton label="Đang tải thông báo…" /> : !rows?.length ? <EmptyState title="Chưa có thông báo" /> : <>
       <ul className="notification-list">{rows.map((item) => {
-        const label = eventLabels[item.event_type]
+        const title = notificationEventTitle(item.event_type)
         const taskPath = item.target_type === 'PROFILE_INVITATION' ? null : notificationTaskPath(item)
-        return <li key={item.id}><Card className={`notification-item${item.is_read ? '' : ' notification-item--unread'}`}><article aria-label={label.title}>
+        return <li key={item.id}><Card className={`notification-item${item.is_read ? '' : ' notification-item--unread'}`}><article aria-label={title}>
         <div className="collaboration-meta"><span className="collaboration-status">{item.is_read ? 'Đã đọc' : 'Chưa đọc'}</span><time dateTime={item.created_at}>{dateTimeLabel(item.created_at)}</time></div>
-        <h3>{label.title}</h3><p className="notification-message">{label.message}</p>
+        <h3>{title}</h3>
         {item.target_type === 'PROFILE_INVITATION' && <>
           <p className="preserve-text">Tổ chức <strong>{item.invitation.profile_name}</strong> · Người mời {item.invitation.inviter_display_label} · {invitationRoleLabels[item.invitation.requested_role]}</p>
           <InvitationDecision key={`${userId}:${item.invitation_id}`} userId={userId} invitation={item.invitation} onNavigate={onNavigate} />
@@ -92,7 +92,7 @@ function ScopedNotificationFeed({ userId, preview = false, onNavigate }: { userI
           {!item.is_read && <Button variant="secondary" busy={busyId === item.id} disabled={!!busyId} onClick={() => void markRead(item)}>Đánh dấu đã đọc</Button>}</div>
       </article></Card></li>
       })}</ul>
-      {preview ? <p className="field__hint">Hiển thị tối đa 5 thông báo trên trang đầu.</p> : <Pagination page={page} count={query.data.count} onPageChange={setPage} disabled={!!busyId} />}
+      {!preview && <Pagination page={page} count={query.data.count} onPageChange={setPage} disabled={!!busyId} />}
     </>}
   </section>
 }

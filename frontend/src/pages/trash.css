@@ -1,14 +1,14 @@
-.trash-toolbar { display: grid; gap: 1.25rem; margin: 1.5rem 0 1rem; }
+.trash-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin: 12px 0; }
 .trash-type-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; min-width: 0; border: 0; padding: 0; margin: 0; }
-.trash-toolbar .field { max-width: 32rem; }
-.trash-list { display: grid; gap: 1rem; padding: 0; list-style: none; margin: 1rem 0; }
+.trash-toolbar .field { flex: 1 1 15rem; max-width: 23rem; min-width: 0; margin-bottom: 0; }
+.trash-list { display: grid; gap: 10px; padding: 0; list-style: none; margin: 10px 0; }
 .trash-list > li { min-width: 0; }
 .trash-card { padding: 1.5rem; overflow-wrap: anywhere; }
 .trash-card__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .trash-card__heading > div { min-width: 0; }
-.trash-card h2 { margin: .25rem 0 1rem; font-size: 1.25rem; }
+.trash-card h2 { margin: .2rem 0 .65rem; font-size: 1.125rem; }
 .trash-countdown { flex-shrink: 0; padding: .35rem .6rem; border-radius: var(--radius-control); background: var(--color-canvas); font-size: .875rem; }
-.trash-metadata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem 1.25rem; margin: 0 0 1rem; }
+.trash-metadata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem 1.25rem; margin: 0 0 .5rem; }
 .trash-metadata dt { font-size: .875rem; color: var(--color-muted); }
 .trash-metadata dd { margin: .25rem 0 0; }
 .trash-impact { margin: .75rem 0; font-size: .875rem; }

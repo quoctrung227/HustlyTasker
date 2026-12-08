@@ -45,6 +45,7 @@ describe('approved analytics dashboard layout', () => {
     expect(screen.getByText(/công việc đã hoàn thành nhưng chưa đối chiếu/)).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Phân bổ trạng thái công việc' })).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Công việc được nghiệm thu theo tháng' })).toBeVisible()
+    await userEvent.click(screen.getByText('Cách tính chỉ số'))
     expect(screen.getByText(/lượt đánh giá được phê duyệt trong kỳ, kể cả công việc tạo ngoài kỳ/)).toBeVisible()
     expect(screen.queryByText('Tiền đã nhận')).not.toBeInTheDocument()
     const employees = await screen.findByRole('table', { name: 'Hiệu suất nhân viên trong phạm vi đã chọn' })

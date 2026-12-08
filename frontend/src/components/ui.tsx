@@ -51,12 +51,12 @@ export function Alert({ kind = 'info', title, children, className }: {
   )
 }
 
-export function EmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="empty-state">
       <span className="empty-state__icon" aria-hidden="true"><Tray size={28} /></span>
       <h2>{title}</h2>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       {action && <div className="empty-state__action">{action}</div>}
     </div>
   )

@@ -46,7 +46,7 @@ function ActionForm({ action, allowed, onSubmit, onSaved, onFailure, onClose, on
     } finally { if (!controller.signal.aborted) { request.current = null; setPending(false); onPending(false) } }
     if (saved && !controller.signal.aborted) onSaved(saved)
   }
-  return <form className="work-form" onSubmit={submit} noValidate aria-busy={pending || undefined}>
+  return <form className="work-form collaboration-action-form" onSubmit={submit} noValidate aria-busy={pending || undefined}>
     {failure && <div className="form-summary" ref={summary} tabIndex={-1}><Alert kind="error" title="Chưa thể lưu thay đổi"><p>{failure.message}</p>{failure.field && <a href={`#${id}`} onClick={(event) => { event.preventDefault(); document.getElementById(id)?.focus() }}>{failure.field}</a>}</Alert></div>}
     {action === 'approve' && <p>Phê duyệt phiên bản này? Máy chủ sẽ kiểm tra lại quyền và trạng thái trước khi hoàn thành công việc.</p>}
     <div className={`field${failure?.field ? ' field--invalid' : ''}`}><label className="field__label" htmlFor={id}>{labels[action]}{action === 'approve' && <span className="field__hint"> (không bắt buộc)</span>}</label>

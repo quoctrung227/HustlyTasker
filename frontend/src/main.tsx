@@ -6,6 +6,7 @@ import '@fontsource-variable/plus-jakarta-sans'
 import './styles.css'
 import { AppErrorBoundary, AppRoutes } from './app/App'
 import { AuthProvider } from './features/auth/AuthProvider'
+import './work-layout.css'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: {
   retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false,

@@ -90,7 +90,6 @@ describe('Workspace access roster and server authority', () => {
     setup()
     expect(await screen.findByText('Thành viên thực hiện · Đang hoạt động')).toBeInTheDocument()
     expect(screen.getByText('Quản trị kế thừa từ tổ chức')).toBeInTheDocument()
-    expect(screen.getByText(/Chủ sở hữu\/Quản trị viên tổ chức có quyền kế thừa dù không có dòng/)).toBeInTheDocument()
     expect(screen.queryByText(member.id)).not.toBeInTheDocument()
     expect(screen.queryByText(candidateId)).not.toBeInTheDocument()
   })
@@ -99,7 +98,7 @@ describe('Workspace access roster and server authority', () => {
     vi.mocked(workspaceAccessApi.members).mockResolvedValue({ ...ownerPage, ...page([]) })
     setup()
     expect(await screen.findByText('Chưa có phân quyền trực tiếp')).toBeInTheDocument()
-    expect(screen.getByText(/Bạn đang có quyền quản trị kế thừa/)).toBeInTheDocument()
+    expect(screen.getByText('Quản trị kế thừa từ tổ chức')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Thêm thành viên' })).toBeInTheDocument()
   })
 

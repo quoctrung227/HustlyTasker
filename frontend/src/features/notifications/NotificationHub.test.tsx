@@ -54,9 +54,11 @@ describe('Personal notification UI', () => {
     expect(accept).not.toHaveBeenCalled()
     expect(decline).not.toHaveBeenCalled()
   })
-  it('renders Vietnamese event copy and a validated internal route, ignoring server prose and target_url', async () => {
+  it('renders a Vietnamese event title without a repeated description and uses a validated internal route', async () => {
     setup()
-    expect(await screen.findByRole('article', { name: 'Có bình luận mới' })).toHaveTextContent('Có bình luận mới trong một công việc bạn tham gia.')
+    const article = await screen.findByRole('article', { name: 'Có bình luận mới' })
+    expect(within(article).getByRole('heading', { name: 'Có bình luận mới' })).toBeVisible()
+    expect(article).not.toHaveTextContent('Có bình luận mới trong một công việc bạn tham gia.')
     expect(screen.queryByText(item.message)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Mở công việc' })).toHaveAttribute('href', notificationTaskPath(item))
     expect(notificationApi.markRead).not.toHaveBeenCalled()

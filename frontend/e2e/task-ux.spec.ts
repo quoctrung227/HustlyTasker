@@ -84,7 +84,7 @@ async function checkDocumentLinks(page: Page) {
 test.describe('Task UX refinement — real React mutations and isolated PostgreSQL', () => {
   test.describe.configure({ mode: 'serial' })
   const contexts: BrowserContext[] = [], failures: string[] = [], externalRequests: string[] = []
-  let manager: Page, taskId: string, desktopCardHeight: number, desktopFactsHeight: number
+  let manager: Page, taskId: string, desktopCardHeight: number
   function observe(page: Page) {
     page.on('pageerror', (error) => failures.push(error.name))
     page.on('response', (response) => { if (response.status() >= 500) failures.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`) })
@@ -139,10 +139,16 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
       await region.focus()
       const headerBefore = await box(card.getByRole('heading', { name: 'Thông tin công việc', exact: true }))
       const factsBefore = await box(facts), cardBefore = await box(card)
-      const maximum = await manager.evaluate(() => 24 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
-      if (size.width > 639) expect(Math.abs(cardBefore.height - maximum)).toBeLessThan(2)
-      else {
-        expect(cardBefore.height).toBeLessThanOrEqual(maximum + 1)
+      if (size.width >= 768) {
+        expect(Math.abs(cardBefore.height - factsBefore.height)).toBeLessThan(2)
+        const documents = await box(manager.locator('.task-brief-documents'))
+        const compensation = await box(manager.locator('.task-brief-compensation'))
+        expect(Math.abs(documents.height - compensation.height)).toBeLessThan(2)
+        expect(Math.abs(documents.x - cardBefore.x)).toBeLessThan(2)
+        expect(Math.abs(compensation.x - factsBefore.x)).toBeLessThan(2)
+        expect(Math.abs(documents.width - cardBefore.width)).toBeLessThan(2)
+        expect(Math.abs(compensation.width - factsBefore.width)).toBeLessThan(2)
+      } else {
         expect(factsBefore.y).toBeGreaterThanOrEqual(cardBefore.y + cardBefore.height)
       }
       expect(await region.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
@@ -161,7 +167,7 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
       expect(Math.abs((await box(facts)).height - factsBefore.height)).toBeLessThan(2)
       expect(await manager.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       expect((await new AxeBuilder({ page: manager }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
-      if (size.width === 1440) { desktopCardHeight = cardBefore.height; desktopFactsHeight = factsBefore.height }
+      if (size.width === 1440) desktopCardHeight = cardBefore.height
       if (size.width === 375 || size.width === 1440) await manager.screenshot({ path: join(required('HT_FRONTEND_SCREENSHOT_DIR'), `task-ux-long-${size.width}.png`), fullPage: true })
     }
   })
@@ -227,8 +233,8 @@ test.describe('Task UX refinement — real React mutations and isolated PostgreS
     const card = manager.locator('.task-description-card'), facts = manager.locator('.task-detail-grid .workspace-facts')
     const region = manager.getByRole('region', { name: 'Mô tả công việc', exact: true })
     await expect(region).toHaveText(shortDescription)
-    expect(Math.abs((await box(card)).height - desktopCardHeight)).toBeLessThan(2)
-    expect(Math.abs((await box(facts)).height - desktopFactsHeight)).toBeLessThan(2)
+    expect((await box(card)).height).toBeLessThanOrEqual(desktopCardHeight + 1)
+    expect(Math.abs((await box(card)).height - (await box(facts)).height)).toBeLessThan(2)
     expect(await region.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true)
     await manager.setViewportSize({ width: 375, height: 812 })
     expect((await box(card)).height).toBeLessThan(desktopCardHeight)

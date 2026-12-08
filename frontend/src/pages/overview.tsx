@@ -22,6 +22,53 @@ const indicators = {
   due_soon: { label: 'Sắp đến hạn', icon: ClockIcon },
 }
 
+const bannerSlides = [
+  { image: '/dashboard/team.webp', title: 'Không gian tốt.', accent: 'Cộng tác hiệu quả.' },
+  { image: '/dashboard/planning.webp', title: 'Rõ việc cần làm.', accent: 'Chủ động tiến độ.' },
+  { image: '/dashboard/review.webp', title: 'Góp ý rõ ràng.', accent: 'Hoàn thiện từng phiên bản.' },
+] as const
+
+function DashboardBanner() {
+  const [slide, setSlide] = useState(0)
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  const [manuallySelected, setManuallySelected] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const playing = !reducedMotion && !manuallySelected && !hovered && !focused
+
+  useEffect(() => {
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches)
+    preference?.addEventListener('change', onChange)
+    return () => preference?.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setSlide((current) => (current + 1) % bannerSlides.length)
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [playing])
+
+  return <section className="dashboard-banner" aria-label="Giới thiệu không gian làm việc" aria-describedby="dashboard-banner-help"
+    onPointerEnter={(event) => { if (event.pointerType !== 'touch') setHovered(true) }}
+    onPointerLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)}
+    onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
+    <p id="dashboard-banner-help" className="sr-only">Chọn một ảnh để dừng tự chuyển.</p>
+    {bannerSlides.map(({ image }, index) => <img key={image} className="dashboard-banner-image"
+      src={image} alt="" data-active={slide === index} decoding="async" />)}
+    <div className="dashboard-banner-controls">
+      {bannerSlides.map(({ image }, index) => <button key={image} type="button" aria-label={`Xem ảnh ${index + 1}`}
+        aria-pressed={slide === index} onClick={() => { setManuallySelected(true); setSlide(index) }}><span aria-hidden="true" /></button>)}
+    </div>
+    <h2 id="dashboard-brand-message" aria-live={playing ? 'off' : 'polite'}>
+      {bannerSlides.map(({ image, title, accent }, index) => <span key={image} aria-hidden={slide !== index}>{title} <em>{accent}</em></span>)}
+    </h2>
+  </section>
+}
+
 function attentionLink(filter?: DashboardFilter) {
   return `/dashboard${filter ? `?attention=${filter}` : ''}#dashboard-attention`
 }
@@ -88,12 +135,9 @@ function ScopedDashboard({ userId, name }: { userId: string; name: string }) {
   return <div className="dashboard-overview">
     <PageHeader title={`Xin chào, ${name}.`}
       action={<time className="dashboard-today" dateTime={now.toISOString()}><CalendarDotsIcon aria-hidden="true" />{today.format(now)}</time>} />
-    <section className="dashboard-banner" aria-labelledby="dashboard-brand-message">
-      <h2 id="dashboard-brand-message">Không gian tốt. <em>Cộng tác hiệu quả.</em></h2>
-      <div className="dashboard-banner-shapes" aria-hidden="true"><span /><span /><span /></div>
-    </section>
+    <DashboardBanner />
 
-    <section aria-labelledby="dashboard-profiles">
+    <section className="dashboard-organizations" aria-labelledby="dashboard-profiles">
       <div className="dashboard-section-heading">
         <h2 id="dashboard-profiles">Tổ chức của bạn</h2>
         <Link className="text-link" to="/profiles">Xem tất cả<ArrowRightIcon aria-hidden="true" /></Link>
@@ -116,14 +160,14 @@ function ScopedDashboard({ userId, name }: { userId: string; name: string }) {
     <nav className="dashboard-indicators" aria-label="Tổng quan công việc">
       {dashboardFilters.map((filter) => {
         const { label, icon: Icon } = indicators[filter]
-        return <Link className="dashboard-indicator" key={filter} to={attentionLink(filter)} aria-current={attention === filter ? 'location' : undefined}>
+        return <Link className={`dashboard-indicator dashboard-indicator--${filter}`} key={filter} to={attentionLink(filter)} aria-current={attention === filter ? 'location' : undefined}>
           <span className="dashboard-icon"><Icon aria-hidden="true" /></span>
           <span className="dashboard-indicator-value"><span>{label}</span><strong>{data?.counts[filter]?.toLocaleString('vi-VN') ?? '—'}</strong>
             {filter === 'due_soon' && <small>Trong 72 giờ tới</small>}
           </span>
         </Link>
       })}
-      <Link className="dashboard-indicator" to="/notifications" aria-describedby={unread.isError ? 'dashboard-unread-error' : undefined}>
+      <Link className="dashboard-indicator dashboard-indicator--unread" to="/notifications" aria-describedby={unread.isError ? 'dashboard-unread-error' : undefined}>
         <span className="dashboard-icon"><BellIcon aria-hidden="true" /></span>
         <span className="dashboard-indicator-value"><span>Thông báo mới</span>
           <strong>{unread.isSuccess && unread.isFetchedAfterMount ? unread.data.toLocaleString('vi-VN') : '—'}</strong>
@@ -133,7 +177,7 @@ function ScopedDashboard({ userId, name }: { userId: string; name: string }) {
     </nav>
 
     <div className="dashboard-panels">
-      <Card className="dashboard-panel"><section aria-labelledby="dashboard-attention">
+      <Card className="dashboard-panel dashboard-panel--attention"><section aria-labelledby="dashboard-attention">
         <div className="dashboard-section-heading">
           <h2 id="dashboard-attention" ref={attentionHeading} tabIndex={-1}>Công việc cần chú ý</h2>
           {attention && <Link className="text-link" to={attentionLink()}>Bỏ lọc</Link>}
@@ -144,7 +188,7 @@ function ScopedDashboard({ userId, name }: { userId: string; name: string }) {
           : data.attention.length ? <ul className="dashboard-rows">{data.attention.map((task) => <AttentionTask key={task.id} task={task} />)}</ul>
           : <p className="dashboard-state">{attention ? 'Không có công việc phù hợp với bộ lọc.' : 'Chưa có công việc cần chú ý.'}</p>}
       </section></Card>
-      <Card className="dashboard-panel"><RecentActivity userId={userId} /></Card>
+      <Card className="dashboard-panel dashboard-panel--activity"><RecentActivity userId={userId} /></Card>
     </div>
   </div>
 }

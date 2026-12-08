@@ -426,7 +426,7 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
             <Input type="file" aria-label="Tệp video mẫu" accept={fileAccept} ref={fileInput}
               disabled={uploadLocked || !availability?.enabled} hidden
               onChange={(event) => selectFile(event.target.files?.[0])} />
-            <p id={`${id}-file-hint`} className="field__hint">Bạn cũng có thể kéo và thả một video vào đây. MP4, MOV hoặc WebM, tối đa {number.format((availability?.max_size_bytes ?? 50 * 1024 * 1024) / 1024 / 1024)} MB và {number.format(availability?.max_duration_seconds ?? 120)} giây.</p>
+            <p id={`${id}-file-hint`} className="field__hint">Kéo thả MP4, MOV hoặc WebM, tối đa {number.format((availability?.max_size_bytes ?? 50 * 1024 * 1024) / 1024 / 1024)} MB và {number.format(availability?.max_duration_seconds ?? 120)} giây.</p>
           </div>
         </div>
         {file && <><div className="ai-video-selected"><FileVideoIcon aria-hidden="true" /><div><strong>{file.name}</strong>
@@ -441,7 +441,7 @@ export function VideoGenerator({ profileId, workspaceId, analysisId, availabilit
             onChange={(event) => { setShare(event.target.checked); onTouched(true) }} />
           <span>Tôi có quyền chia sẻ các khung hình được lấy mẫu từ video này với Groq.</span>
         </label>
-        <p className="field__hint">Máy chủ xử lý video tạm thời và chỉ gửi khung hình lấy mẫu đến Groq. Chọn video chưa gửi dữ liệu đi.</p>
+        <p className="field__hint">Video được xử lý tạm thời. Groq chỉ nhận các khung hình lấy mẫu.</p>
         {availability?.enabled && <p id={`${id}-frame-limit`} className="field__hint">
           Hạn mức hiện tại cho phép tối đa {number.format(availability.max_frames_per_upload)} khung hình mỗi lần tải lên. Có thể ít hơn nếu hạn mức đang được sử dụng.
         </p>}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,6 +40,47 @@ beforeEach(() => {
 })
 
 describe('Dashboard overview', () => {
+  it('advances the banner while the page is visible', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    try {
+      setup()
+      const banner = screen.getByRole('region', { name: 'Giới thiệu không gian làm việc' })
+      await act(async () => { await vi.advanceTimersByTimeAsync(2999) })
+      expect(within(banner).getByRole('button', { name: 'Xem ảnh 1' })).toHaveAttribute('aria-pressed', 'true')
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(within(banner).getByRole('button', { name: 'Xem ảnh 2' })).toHaveAttribute('aria-pressed', 'true')
+      await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+      expect(within(banner).getByRole('button', { name: 'Xem ảnh 1' })).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('pauses on focus and keeps the selected image after leaving the banner', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    try {
+      setup()
+      const banner = within(screen.getByRole('region', { name: 'Giới thiệu không gian làm việc' }))
+      const third = banner.getByRole('button', { name: 'Xem ảnh 3' })
+      expect(banner.getAllByRole('button')).toHaveLength(3)
+      act(() => third.focus())
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(banner.getByRole('button', { name: 'Xem ảnh 1' })).toHaveAttribute('aria-pressed', 'true')
+      act(() => {
+        third.click()
+        third.blur()
+      })
+      expect(third).not.toHaveFocus()
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(banner.getByRole('heading', { name: /Hoàn thiện từng phiên bản/ })).toBeVisible()
+      expect(third).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('renders backend totals, authorized organization and activity previews, and canonical links', async () => {
     setup()
     expect(await screen.findByRole('link', { name: 'Tổ chức hiện tại' })).toHaveAttribute('href', `/profiles/${profileId}`)

@@ -168,7 +168,7 @@ function TaskForm(props: FormProps) {
     </FormField>
     <div className={`field${failure?.fields.description ? ' field--invalid' : ''}`}>
       <label className="field__label" htmlFor={ids.description}>Mô tả</label>
-      <textarea className="input" id={ids.description} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} disabled={pending}
+      <textarea className="input task-form-description" id={ids.description} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} disabled={pending}
         aria-invalid={failure?.fields.description ? true : undefined} aria-describedby={failure?.fields.description ? `${ids.description}-error` : undefined} />
       {failure?.fields.description && <p className="field__error" id={`${ids.description}-error`}>{failure.fields.description}</p>}
     </div>

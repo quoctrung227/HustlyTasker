@@ -109,8 +109,8 @@ test('signed-in pages share header geometry and preserve navigation when scrolli
         const banner = await page.locator('.dashboard-banner').boundingBox()
         const message = await page.locator('#dashboard-brand-message').boundingBox()
         if (!banner || !message) throw new Error('Dashboard banner missing')
-        expect(banner.height).toBeGreaterThanOrEqual(220)
-        expect(banner.height).toBeLessThanOrEqual(250)
+        expect(banner.height).toBeGreaterThanOrEqual(180)
+        expect(banner.height).toBeLessThanOrEqual(220)
         expect(Math.abs(message.y + message.height / 2 - banner.y - banner.height / 2)).toBeLessThan(1)
       }
       if (path === taskList) {

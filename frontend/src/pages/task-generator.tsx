@@ -302,10 +302,10 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
   function leave(event: ReactMouseEvent<HTMLAnchorElement>) {
     if (dirty) { event.preventDefault(); setDiscardTarget(base) }
   }
-  if (context.profile.isError || context.workspace.isError) return <><PageHeader title="Nội dung không khả dụng" back={{ to: base, label: 'Công việc' }} /><ErrorState error={context.profile.error || context.workspace.error} /></>
+  if (context.profile.isError || context.workspace.isError) return <><PageHeader compact title="Nội dung không khả dụng" back={{ to: base, label: 'Công việc' }} /><ErrorState error={context.profile.error || context.workspace.error} /></>
   if (context.workspace.isPending || context.capabilities.isPending) return <PageSkeleton label="Đang kiểm tra quyền đề xuất…" />
   const workspace = context.workspace.data
-  const header = <PageHeader eyebrow={workspace?.name || 'KHÔNG GIAN LÀM VIỆC'} title="Tạo công việc bằng AI" description="Xem lại và xác nhận đề xuất trước khi tạo công việc thật." back={{ to: base, label: 'Công việc' }} />
+  const header = <PageHeader compact eyebrow={workspace?.name || 'KHÔNG GIAN LÀM VIỆC'} title="Tạo công việc bằng AI" back={{ to: base, label: 'Công việc' }} />
   if (!canManage) return <>{header}<Alert>Chức năng đề xuất chỉ dành cho người có quyền quản lý công việc trong không gian đang hoạt động.</Alert><Link className="button button--secondary" to={base}>Về danh sách công việc</Link></>
   if (availability.isPending) return <>{header}<PageSkeleton label="Đang kiểm tra khả dụng của AI…" /></>
   if (availability.isError) return <>{header}<ErrorState error={availability.error} onRetry={() => void availability.refetch()} /></>
@@ -367,16 +367,16 @@ function ScopedGenerator({ userId, profileId, workspaceId }: { userId: string; p
           {!live && <><label className="field__label" htmlFor={`${id}-scenario`}>Mẫu đề xuất</label><select id={`${id}-scenario`} className="input" value={scenario} disabled={generationLocked} onChange={(event) => { setScenario(event.target.value as AiScenarioId); setTouched(true) }}>
             {availability.data?.scenarios.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select>
           <p className="field__hint">Mẫu quyết định cấu trúc mô phỏng; thay đổi mô tả không làm mẫu trở thành kết quả AI thật.</p></>}
-          <label className="field__label" htmlFor={`${id}-brief`}>{live ? 'Mô tả yêu cầu (bắt buộc)' : 'Mô tả yêu cầu giả lập'}</label><textarea id={`${id}-brief`} className="input" value={brief} required={live} disabled={generationLocked} aria-invalid={!!fieldError('brief')} aria-describedby={`${id}-brief-hint${fieldError('brief') ? ` ${id}-brief-error` : ''}`} onChange={(event) => { setBrief(event.target.value); setTouched(true) }} rows={5} />
-          <p className="field__hint" id={`${id}-brief-hint`}>{live ? `Đề xuất được viết bằng tiếng Việt. Chỉ nhập nội dung được phép chia sẻ với ${providerLabel}.` : 'Không bắt buộc, tối đa 6.000 ký tự. Nội dung thô không được lưu trong đề xuất.'} {Array.from(brief).length.toLocaleString('vi-VN')}/6.000 ký tự.</p>
+          <label className="field__label" htmlFor={`${id}-brief`}>{live ? 'Mô tả yêu cầu (bắt buộc)' : 'Mô tả yêu cầu giả lập'}</label><textarea id={`${id}-brief`} className="input" value={brief} required={live} disabled={generationLocked} aria-invalid={!!fieldError('brief')} aria-describedby={`${id}-brief-hint${fieldError('brief') ? ` ${id}-brief-error` : ''}`} onChange={(event) => { setBrief(event.target.value); setTouched(true) }} rows={3} />
+          <p className="field__hint" id={`${id}-brief-hint`}>{live ? `Chỉ nhập nội dung được phép chia sẻ với ${providerLabel}.` : 'Không bắt buộc, tối đa 6.000 ký tự. Nội dung thô không được lưu trong đề xuất.'} {Array.from(brief).length.toLocaleString('vi-VN')}/6.000 ký tự.</p>
           {fieldError('brief') && <p className="field__error" id={`${id}-brief-error`}>{fieldError('brief')}</p>}
           {live && <div className="ai-planning-fields">
             <FormField id={`${id}-task_count`} label="Số công việc mong muốn" hint="Không bắt buộc, từ 1 đến 20." error={fieldError('task_count')}>
               <Input type="number" min={1} max={20} step={1} value={taskCount} disabled={generationLocked} onChange={(event) => { setTaskCount(event.target.value); setTouched(true) }} />
             </FormField>
+          <TaskDeadlineInput id={`${id}-target_deadline`} label="Thời hạn chung" value={targetDeadline} disabled={generationLocked}
+            error={fieldError('target_deadline')} onChange={(value) => { setTargetDeadline(value); setTouched(true) }} hint="Không bắt buộc. Giờ theo múi giờ thiết bị." />
           </div>}
-          {live && <TaskDeadlineInput id={`${id}-target_deadline`} label="Thời hạn chung" value={targetDeadline} disabled={generationLocked}
-            error={fieldError('target_deadline')} onChange={(value) => { setTargetDeadline(value); setTouched(true) }} />}
           {generationUnknown ? <Alert>Chưa nhận được kết quả. Thử lại sử dụng nguyên khóa và nội dung cũ để khôi phục, không gửi yêu cầu mới.</Alert> : null}
           <div className="work-actions">{generationUnknown ? <Button busy={pending === 'generate'} onClick={() => void generate(true)}>Khôi phục đề xuất</Button> : <Button type="submit" busy={pending === 'generate'}>{live ? 'AI tạo đề xuất' : 'Đề xuất công việc'}</Button>}<Link className="button button--secondary" to={base} onClick={leave}>Hủy</Link></div>
         </form></Card>

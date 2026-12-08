@@ -125,7 +125,7 @@ export function TrashPage() {
   const requiresName = selected?.object_type !== 'TASK'
   const filtered = !!filters.object_type || !!filters.search || !!filters.profile_id
   return <>
-    <div ref={heading}><PageHeader eyebrow="QUẢN LÝ DỮ LIỆU" title="Thùng rác" description="Bạn có thể khôi phục trong 30 ngày. Chủ sở hữu có thể xóa vĩnh viễn bất cứ lúc nào khi mục đủ điều kiện." /></div>
+    <div ref={heading}><PageHeader title="Thùng rác" /></div>
     {notice && <Alert kind="success">{notice}</Alert>}
     {failure && !selected && <div ref={summary} className="form-summary" tabIndex={-1}><Alert kind="error">{failure}</Alert></div>}
     <div className="trash-toolbar">
@@ -133,11 +133,10 @@ export function TrashPage() {
         {([{ type: undefined, label: 'Tất cả' }, { type: 'TASK', label: trashTypeLabels.TASK }, { type: 'WORKSPACE', label: trashTypeLabels.WORKSPACE }, { type: 'PROFILE', label: trashTypeLabels.PROFILE }] as const).map(({ type, label }) =>
           <Button key={label} variant={filters.object_type === type ? 'primary' : 'secondary'} aria-pressed={filters.object_type === type} disabled={pending} onClick={() => setType(type)}>{label}</Button>)}
       </fieldset>
-      <FormField id="trash-search" label="Tìm trong Thùng rác" hint="Tìm kiếm trên máy chủ, tối đa 100 ký tự."><Input type="search" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={pending} /></FormField>
+      <FormField id="trash-search" label="Tìm trong Thùng rác"><Input type="search" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={pending} /></FormField>
     </div>
-    <p className="read-note">Sau 30 ngày, mục đến hạn tự động xóa. Tác vụ định kỳ chỉ xử lý mục đủ điều kiện khi được bật. Dữ liệu thuộc diện bảo toàn vẫn được giữ lại.</p>
     {query.isPending ? <PageSkeleton label="Đang tải Thùng rác…" /> : query.isError ? <ErrorState error={query.error} onRetry={() => { void query.refetch() }} /> : query.data.results.length === 0 ?
-      <Card><EmptyState title={filtered ? 'Không tìm thấy mục phù hợp' : 'Thùng rác trống'} description={filtered ? 'Thử thay đổi từ khóa hoặc bỏ bộ lọc để xem các mục bạn được phép quản lý.' : 'Các mục được chuyển vào Thùng rác sẽ hiển thị tại đây theo quyền hiện tại.'} action={filtered ? <Button variant="secondary" onClick={() => { setDraft(''); setParams({}) }}>Bỏ bộ lọc</Button> : undefined} /></Card> : <>
+      <Card><EmptyState title={filtered ? 'Không tìm thấy mục phù hợp' : 'Thùng rác trống'} description={filtered ? 'Thử đổi từ khóa hoặc bỏ bộ lọc.' : undefined} action={filtered ? <Button variant="secondary" onClick={() => { setDraft(''); setParams({}) }}>Bỏ bộ lọc</Button> : undefined} /></Card> : <>
         <p className="subtle-label">{query.data.count.toLocaleString('vi-VN')} mục trong phạm vi quản lý của bạn</p>
         <ul className="trash-list" aria-label="Các mục trong Thùng rác">{query.data.results.map((item) => <li key={`${item.object_type}:${item.id}`}>
           <Card className="trash-card"><div className="trash-card__heading"><div><p className="eyebrow">{trashTypeLabels[item.object_type]}</p><h2>{item.title}</h2></div><span className="trash-countdown">{item.days_remaining > 0 ? `Còn ${item.days_remaining.toLocaleString('vi-VN')} ngày` : 'Đã đến hạn'}</span></div>

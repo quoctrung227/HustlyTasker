@@ -352,7 +352,7 @@ describe('Task brief with server-redacted compensation', () => {
       expect(screen.getByRole('link', { name })).toHaveAttribute('rel', 'noopener noreferrer')
     }
     expect(screen.getByText('9.007.199.254.740.993 VNĐ')).toBeVisible()
-    expect(screen.getByText(/Chỉ hiển thị khi máy chủ xác nhận quyền xem hiện tại/)).toBeVisible()
+    expect(screen.getByText(/Cho toàn bộ công việc. Không nhân theo số người nhận/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Chỉnh sửa công việc' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Tiền công dự kiến (VNĐ)')).not.toBeInTheDocument()
   })

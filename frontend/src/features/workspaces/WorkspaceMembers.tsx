@@ -255,26 +255,24 @@ function ScopedWorkspaceMembers(props: Scope) {
     void client.invalidateQueries({ queryKey: queryKeys.profile(props.profileId) })
   }
   const retry = () => { setBlocked(null); void members.refetch() }
-  const heading = <div className="section-heading"><div><p className="eyebrow">PHÂN QUYỀN CÙNG LÀM VIỆC</p><h2 id="workspace-members-heading">Thành viên không gian làm việc</h2></div></div>
-  if (scopeError) return <section className="section-block" id="workspace-members" aria-labelledby="workspace-members-heading">{heading}
+  const heading = <div className="section-heading"><div><h2 id="workspace-members-heading">Thành viên không gian làm việc</h2></div></div>
+  if (scopeError) return <section className="section-block work-panel workspace-access" id="workspace-members" aria-labelledby="workspace-members-heading">{heading}
     <ErrorState error={scopeError} onRetry={lostScope(scopeError) ? undefined : retry} />
     <p className="read-note">Chỉ chủ sở hữu, quản trị viên tổ chức hoặc quản trị viên của không gian làm việc này được quản lý danh sách. Quyền xem công việc không cấp quyền quản trị thành viên.</p>
   </section>
-  if (!members.isSuccess) return <section className="section-block" id="workspace-members" aria-labelledby="workspace-members-heading">{heading}<PageSkeleton label="Đang tải quyền truy cập không gian làm việc…" /></section>
+  if (!members.isSuccess) return <section className="section-block work-panel workspace-access" id="workspace-members" aria-labelledby="workspace-members-heading">{heading}<PageSkeleton label="Đang tải quyền truy cập không gian làm việc…" /></section>
   const capabilities = members.data.capabilities
   const mutation = { ...props, onChanged: changed, onDenied: deny, onNotice: setNotice }
-  return <section className="section-block" id="workspace-members" aria-labelledby="workspace-members-heading">
-    <div className="section-heading"><div><p className="eyebrow">PHÂN QUYỀN CÙNG LÀM VIỆC</p><h2 id="workspace-members-heading">Thành viên không gian làm việc</h2></div><AddMember {...mutation} capabilities={capabilities} /></div>
-    <p className="read-note">Danh sách chỉ gồm quyền trực tiếp trong không gian làm việc đang hoạt động. Chủ sở hữu/Quản trị viên tổ chức có quyền kế thừa dù không có dòng trong danh sách.</p>
+  return <section className="section-block work-panel workspace-access" id="workspace-members" aria-labelledby="workspace-members-heading">
+    <div className="section-heading"><div><h2 id="workspace-members-heading">Thành viên không gian làm việc</h2></div><AddMember {...mutation} capabilities={capabilities} /></div>
     <Card className="metadata-card"><dl><div><dt>Vai trò tổ chức của bạn</dt><dd>{profileRoleLabels[capabilities.profile_role]}</dd></div><div><dt>Quyền của bạn trong không gian làm việc</dt><dd>{capabilities.has_inherited_access ? 'Quản trị kế thừa từ tổ chức' : capabilities.workspace_role ? workspaceRoleLabels[capabilities.workspace_role] : 'Không xác định phân quyền trực tiếp'}</dd></div></dl></Card>
-    {capabilities.has_inherited_access && <p className="read-note">Bạn đang có quyền quản trị kế thừa từ tổ chức. Thu hồi một dòng phân quyền trực tiếp không làm mất quyền này.</p>}
     {!capabilities.can_add && <Alert>Phân quyền hiện tại chỉ cho phép xem danh sách. Không gian làm việc hoặc tổ chức đã lưu trữ không thể thay đổi thành viên.</Alert>}
     {notice && <Alert kind="success">{notice}</Alert>}
-    {members.data.results.length ? <ul className="collaboration-list" aria-label="Thành viên không gian làm việc">{members.data.results.map((member) => <li className="card collaboration-item" key={member.id}>
-      <h3 className="preserve-text">{member.display_label}</h3><p>{workspaceRoleLabels[member.role]} · Đang hoạt động</p>
-      {member.capabilities.has_inherited_access && <p className="read-note">Có quyền quản trị kế thừa từ tổ chức.</p>}
+    {members.data.results.length ? <ul className="collaboration-list" aria-label="Thành viên không gian làm việc">{members.data.results.map((member) => <li className="card collaboration-item workspace-member-row" key={member.id}>
+      <div><h3 className="preserve-text">{member.display_label}</h3><p>{workspaceRoleLabels[member.role]} · Đang hoạt động</p>
+      {member.capabilities.has_inherited_access && <p className="read-note">Có quyền quản trị kế thừa từ tổ chức.</p>}</div>
       <MemberActions {...mutation} member={member} />
-    </li>)}</ul> : <EmptyState title="Chưa có phân quyền trực tiếp" description="Cấp quyền cho thành viên tổ chức đủ điều kiện. Quyền quản trị kế thừa từ tổ chức vẫn được giữ nguyên." />}
+    </li>)}</ul> : <EmptyState title="Chưa có phân quyền trực tiếp" />}
     <Pagination label="Phân trang thành viên không gian làm việc" count={members.data.count} page={page} onPageChange={setPage} />
   </section>
 }

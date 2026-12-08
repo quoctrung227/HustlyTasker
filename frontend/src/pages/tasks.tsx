@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
-import { ArrowRightIcon, ListChecksIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, CalendarDotsIcon, FileTextIcon, FolderOpenIcon, WalletIcon } from '@phosphor-icons/react'
 import { Alert, Button, Card, EmptyState, ErrorState, PageSkeleton, Pagination } from '../components/ui'
 import { PageHeader, dateLabel, periodLabel } from '../components/page'
 import { TaskAssign, TaskCreate, TaskEdit, TaskStart } from '../features/tasks/TaskForms'
@@ -124,17 +124,18 @@ function ScopedTasksPage({ profileId, workspaceId }: { profileId: string; worksp
   const invalidRange = !!(filters.deadline_after && filters.deadline_before && Date.parse(filters.deadline_after) > Date.parse(filters.deadline_before))
   const tasks = useQuery({ queryKey: workKeys.tasks(profileId, workspaceId, filters, page), queryFn: ({ signal }) => workApi.tasks(profileId, workspaceId, filters, page, signal), enabled: context.workspace.isSuccess && !invalidRange, refetchOnMount: 'always' })
   const base = `/profiles/${profileId}/workspaces/${workspaceId}`
-  if (context.profile.isError || context.workspace.isError) return <><PageHeader title="Nội dung không khả dụng" back={{ to: `/profiles/${profileId}/workspaces`, label: 'Không gian làm việc' }} /><ErrorState error={context.profile.error || context.workspace.error} /></>
+  if (context.profile.isError || context.workspace.isError) return <><PageHeader compact title="Nội dung không khả dụng" back={{ to: `/profiles/${profileId}/workspaces`, label: 'Không gian làm việc' }} /><ErrorState error={context.profile.error || context.workspace.error} /></>
   if (!context.workspace.data) return <PageSkeleton />
   const visible = tasks.data?.results.filter((task) => task.title.toLocaleLowerCase('vi-VN').includes(pageSearch.trim().toLocaleLowerCase('vi-VN'))) || []
-  return <><PageHeader eyebrow={context.workspace.data.name} title="Công việc" description="Giữ công việc rõ ràng, để cả nhóm cùng tiến về phía trước." back={{ to: base, label: 'Thông tin không gian' }} action={<div className="ai-entry-actions"><TaskCreate profileId={profileId} workspaceId={workspaceId} canCreate={context.active && context.capabilities.data?.manageTasks} onCreate={(input, signal) => workApi.createTask(profileId, workspaceId, input, signal)} onSaved={() => { context.invalidate(); setNotice('Đã tạo công việc. Bạn có thể mở chi tiết để phân công.'); }} onDenied={context.denied} /><GeneratorEntry profileId={profileId} workspaceId={workspaceId} allowed={context.active && context.capabilities.data?.manageTasks === true} /></div>} />
+  return <><PageHeader compact eyebrow={context.workspace.data.name} title="Công việc" back={{ to: base, label: 'Thông tin không gian' }} action={<div className="ai-entry-actions"><TaskCreate profileId={profileId} workspaceId={workspaceId} canCreate={context.active && context.capabilities.data?.manageTasks} onCreate={(input, signal) => workApi.createTask(profileId, workspaceId, input, signal)} onSaved={() => { context.invalidate(); setNotice('Đã tạo công việc. Bạn có thể mở chi tiết để phân công.'); }} onDenied={context.denied} /><GeneratorEntry profileId={profileId} workspaceId={workspaceId} allowed={context.active && context.capabilities.data?.manageTasks === true} /></div>} />
     {!context.active && <Alert>Không gian hoặc tổ chức đã lưu trữ. Công việc được giữ ở chế độ chỉ đọc.</Alert>}
     {notice && <Alert kind="success">{notice}</Alert>}
     <Card className="task-filter-card"><TaskFiltersForm key={search.toString()} initial={filters} onApply={(next) => { setPageSearch(''); setSearch(next) }} /></Card>
-    <div className="list-toolbar"><p>{tasks.data ? <><strong>{tasks.data.count.toLocaleString('vi-VN')}</strong> công việc theo bộ lọc trên máy chủ</> : 'Danh sách công việc'}</p><label className="page-search">Tìm trong trang<input className="input" type="search" value={pageSearch} onChange={(e) => setPageSearch(e.target.value)} placeholder="Tên công việc trên trang này" /></label></div>
+    <section className="task-results work-panel" aria-label="Danh sách công việc"><div className="list-toolbar"><p>{tasks.data ? <><strong>{tasks.data.count.toLocaleString('vi-VN')}</strong> công việc theo bộ lọc trên máy chủ</> : 'Danh sách công việc'}</p><label className="page-search">Tìm trong trang<input className="input" type="search" value={pageSearch} onChange={(e) => setPageSearch(e.target.value)} placeholder="Tên công việc trên trang này" /></label></div>
     {invalidRange ? <Alert kind="error">Khoảng thời hạn trong đường dẫn chưa hợp lệ. Hãy sửa hoặc xóa bộ lọc.</Alert> : tasks.isError ? <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} /> : tasks.isPending || !tasks.isFetchedAfterMount ? <PageSkeleton /> : <>{visible.length ? <TaskRows tasks={visible} base={`${base}/tasks`} profileId={profileId} workspaceId={workspaceId} active={context.active} revision={tasks.dataUpdatedAt}
       onStarted={(started) => { context.invalidate(); navigate(`${base}/tasks/${started.id}`) }} onDenied={context.denied}
     /> : <EmptyState title="Chưa tìm thấy công việc" description={pageSearch ? 'Không có tên phù hợp trong trang hiện tại. Thử xóa từ khóa hoặc chuyển trang.' : 'Chưa có công việc phù hợp trong không gian và bộ lọc này.'} />}<Pagination page={page} count={tasks.data.count} onPageChange={(next) => { const query = new URLSearchParams(search); query.set('page', String(next)); setSearch(query) }} /></>}
+    </section>
     {context.capabilities.isError && <p className="read-note">Chưa xác minh được quyền thao tác. Các nút chỉnh sửa tạm thời được ẩn.</p>}
   </>
 }
@@ -175,30 +176,28 @@ function ScopedTaskDetail({ profileId, workspaceId, taskId, currentUserId }: { p
     }
     context.invalidate(); setNotice('Đã lưu thay đổi công việc.')
   }
-  if (context.profile.isError || context.workspace.isError || task.isError) return <><PageHeader title="Nội dung không khả dụng" back={{ to: base, label: 'Công việc' }} /><ErrorState error={context.profile.error || context.workspace.error || task.error} /></>
+  if (context.profile.isError || context.workspace.isError || task.isError) return <><PageHeader compact title="Nội dung không khả dụng" back={{ to: base, label: 'Công việc' }} /><ErrorState error={context.profile.error || context.workspace.error || task.error} /></>
   if (!task.isFetchedAfterMount || !task.data || !context.workspace.data) return <PageSkeleton />
   const value = task.data
-  return <><PageHeader eyebrow={context.workspace.data.name} title={value.title} back={{ to: base, label: 'Công việc' }} action={<TaskPills task={value} />} />
+  return <><PageHeader compact eyebrow={context.workspace.data.name} title={value.title} back={{ to: base, label: 'Công việc' }} action={<div className="work-page-actions"><TaskPills task={value} /><TaskEdit profileId={profileId} workspaceId={workspaceId} task={value} canEdit={canManage} onUpdate={(input, signal) => workApi.updateTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} />
+      {value.can_delete === true && <TrashDeleteAction objectType="TASK" objectId={value.id} title={value.title} canDelete onDenied={context.denied} />}</div>} />
     {notice && <Alert kind="success">{notice}</Alert>}
     {!context.active && <Alert>Không gian hoặc tổ chức đã lưu trữ. Chỉ có thể xem công việc.</Alert>}
-    <div className="work-actions"><TaskEdit profileId={profileId} workspaceId={workspaceId} task={value} canEdit={canManage} onUpdate={(input, signal) => workApi.updateTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} /></div>
-    {value.can_delete === true && <div className="work-actions"><TrashDeleteAction objectType="TASK" objectId={value.id} title={value.title} canDelete onDenied={context.denied} /></div>}
-    <div className="workspace-detail-grid task-detail-grid">
+    <div className="task-detail-grid">
       <Card className="workspace-about task-description-card">
-        <h2>Thông tin công việc</h2>
+        <h2 className="work-panel-title"><FileTextIcon aria-hidden="true" />Thông tin công việc</h2>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: This bounded scroll region needs keyboard focus for reading long descriptions. */}
         <section className="task-description-scroll" aria-label="Mô tả công việc" tabIndex={0}>
           <p className="preserve-text task-description-text">{value.description || 'Công việc chưa có mô tả.'}</p>
         </section>
       </Card>
-      <Card className="workspace-facts"><h2>Thời hạn và phân công</h2><dl><div><dt>Thời hạn · {Intl.DateTimeFormat().resolvedOptions().timeZone}</dt><dd><Deadline task={value} /></dd></div>{value.estimated_hours != null && <div><dt>Số giờ ước tính</dt><dd>{formatEstimatedHours(value.estimated_hours)}</dd></div>}<div><dt>Phân công</dt><dd className="break-code">{assigneeLabel(value)}</dd></div><div><dt>Ngày tạo</dt><dd>{dateLabel(value.created_at)}</dd></div><div><dt>Cập nhật gần nhất</dt><dd>{dateLabel(value.updated_at)}</dd></div><div><dt>Kỳ làm việc</dt><dd>{periodLabel(context.workspace.data.period)}</dd></div></dl><div className="work-actions"><TaskAssign profileId={profileId} workspaceId={workspaceId} task={value} canAssign={canManage && ['PENDING', 'ASSIGNED', 'WORKING'].includes(value.status)} onOpen={() => setMembersOpened(true)} members={members.data} membersPage={memberPage} membersLoading={members.isPending} membersError={members.error} onMembersPageChange={setMemberPage} onRetryMembers={() => void members.refetch()} onAssign={(input, signal) => workApi.assignTask(profileId, workspaceId, taskId, input, signal)} onUnassign={(input, signal) => workApi.unassignTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} /></div></Card>
-    </div>
-    {taskDocumentFields.some(({ key }) => validTaskDocumentUrl(value[key])) && <Card className="task-brief-documents"><h2>Tài liệu và nguyên liệu</h2><ul>{taskDocumentFields.map(({ key, label, action }) => {
+      <Card className="workspace-facts work-facts"><h2 className="work-panel-title"><CalendarDotsIcon aria-hidden="true" />Thời hạn và phân công</h2><dl><div><dt>Thời hạn · {Intl.DateTimeFormat().resolvedOptions().timeZone}</dt><dd><Deadline task={value} /></dd></div>{value.estimated_hours != null && <div><dt>Số giờ ước tính</dt><dd>{formatEstimatedHours(value.estimated_hours)}</dd></div>}<div><dt>Phân công</dt><dd className="break-code">{assigneeLabel(value)}</dd></div><div><dt>Ngày tạo</dt><dd>{dateLabel(value.created_at)}</dd></div><div><dt>Cập nhật gần nhất</dt><dd>{dateLabel(value.updated_at)}</dd></div><div><dt>Kỳ làm việc</dt><dd>{periodLabel(context.workspace.data.period)}</dd></div></dl><div className="work-actions"><TaskAssign profileId={profileId} workspaceId={workspaceId} task={value} canAssign={canManage && ['PENDING', 'ASSIGNED', 'WORKING'].includes(value.status)} onOpen={() => setMembersOpened(true)} members={members.data} membersPage={memberPage} membersLoading={members.isPending} membersError={members.error} onMembersPageChange={setMemberPage} onRetryMembers={() => void members.refetch()} onAssign={(input, signal) => workApi.assignTask(profileId, workspaceId, taskId, input, signal)} onUnassign={(input, signal) => workApi.unassignTask(profileId, workspaceId, taskId, input, signal)} onSaved={saved} onDenied={context.denied} /></div></Card>
+    {taskDocumentFields.some(({ key }) => validTaskDocumentUrl(value[key])) && <Card className="task-brief-documents"><h2 className="work-panel-title"><FolderOpenIcon aria-hidden="true" />Tài liệu và nguyên liệu</h2><ul>{taskDocumentFields.map(({ key, label, action }) => {
       const url = value[key]
       return validTaskDocumentUrl(url) ? <li className="task-document-row" key={key}><span>{label}</span><a href={url} target="_blank" rel="noopener noreferrer" className="text-link">{action}<ArrowRightIcon aria-hidden="true" /></a></li> : null
     })}</ul></Card>}
-    {value.estimated_compensation_vnd !== null && value.estimated_compensation_vnd !== undefined && <Card className="task-brief-compensation"><h2>Tiền công dự kiến</h2><p className="task-brief-amount">{formatEstimatedCompensation(value.estimated_compensation_vnd)} VNĐ</p><p className="read-note">Cho toàn bộ công việc, không nhân theo số người nhận; không phải xác nhận đã thanh toán. Chỉ hiển thị khi máy chủ xác nhận quyền xem hiện tại.</p></Card>}
-    <p className="read-note"><ListChecksIcon aria-hidden="true" />Mỗi công việc có sản phẩm và đánh giá riêng, theo quy trình được kiểm tra trên máy chủ.</p>
+    {value.estimated_compensation_vnd !== null && value.estimated_compensation_vnd !== undefined && <Card className="task-brief-compensation"><h2 className="work-panel-title"><WalletIcon aria-hidden="true" />Tiền công dự kiến</h2><p className="task-brief-amount">{formatEstimatedCompensation(value.estimated_compensation_vnd)} VNĐ</p><p className="read-note">Cho toàn bộ công việc. Không nhân theo số người nhận. Chưa xác nhận thanh toán.</p></Card>}
+    </div>
     {currentUserId && <TaskCollaboration profileId={profileId} workspaceId={workspaceId} task={value} currentUserId={currentUserId} active={context.active && task.isSuccess} canManage={canManage} composerRef={commentComposer} onChanged={() => context.invalidate()} onDenied={context.denied} />}
     {currentUserId && <FeedbackAnalyzer profileId={profileId} workspaceId={workspaceId} taskId={taskId} allowed={canManage} onDenied={context.denied} onDraftComment={(text) => commentComposer.current?.appendDraft(text) ?? 'unavailable'} />}
   </>

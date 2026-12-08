@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { QueryObserver, useQuery, useQueryClient } from '@tanstack/react-query'
+import { SparkleIcon } from '@phosphor-icons/react'
 import { Alert, Button, Card, ErrorState, PageSkeleton, Pagination } from '../../components/ui'
 import { useAuth } from '../auth/AuthProvider'
 import { aiApi, aiKeys, aiProviderLabel, aiUnavailableMessage, isLiveAiMode } from '../../services/api/ai'
@@ -347,15 +348,19 @@ function ScopedAnalyzer({ userId, profileId, workspaceId, taskId, onDenied, onDr
   const analyzeLabel = commentCount > 0 && commentCount === sourceCount
     ? `Phân tích ${commentCount.toLocaleString('vi-VN')} bình luận${live ? ' bằng AI' : ''}`
     : live ? 'Phân tích bằng AI' : 'Phân tích phản hồi'
-  const title = <div className="section-heading"><div><h2 id={`${id}-title`}>Phân tích phản hồi</h2><p>{live ? 'Chọn hoặc nhập phản hồi để xem gợi ý chỉnh sửa.' : 'Chọn các nhận xét cần tổng hợp để xem những gợi ý chỉnh sửa.'}</p></div></div>
-  if (availability.isPending) return <section className="collaboration-section" aria-labelledby={`${id}-title`}>{title}<Button disabled>Phân tích phản hồi</Button><p className="read-note">Đang kiểm tra khả dụng của AI…</p></section>
-  if (availability.isError) return <section className="collaboration-section" aria-labelledby={`${id}-title`}>{title}<ErrorState error={availability.error} onRetry={() => void availability.refetch()} /></section>
-  if (!enabled) return <section className="collaboration-section" aria-labelledby={`${id}-title`}>{title}<Alert title={live ? 'AI chưa khả dụng' : 'Bản mô phỏng chưa khả dụng'}>{aiUnavailableMessage(unavailable || availability.data.reason)} Bạn vẫn có thể xử lý phản hồi theo quyền hiện tại.</Alert><Button disabled>Phân tích phản hồi</Button></section>
-  return <section className="collaboration-section feedback-analyzer" aria-labelledby={`${id}-title`}>
+  const panelClass = 'collaboration-section task-section task-section--analysis'
+  const title = <div className="section-heading task-section-heading">
+    <span className="task-section-icon"><SparkleIcon aria-hidden="true" /></span>
+    <div><h2 id={`${id}-title`}>Phân tích phản hồi</h2><p>{live ? 'Chọn hoặc nhập phản hồi để xem gợi ý chỉnh sửa.' : 'Chọn các nhận xét cần tổng hợp để xem những gợi ý chỉnh sửa.'}</p></div>
+  </div>
+  if (availability.isPending) return <section className={panelClass} aria-labelledby={`${id}-title`}>{title}<Button disabled>Phân tích phản hồi</Button><p className="read-note">Đang kiểm tra khả dụng của AI…</p></section>
+  if (availability.isError) return <section className={panelClass} aria-labelledby={`${id}-title`}>{title}<ErrorState error={availability.error} onRetry={() => void availability.refetch()} /></section>
+  if (!enabled) return <section className={panelClass} aria-labelledby={`${id}-title`}>{title}<Alert title={live ? 'AI chưa khả dụng' : 'Bản mô phỏng chưa khả dụng'}>{aiUnavailableMessage(unavailable || availability.data.reason)} Bạn vẫn có thể xử lý phản hồi theo quyền hiện tại.</Alert><Button disabled>Phân tích phản hồi</Button></section>
+  return <section className={`${panelClass} feedback-analyzer`} aria-labelledby={`${id}-title`}>
     {title}
     {live ? <p className="read-note">Chỉ chọn hoặc nhập phản hồi được phép chia sẻ với {providerLabel}. Kết quả dùng để tham khảo khi xử lý phản hồi.</p>
       : <Alert title="Bản mô phỏng — không phải AI thật">Đây là kết quả mô phỏng, chưa sử dụng AI thật để hiểu nội dung phản hồi. Kết quả chỉ mang tính minh họa và không tự sửa công việc hoặc quyết định đánh giá.</Alert>}
-    {!opened ? <Button variant="secondary" onClick={() => setOpened(true)}>Phân tích phản hồi</Button> : <>
+    {!opened ? <Button className="feedback-analyzer-launch" icon={<SparkleIcon aria-hidden="true" />} onClick={() => setOpened(true)}>Phân tích phản hồi</Button> : <>
       {sourceError ? <ErrorState error={sourceError} onRetry={() => { void reviews.refetch(); void comments.refetch() }} /> : reviews.isPending || comments.isPending ? <PageSkeleton label="Đang tải nguồn phản hồi…" /> : <form className="work-form" noValidate aria-label="Chọn nguồn phân tích phản hồi" onSubmit={(event) => void analyze(event)}>
         {failure && <div className="form-summary" tabIndex={-1} ref={summary}><Alert kind="error" title="Cần kiểm tra lại"><p>{failure.message}</p>{failure.sources && <p><a href={`#${id}-sources`}>{failure.sources}</a></p>}{failure.focus && <p><a href={`#${id}-focus`} onClick={(event) => { event.preventDefault(); document.getElementById(`${id}-focus`)?.focus() }}>{failure.focus}</a></p>}{failure.feedbackText && <p><a href={`#${id}-manual`} onClick={(event) => { event.preventDefault(); document.getElementById(`${id}-manual`)?.focus() }}>{failure.feedbackText}</a></p>}</Alert></div>}
         <div id={`${id}-sources`} className="feedback-source-groups" tabIndex={-1}>
